@@ -23,8 +23,15 @@ function choose(cands, rand) {
   return cands[0];
 }
 
+// How far sparks have come: their rows, plus a full board height for each one collected.
+function sparkDepth(g) {
+  let d = (g.got.spark || 0) * g.h;
+  g.cells.forEach((c, i) => { if (c && c.k === 'spark') d += Math.floor(i / g.w); });
+  return d;
+}
+
 function chargeMove(g, rand) {
-  const cands = [], before = Charge.left(g);
+  const cands = [], before = Charge.left(g), sparks = 'spark' in g.goals, depth0 = sparks ? sparkDepth(g) : 0;
   for (let i = 0; i < g.cells.length; i++) {
     if (!Charge.tappable(g, i)) continue;
     const c = Charge.clone(g), res = Charge.move(c, i);
@@ -38,6 +45,8 @@ function chargeMove(g, rand) {
     } else {
       v = (before - Charge.left(c)) * 3 + res.chain + (res.special ? 6 : 0);
     }
+    if (sparks) v += (sparkDepth(c) - depth0) * 1.5;
+    if (res.spread) v -= 2;
     if (c.state === 'win') v += 1000;
     cands.push({ v, play: () => Charge.move(g, i) });
   }
@@ -134,4 +143,4 @@ function playUnlimited(core, def, seed, cap) {
   return g.state === 'win' ? g.used : Infinity;
 }
 
-module.exports = { playUnlimited, chargeMove, gustMove, lassoMove, hull, ring, rng };
+module.exports = { sparkDepth, playUnlimited, chargeMove, gustMove, lassoMove, hull, ring, rng };

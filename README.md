@@ -16,6 +16,7 @@ A running research file on the global market for early learning and development 
 | `product/enough/` | First product draft: four printable "Enough" fridge sheets (PDF), their source wording, build scripts and the test kit |
 | `game/koi/` | Separate from the early-learning research: "Koi Ripple", an original all-ages iOS game idea. Design document, playable web prototype, rule tests and the simulated-player balance report |
 | `game/cores/` | "Puzzle Trio": three level-puzzle prototypes (Charge, Lasso, Gust) that replace the koi idea; rules, levels, simulated-player tuning and the playable page |
+| `game/charge/` | "Charge", the chosen game, built for iPhone in Godot 4.7: 100 levels, shaders, haptics, sounds, tests and Mac/iPhone instructions |
 
 ## Method
 

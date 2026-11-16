@@ -52,4 +52,4 @@ node game/cores/test/play.js            # plays level 1 of each game in phone-si
 
 ## Next
 
-Pick the game people kept playing, then rebuild it in Godot 4 on a Mac with commissioned or licensed art, real haptics and 100+ levels.
+Charge was picked and is being built for iPhone in Godot 4: see `game/charge/`. Its rules here (`src/charge-core.js`) are the master copy: `tools/charge-levels.js` designs and tunes its 100 levels, and `tools/charge-vectors.js` writes the test vectors that keep the Godot port identical.
