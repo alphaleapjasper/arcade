@@ -15,6 +15,7 @@ A running research file on the global market for early learning and development 
 | `routine/add_pains.py` | Appends complaints to the CSV, skips duplicates, bumps `nights_seen` |
 | `product/enough/` | First product draft: four printable "Enough" fridge sheets (PDF), their source wording, build scripts and the test kit |
 | `game/koi/` | Separate from the early-learning research: "Koi Ripple", an original all-ages iOS game idea. Design document, playable web prototype, rule tests and the simulated-player balance report |
+| `game/cores/` | "Puzzle Trio": three level-puzzle prototypes (Charge, Lasso, Gust) that replace the koi idea; rules, levels, simulated-player tuning and the playable page |
 
 ## Method
 
