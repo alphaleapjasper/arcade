@@ -87,24 +87,22 @@ All tuning values live in `DEFAULTS` at the top of `src/sim.js`.
 
 Checked with three simulated players over seeded games (`balance/run.js`). They show how long games last and whether better play scores more. They cannot show whether the game is fun: that needs people.
 
-Note: the figures below and in `balance/REPORT.md` are from the run made before the water was tuned to settle faster (drag 5, spacing force 30, entry speed 70). A 200-game check with the current values gave a random tapper 92 taps and a casual player 149 taps. The full run with the current values is in progress and will replace these.
-
 | Simulated player | Stands in for | Games | Taps per game (median) | Median score | Usual top kind | Reached Ogon |
 |---|---|---|---|---|---|---|
-| Random taps | a very young child | 500 | 105 | 1,184 | Kohaku (6) | 0% |
-| Nearest matching pair, no planning | a casual adult | 500 | 145 | 2,234 | Asagi (9) | 0% |
-| Tries about 30 taps ahead by one move | an expert | 200 | 345 | 6,492 | Tancho (10) | 39% |
+| Random taps | a very young child | 500 | 93 | 1,200 | Sanke (7) | 0% |
+| Nearest matching pair, no planning | a casual adult | 500 | 145 | 2,369 | Asagi (9) | 0% |
+| Tries about 30 taps ahead by one move | an expert | 200 | 333 | 6,536 | Tancho (10) | 16% |
 
 Against the six targets set before building:
 
 | Target | Result | Met? |
 |---|---|---|
-| A random tapper lasts 25 taps or more | 105 taps | Yes |
-| A random tapper gets a fusion within 2 taps in 95% of games | 98.8% | Yes |
+| A random tapper lasts 25 taps or more | 93 taps | Yes |
+| A random tapper gets a fusion within 2 taps in 95% of games | 99.8% | Yes |
 | A casual player's game is about 120 taps (90-160) | 145 taps | Yes |
-| An expert scores 8 times a random tapper | 5.5 times | No |
-| Luck moves a casual player's score by 25-40% from game to game | 42% | No |
-| In 60% of a casual player's losses, a fusion was still on offer in the last 3 taps | 73% | Yes |
+| An expert scores 8 times a random tapper | 5.4 times | No |
+| Luck moves a casual player's score by 25-40% from game to game | 43% | No |
+| In 60% of a casual player's losses, a fusion was still on offer in the last 3 taps | 68% | Yes |
 
 Two targets were missed. The skill gap is real and ordered (each step up in play roughly doubles or triples the score) but smaller than the 8 times I aimed for. Luck is slightly above the band, and the help rule made no measurable difference to it in testing. Neither was fixed by changing the scoring to flatter the figures. No simulated player ever raised a dragon.
 

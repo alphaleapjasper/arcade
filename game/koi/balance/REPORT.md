@@ -8,20 +8,20 @@ These are simulated players, not people. They show whether the rules reward skil
 
 | Measure | Target | Result | Met? |
 |---|---|---|---|
-| Toddler (random taps): median game length | 25 taps or more | 105 taps | Yes |
-| Toddler: first fusion within 2 taps | 95% of games or more | 98.8% | Yes |
+| Toddler (random taps): median game length | 25 taps or more | 93 taps | Yes |
+| Toddler: first fusion within 2 taps | 95% of games or more | 99.8% | Yes |
 | Casual adult (greedy): median game length | about 120 taps (90-160) | 145 taps | Yes |
-| Expert vs toddler: median score | 8 times or more | 5.5 times | **No** |
-| Luck: spread of the casual adult's score across seeds | 25-40% | 42% | **No** |
-| Close losses (casual adult): a fusion was on offer in the last 3 taps | 60% of losses or more | 73% | Yes |
+| Expert vs toddler: median score | 8 times or more | 5.4 times | **No** |
+| Luck: spread of the casual adult's score across seeds | 25-40% | 43% | **No** |
+| Close losses (casual adult): a fusion was on offer in the last 3 taps | 60% of losses or more | 68% | Yes |
 
 ## Results by player
 
 | Player | Games | Taps (10th / median / 90th) | Median score | Score spread | Median top kind | Games with a dragon | First fusion by tap 2 | Close losses | Median best chain | Hit the tap cap |
 |---|---|---|---|---|---|---|---|---|---|---|
-| random | 500 | 75 / 105 / 130 | 1184 | 32% | 6 | 0.0% | 99% | 100% | 4 | 0 |
-| greedy | 500 | 89 / 145 / 217 | 2234 | 42% | 9 | 0.0% | 100% | 73% | 4 | 0 |
-| lookahead | 200 | 281 / 345 / 495 | 6492 | 26% | 10 | 0.0% | 100% | 53% | 5 | 0 |
+| random | 500 | 65 / 93 / 131 | 1200 | 38% | 7 | 0.0% | 100% | 100% | 4 | 0 |
+| greedy | 500 | 92 / 145 / 220 | 2369 | 43% | 9 | 0.0% | 100% | 68% | 4 | 0 |
+| lookahead | 200 | 258 / 333 / 452 | 6536 | 27% | 10 | 0.0% | 100% | 69% | 5 | 0 |
 
 "Close losses" counts lost games where, before at least one of the last three taps, two fish of the same kind were within one ripple of each other with nothing between them. "Hit the tap cap" counts games stopped at 1500 taps without a loss.
 
@@ -29,9 +29,9 @@ These are simulated players, not people. They show whether the rules reward skil
 
 | Player | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| random | 0% | 0% | 0% | 0% | 1% | 51% | 46% | 2% | 0% | 0% | 0% |
-| greedy | 0% | 0% | 0% | 0% | 0% | 1% | 4% | 36% | 47% | 12% | 0% |
-| lookahead | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 1% | 2% | 59% | 39% |
+| random | 0% | 0% | 0% | 0% | 1% | 37% | 56% | 7% | 0% | 0% | 0% |
+| greedy | 0% | 0% | 0% | 0% | 0% | 0% | 5% | 34% | 48% | 12% | 0% |
+| lookahead | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 0% | 12% | 73% | 16% |
 
 ## The players
 
@@ -53,10 +53,12 @@ These are simulated players, not people. They show whether the rules reward skil
  "v1": 46,
  "vDrop": 0.055,
  "accel": 170,
- "drag": 5,
+ "drag": 10,
  "space": 1.5,
- "spaceK": 30,
- "wallK": 20,
+ "spaceK": 80,
+ "wallK": 50,
+ "stillSpeed": 2,
+ "enterSpeed": 140,
  "lureCount": 2,
  "lureR": 400,
  "rippleSpeed": 95,
