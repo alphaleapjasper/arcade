@@ -13,6 +13,7 @@ A running research file on the global market for early learning and development 
 | `weekly/` | Sunday digests |
 | `routine/nightly-prompt.md` | The job the nightly and weekly scheduled tasks run |
 | `routine/add_pains.py` | Appends complaints to the CSV, skips duplicates, bumps `nights_seen` |
+| `product/enough/` | First product draft: four printable "Enough" fridge sheets (PDF), their source wording, build scripts and the test kit |
 
 ## Method
 

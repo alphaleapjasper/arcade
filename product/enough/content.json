@@ -1,0 +1,261 @@
+{
+  "version": "0.1 draft",
+  "status": "Draft 0.1. Not yet reviewed by an early-years specialist.",
+  "closing": {
+    "head": "That's the list.",
+    "body": "If most of this happened today, you did what the guidance asks for at this age. You can stop looking for more."
+  },
+  "worry": "Worried about how your child is developing? Talk to your paediatrician or health visitor. This sheet is general information, not medical advice.",
+  "honest": "No study sets a daily minimum. This sheet turns published guidance into one ordinary day.",
+  "sources": [
+    {
+      "key": "WHO",
+      "label": "World Health Organization (2019), Guidelines on physical activity, sedentary behaviour and sleep for children under 5 years of age",
+      "url": "https://www.who.int/news/item/24-04-2019-to-grow-up-healthy-children-need-to-sit-less-and-play-more"
+    },
+    {
+      "key": "AAP media",
+      "label": "American Academy of Pediatrics (2016), Media and Young Minds",
+      "url": "https://doi.org/10.1542/peds.2016-2591"
+    },
+    {
+      "key": "AAP play",
+      "label": "American Academy of Pediatrics (2018), The Power of Play",
+      "url": "https://doi.org/10.1542/peds.2018-2058"
+    }
+  ],
+  "bands": [
+    {
+      "id": "9-12",
+      "label": "9 to 12 months",
+      "lines": [
+        {
+          "moment": "Morning",
+          "tag": "Move",
+          "head": "Floor first.",
+          "body": "Put them down to move before anything else: rolling, crawling, pulling up on the sofa. A few stretches of floor time across the day is the whole target.",
+          "try": "Get down at their level for two minutes and copy what they do.",
+          "src": "WHO"
+        },
+        {
+          "moment": "Meals",
+          "tag": "Talk",
+          "head": "Answer the babble.",
+          "body": "When they make a sound or point, answer as if it were a sentence. Then stop and wait for their turn.",
+          "try": "“Ba-ba? Yes, banana. More banana?”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Out and about",
+          "tag": "Out",
+          "head": "An hour, then out.",
+          "body": "No more than an hour at a time strapped into the pram, car seat or high chair.",
+          "try": "At the park, lift them out and sit them on the grass.",
+          "src": "WHO"
+        },
+        {
+          "moment": "Jobs",
+          "tag": "Do",
+          "head": "Let them watch and hold.",
+          "body": "Sit them near you while you cook or fold, with something safe that is too big to fit in their mouth. Say what you are doing.",
+          "try": "“I’m folding. Here’s a sock for you.”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Bedtime",
+          "tag": "Read",
+          "head": "One book.",
+          "body": "Any book. Two pages counts. Chewing it counts.",
+          "try": "Point at one picture and name it. That’s the story.",
+          "src": "WHO"
+        }
+      ],
+      "also": [
+        {
+          "head": "Screens",
+          "body": "None for them. Video calls with family are fine.",
+          "src": "WHO, AAP media"
+        },
+        {
+          "head": "Sleep",
+          "body": "12 to 16 hours across the day and night, naps included.",
+          "src": "WHO"
+        }
+      ]
+    },
+    {
+      "id": "12-15",
+      "label": "12 to 15 months",
+      "lines": [
+        {
+          "moment": "Morning",
+          "tag": "Move",
+          "head": "Floor and feet.",
+          "body": "Crawling, cruising, wobbling, walking: it all counts. Moving adds up to about three hours across the whole day, in any size of piece.",
+          "try": "Put a favourite toy on the sofa so they have to stand to reach it.",
+          "src": "WHO"
+        },
+        {
+          "moment": "Meals",
+          "tag": "Talk",
+          "head": "Name what they point at.",
+          "body": "Say the word, then wait. Answer whatever they do next. A few of these back-and-forths is enough.",
+          "try": "“Cup. You want your cup? Here’s your cup.”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Out and about",
+          "tag": "Out",
+          "head": "An hour, then out.",
+          "body": "No more than an hour at a time strapped into the buggy, car seat or high chair.",
+          "try": "Let them toddle the last stretch to the front door holding your hand.",
+          "src": "WHO"
+        },
+        {
+          "moment": "Jobs",
+          "tag": "Do",
+          "head": "Give them a job.",
+          "body": "Putting things in and taking things out is play at this age. Use what you are already doing.",
+          "try": "“Sock in the basket. In it goes!”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Bedtime",
+          "tag": "Read",
+          "head": "One book.",
+          "body": "Let them turn the pages, even three at once.",
+          "try": "“Where’s the dog?” Then wait.",
+          "src": "WHO"
+        }
+      ],
+      "also": [
+        {
+          "head": "Screens",
+          "body": "None for them. Video calls with family are fine.",
+          "src": "WHO, AAP media"
+        },
+        {
+          "head": "Sleep",
+          "body": "11 to 14 hours across the day and night, naps included.",
+          "src": "WHO"
+        }
+      ]
+    },
+    {
+      "id": "15-18",
+      "label": "15 to 18 months",
+      "lines": [
+        {
+          "moment": "Morning",
+          "tag": "Move",
+          "head": "Climb and carry.",
+          "body": "Sofa cushions on the floor to climb over. Something to carry across the room. Moving adds up to about three hours across the whole day.",
+          "try": "“Can you carry this to the kitchen?” Hand over something light.",
+          "src": "WHO"
+        },
+        {
+          "moment": "Meals",
+          "tag": "Talk",
+          "head": "Add one word.",
+          "body": "Whatever they say, say it back with one word more. Then wait for their turn.",
+          "try": "They say “more.” You say “more toast.”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Out and about",
+          "tag": "Out",
+          "head": "Walk some of it.",
+          "body": "No more than an hour strapped in at a time. When they stop to look at something, stop too and name it.",
+          "try": "“A snail. Slow snail.”",
+          "src": "WHO"
+        },
+        {
+          "moment": "Jobs",
+          "tag": "Do",
+          "head": "One-step errands.",
+          "body": "Ask for one thing at a time while you get on with yours. Say thank you.",
+          "try": "“Bring me your shoes.”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Bedtime",
+          "tag": "Read",
+          "head": "One book.",
+          "body": "The same one again is fine. It is how they learn it.",
+          "try": "Pause before a word they know and see if they fill it in.",
+          "src": "WHO"
+        }
+      ],
+      "also": [
+        {
+          "head": "Screens",
+          "body": "None for them before 18 months, apart from video calls with family.",
+          "src": "WHO, AAP media"
+        },
+        {
+          "head": "Sleep",
+          "body": "11 to 14 hours across the day and night, naps included.",
+          "src": "WHO"
+        }
+      ]
+    },
+    {
+      "id": "18-24",
+      "label": "18 to 24 months",
+      "lines": [
+        {
+          "moment": "Morning",
+          "tag": "Move",
+          "head": "Run it off.",
+          "body": "Chasing, dancing to one song, climbing at the playground. About three hours of moving across the whole day, with some of it leaving them out of breath.",
+          "try": "Put on one song and dance until it ends.",
+          "src": "WHO"
+        },
+        {
+          "moment": "Meals",
+          "tag": "Talk",
+          "head": "Stretch what they say.",
+          "body": "Take their word and make it a short sentence. Then wait for their turn.",
+          "try": "They say “dog.” You say “Yes, a big dog. The dog is running.”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Out and about",
+          "tag": "Out",
+          "head": "Walk, stop, look.",
+          "body": "No more than an hour strapped in at a time. Let them set the pace for one stretch of the trip.",
+          "try": "“You choose. This way or that way?”",
+          "src": "WHO"
+        },
+        {
+          "moment": "Jobs",
+          "tag": "Do",
+          "head": "Real jobs.",
+          "body": "Wiping the table with a cloth, putting washing in the machine, feeding teddy. Helping and pretending are both play.",
+          "try": "“You wipe, I wipe.”",
+          "src": "AAP play"
+        },
+        {
+          "moment": "Bedtime",
+          "tag": "Read",
+          "head": "One book.",
+          "body": "Ask one question about a picture and wait for the answer.",
+          "try": "“What’s that?”",
+          "src": "WHO"
+        }
+      ],
+      "also": [
+        {
+          "head": "Screens",
+          "body": "The WHO says none at age 1 and at most an hour a day at age 2, with less being better. If you use one, pick something slow and watch it together.",
+          "src": "WHO, AAP media"
+        },
+        {
+          "head": "Sleep",
+          "body": "11 to 14 hours across the day and night, naps included.",
+          "src": "WHO"
+        }
+      ]
+    }
+  ]
+}

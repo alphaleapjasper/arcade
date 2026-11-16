@@ -6,7 +6,7 @@ Every idea pitched or killed, so none is pitched twice. Before pitching anything
 
 | Date | Name | One line | Score | Status | Brief |
 |---|---|---|---|---|---|
-| 2026-11-16 | Enough | One-page "this is enough for today" fridge sheet per age band, from WHO and AAP guidance | 22 | Pitched, recommended first test | briefs/2026-11-16.md |
+| 2026-11-16 | Enough | One-page "this is enough for today" fridge sheet per age band, from WHO and AAP guidance | 22 | Draft 0.1 built on 2026-11-16 (four sheets, 9-24 months) in product/enough/; awaiting specialist review and the 20-parent test | briefs/2026-11-16.md |
 | 2026-11-16 | Low Battery | Printable deck of sofa games for a depleted parent of a 1-3 year old, plus a 3-day TV step-down | 22 | Pitched | briefs/2026-11-16.md |
 | 2026-11-16 | Same Page | One-page weekly play-and-talk sheet for the nanny, grandparent or partner, in their language | 18 (borderline) | Pitched with a warning: weakest proof | briefs/2026-11-16.md |
 
