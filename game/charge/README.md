@@ -38,7 +38,7 @@ The iOS export, haptics and the feel on a real phone have **not** been tested ye
 | `shaders/piece.gdshader`, `background.gdshader` | The look of every piece and each zone's sky |
 | `data/levels.json` | The 100 levels, made by `game/cores/tools/charge-levels.js` |
 | `LEVELS.md` | Each level's goals, move limit and simulated win rate |
-| `audio/` | Sound effects and where each one came from (`SOURCES.md`) |
+| `audio/` | 18 ElevenLabs sound effects and where each one came from (`SOURCES.md`) |
 | `tests/` | Rule tests and the JavaScript cross-check vectors; a browser play-through |
 
 ### The rules live in two places, kept identical
@@ -74,7 +74,7 @@ Game rules can't be owned, so this is not a legal problem, but the core idea is 
 
 ## Before release
 
-- Regenerate the sounds on a paid ElevenLabs plan (see `audio/SOURCES.md`); 16 of 18 are still built-in tones.
+- Listen to the 18 sound effects (ElevenLabs Starter plan, commercial licence) and swap any you dislike; see `audio/SOURCES.md`.
 - Decide on money: lives and timers, in-app purchases, ads, or paid up front. None are in the game yet; all affect the age rating.
 - Test with people. The level limits come from simulated players.
 - App icon: `icon.svg` is a placeholder; export a 1024×1024 PNG for the App Store.
