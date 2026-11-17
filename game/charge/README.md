@@ -6,6 +6,7 @@ A chain-reaction puzzle game for iPhone, built in **Godot 4.7.2**. Tap an orb to
 - Special orbs from big chains: Nova (6+) clears its row and column, Prism (10+) bursts every orb of its colour.
 - Level map with stars, a chest every 9 stars, a win streak, a daily gift, a free +3 moves when you only just miss, three boosters (Hammer, Surge, Prism), and a hint if you pause.
 - Everything is drawn by shaders and code: no image files. Haptics on taps, bursts and chains.
+- Bright, bouncy background music: a map theme and one track per zone, looping seamlessly, with its own on/off switch.
 
 ## Run it on your Mac
 
@@ -38,7 +39,7 @@ The iOS export, haptics and the feel on a real phone have **not** been tested ye
 | `shaders/piece.gdshader`, `background.gdshader` | The look of every piece and each zone's sky |
 | `data/levels.json` | The 100 levels, made by `game/cores/tools/charge-levels.js` |
 | `LEVELS.md` | Each level's goals, move limit and simulated win rate |
-| `audio/` | 18 ElevenLabs sound effects and where each one came from (`SOURCES.md`) |
+| `audio/` | 18 ElevenLabs sound effects and 6 looping music tracks (`music/`), and where each came from (`SOURCES.md`) |
 | `tests/` | Rule tests and the JavaScript cross-check vectors; a browser play-through |
 
 ### The rules live in two places, kept identical
@@ -74,7 +75,7 @@ Game rules can't be owned, so this is not a legal problem, but the core idea is 
 
 ## Before release
 
-- Listen to the 18 sound effects (ElevenLabs Starter plan, commercial licence) and swap any you dislike; see `audio/SOURCES.md`.
+- Listen to the 18 sound effects and 6 music tracks (ElevenLabs Starter plan, commercial licence) and swap any you dislike; see `audio/SOURCES.md`.
 - Decide on money: lives and timers, in-app purchases, ads, or paid up front. None are in the game yet; all affect the age rating.
 - Test with people. The level limits come from simulated players.
 - App icon: `icon.svg` is a placeholder; export a 1024×1024 PNG for the App Store.

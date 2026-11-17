@@ -84,6 +84,7 @@ func show_map() -> void:
 	m.settings.connect(show_settings)
 	actions["play"] = func(): show_level_card(Save.unlocked())
 	_set_palette(Save.unlocked())
+	Music.play_for_map()
 
 
 # ---- Cards ----
@@ -200,6 +201,7 @@ func start_level(n: int) -> void:
 	level_n = n
 	extra_used = false
 	_set_palette(n)
+	Music.play_for_level(n)
 	game = GameScreen.new()
 	_swap(game)
 	game.setup(n, randi(), safe())
@@ -323,6 +325,10 @@ func show_settings() -> void:
 		Save.data.haptics = not Save.data.haptics
 		Save.write()
 		buzz.text = "Vibration: " + ("on" if Save.data.haptics else "off"))
+	var tune := UI.button("Music: " + ("on" if Music.enabled() else "off"), "ghost", 34)
+	tune.pressed.connect(func():
+		Music.set_enabled(not Music.enabled())
+		tune.text = "Music: " + ("on" if Music.enabled() else "off"))
 	var reset := UI.button("Reset progress", "ghost", 30)
 	var armed := [false]
 	reset.pressed.connect(func():
@@ -333,8 +339,8 @@ func show_settings() -> void:
 		Save.data = Save._blank()
 		Save.write()
 		show_map())
-	var credits := UI.label("Font: Fredoka (SIL Open Font License). Sound effects made with ElevenLabs.", 22, UI.INK_SOFT, false)
-	show_card([UI.label("Settings", 58, UI.INK, true, 8), sound, buzz, reset, credits], [["Done", "go", "close", close_modal]])
+	var credits := UI.label("Font: Fredoka (SIL Open Font License). Sound effects and music made with ElevenLabs.", 22, UI.INK_SOFT, false)
+	show_card([UI.label("Settings", 58, UI.INK, true, 8), sound, tune, buzz, reset, credits], [["Done", "go", "close", close_modal]])
 
 
 # ---- Toast ----

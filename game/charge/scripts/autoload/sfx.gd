@@ -23,9 +23,14 @@ func _ready() -> void:
 		players.append(p)
 
 
+const DUCK := {"win": 3.0, "lose": 2.5, "chest": 2.0}
+
+
 func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:
 	if not Save.data.sound or not streams.has(name):
 		return
+	if DUCK.has(name):
+		Music.duck(DUCK[name])
 	var p: AudioStreamPlayer = players[_next]
 	_next = (_next + 1) % players.size()
 	p.stream = streams[name]

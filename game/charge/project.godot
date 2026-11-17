@@ -19,6 +19,7 @@ Save="*res://scripts/autoload/save.gd"
 Levels="*res://scripts/autoload/levels.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 Haptics="*res://scripts/autoload/haptics.gd"
+Music="*res://scripts/autoload/music.gd"
 
 [display]
 

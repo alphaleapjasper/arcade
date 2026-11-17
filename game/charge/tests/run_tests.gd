@@ -13,6 +13,7 @@ func _init() -> void:
 	_vectors()
 	_levels()
 	_rules()
+	_music()
 	print("\n%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -73,3 +74,15 @@ func _rules() -> void:
 	var h = g.clone()
 	h.move(0)
 	_ok(g.used == 1 and h.used == 2, "a clone plays on without touching the original")
+
+
+func _music() -> void:
+	# Every zone has its own track, and each track file exists once music is added.
+	var M := preload("res://scripts/autoload/music.gd")
+	var seen := {}
+	for z in 5:
+		var t: String = M.track_for_zone(z)
+		seen[t] = true
+		_ok(ResourceLoader.exists("res://audio/music/%s.ogg" % t), "music for zone %d (%s) exists" % [z, t])
+	_ok(seen.size() == 5 and not seen.has("map"), "five different zone tracks, none of them the map track")
+	_ok(ResourceLoader.exists("res://audio/music/map.ogg"), "map music exists")

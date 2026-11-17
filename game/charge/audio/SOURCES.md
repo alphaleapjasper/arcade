@@ -33,3 +33,26 @@ To swap a sound, download the other take (or a new one) from the canvas, run it 
 | `star.ogg` | Single bright twinkle chime, crystal ding | tK8HOg4rDLaGNGutPD1T | tGncoSODVK8Em7tSmwQw | 0.8 s |
 | `chest.ogg` | Wooden treasure chest creaking open with a magical sparkle | jKM8nPpNfRfYXzGz4ABV | I188odWVIsNZ96e8YWmQ | 1.5 s |
 | `hammer.ogg` | Cartoon wooden mallet smack, punchy thump | Sp0Wyzd7uKTrKIBcr9al | CkHgJWHlgtQhbNbG3IWM | 0.8 s |
+
+# Background music
+
+Six instrumental tracks made with ElevenLabs Music (`eleven_music_v2_5`) on the Starter plan, one take each (900 credits a take, 5,400 in all). ElevenLabs canvas: flow `E40tjlQWt5KJw8n4pSaV`.
+
+Every track was also run through ElevenLabs speech-to-text to check for singing: all six came back with no words. That check cost about 4,950 credits, far above the 46-credit estimate ElevenLabs gave.
+
+Each track (2-3 minutes as generated) was cut to a seamless loop with `tools/make_loop.py`: it finds the beat, picks a run of whole bars from the steady middle of the track, and blends the audio just past the loop end into its start. Then it was set to -18 LUFS (a little under the sound effects) with a soft limiter, stereo, 44.1 kHz, Ogg Vorbis quality 3.
+
+| File | Plays on | Prompt | Generation | Loop |
+|---|---|---|---|---|
+| `music/map.ogg` | Level map | Instrumental casual-game pop, cheerful and relaxed: bright marimba melody, plucked synth, light shaker and soft kick, warm round bass, 108 BPM, major key, steady inviting energy from start to end, crisp modern production, no vocals, no intro, no outro, no breakdown. | chV0Lwpjc1rIVP0YxhNF | 53.3 s, 24 bars at 108 BPM |
+| `music/dusk.ogg` | Levels 1-20 | Instrumental upbeat casual-game pop, warm and bouncy: playful marimba hook, soft electric bass, hand claps and light drums, 112 BPM, ... | nzIBsj0xewTJY5UrTsTX | 68.6 s, 32 bars at 112 BPM |
+| `music/aurora.ogg` | Levels 21-40 | ... airy and sparkling: glockenspiel bells, bright synth plucks and marimba over a light bouncy beat with soft bass, 114 BPM, ... | a3IApb0RxnR3J3rNXUeG | 58.9 s, 28 bars at 115 BPM |
+| `music/deep_sea.ogg` | Levels 41-60 | ... bubbly and slightly dreamy: rounded mallets and marimba, soft synth pads, round synth bass and light bouncy drums, 112 BPM, ... | og9rFhMAF5VBidUQ7OgQ | 68.6 s, 32 bars at 112 BPM |
+| `music/ember.ogg` | Levels 61-80 | ... warm and punchy: marimba hook with short brass stabs, snappy drums, claps and funky bass, 118 BPM, ... | 2RJdC7PJW1aKcxfx6iJt | 65.1 s, 32 bars at 118 BPM |
+| `music/cosmos.ogg` | Levels 81-100 | ... shimmering and spacious: sparkling synth arpeggios, bright plucks and marimba, wide airy pads, light bouncy drums and warm bass, 120 BPM, ... | f8F8vmuLzeg3UdEls9Er | 64.0 s, 32 bars at 120 BPM |
+
+All prompts end "major key, steady ... energy throughout, crisp modern production, no vocals, no intro, no outro, no breakdown."
+
+In the game (`scripts/autoload/music.gd`): the map track plays on the map, each zone's track during its levels, crossfading over 1.2 s; music dips under the win, lose and chest jingles; Settings has its own Music on/off. A missing file just means silence.
+
+To replace a track: download the new one, run `python3 tools/make_loop.py new.mp3 loop.wav` (needs `pip install librosa soundfile`), level it with the ffmpeg line above, and save it over the old `.ogg`.

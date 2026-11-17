@@ -30,6 +30,7 @@ func _blank() -> Dictionary:
 		"daily": "",
 		"sound": true,
 		"haptics": true,
+		"music": true,
 		"seen": {},
 		"played_seconds": 0.0,
 	}
