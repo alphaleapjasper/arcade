@@ -1,7 +1,7 @@
 // One Web Audio context for the whole page: decoded buffers, music/SFX buses, one-shot sounds and
 // looping music with crossfades. Timing-critical code (Pulse) reads ctx.currentTime directly.
 
-const OGG_OK = typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"') !== '';
+export const OGG_OK = typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="vorbis"') !== '';
 
 export class AudioEngine {
   constructor() {
@@ -121,7 +121,7 @@ export class MusicPlayer {
     this.enabled = true;
   }
 
-  async play(name, url, alts, loopLength) {
+  async play(name, url, alts, loopLength, loopStart = 0) {
     if (this.current && this.current.name === name) return;
     const want = name;
     this._want = want;
@@ -133,7 +133,7 @@ export class MusicPlayer {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
-    if (loopLength && loopLength < buf.duration) { src.loopStart = 0; src.loopEnd = loopLength; }
+    if (loopLength && loopLength < buf.duration) { src.loopStart = loopStart; src.loopEnd = loopLength; }
     const gain = ctx.createGain();
     gain.gain.value = 0.0001;
     src.connect(gain).connect(this.engine.music);

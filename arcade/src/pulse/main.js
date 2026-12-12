@@ -15,6 +15,7 @@ import { Stage, LANES } from './stage.js';
 import { Judge } from './judge.js';
 import { SongClock, SimClock } from './clock.js';
 import { decoderLag, beatTimes } from './chart.js';
+import '../shared/pwa.js';           // offline play and updates (built site only)
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

@@ -5,10 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07041a">
   <title>Arcade: free 3D games in your browser</title>
-  <meta name="description" content="Free, high-quality 3D games that run right in your browser. No sign-up, no ads, no downloads. Pulse, a rhythm game, and Charge, a chain-reaction puzzle.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Arcade">
+  <link rel="canonical" href="https://alphaleapjasper.github.io/idea/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arcade">
   <meta property="og:title" content="Arcade: free 3D games in your browser">
-  <meta property="og:description" content="Pulse, a neon rhythm game, and Charge, a chain-reaction puzzle. Free, no sign-up.">
-  <link rel="icon" href="charge/icons/star.png">
+  <meta property="og:description" content="Three free 3D games that run right in your browser: Pulse, a neon rhythm game; Charge, a chain-reaction puzzle; and Skyline Rush, a hover-car racer. No sign-up, no ads.">
+  <meta property="og:url" content="https://alphaleapjasper.github.io/idea/">
+  <meta property="og:image" content="https://alphaleapjasper.github.io/idea/og/gallery.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Arcade: free 3D games in your browser">
+  <meta name="twitter:description" content="Three free 3D games that run right in your browser: Pulse, a neon rhythm game; Charge, a chain-reaction puzzle; and Skyline Rush, a hover-car racer. No sign-up, no ads.">
+  <meta name="twitter:image" content="https://alphaleapjasper.github.io/idea/og/gallery.jpg">
+  <meta name="description" content="Free, high-quality 3D games that run right in your browser. No sign-up, no ads. Pulse, a rhythm game; Charge, a chain-reaction puzzle; Skyline Rush, a neon hover-car racer. Install it and play offline.">
+  <link rel="icon" href="icons/favicon-64.png">
 </head>
 <body class="gallery">
   <canvas id="stage" class="stage" aria-hidden="true"></canvas>
@@ -17,6 +34,13 @@
   <button id="sound" class="sound" aria-label="Sound on" title="Hover a game to hear it">
     <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
   </button>
+
+  <div class="install" id="install" hidden>
+    <button type="button" id="install-btn" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg><span>Install</span>
+    </button>
+    <p id="install-ios" hidden>On iPhone or iPad: tap <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M6 11H5v9h14v-9h-1"/></svg> then <b>Add to Home Screen</b>.</p>
+  </div>
 
   <main>
     <section class="hero">
@@ -31,7 +55,7 @@
     </section>
 
     <footer class="credits">
-      <p><b>Free, and runs on your device.</b> Everything happens in your browser: the 3D, the effects and the sound. Nothing to install and no account. Progress is kept on this device.</p>
+      <p><b>Free, and runs on your device.</b> Everything happens in your browser: the 3D, the effects and the sound. No account needed, and progress is kept on this device. Install the Arcade to your home screen and save a game for offline to play it with no connection.</p>
       <p>Built with <a href="https://threejs.org" rel="noopener">three.js</a> and <a href="https://github.com/pmndrs/postprocessing" rel="noopener">postprocessing</a>. Music and sound effects made with ElevenLabs. Font: Fredoka (SIL Open Font License).</p>
     </footer>
   </main>

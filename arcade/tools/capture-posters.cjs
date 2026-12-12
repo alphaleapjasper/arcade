@@ -57,7 +57,7 @@ const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !
     });
     if (fs.existsSync(path.join(__dirname, '..', 'racer', 'index.html'))) {
       await shoot('racer/?tier=2&autopilot&seed=3', 1200, 630,
-        () => window.racer && window.racer.state().screen === 'play' && window.racer.state().dist > 400, path.join(pub, 'og', 'racer.jpg'), { wait: 200 });
+        () => window.racer && window.racer.state().state === 'play' && window.racer.state().dist > 400, path.join(pub, 'og', 'racer.jpg'), { wait: 200 });
     }
   }
   await browser.close();

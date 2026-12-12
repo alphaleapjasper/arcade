@@ -14,6 +14,7 @@ import { PALETTES, CARDS, getLevel, palette, zoneOf, count, Core } from './level
 import { loadMeshes, TIME, zoneEnvironment } from './look.js';
 import { Board } from './board.js';
 import { Fx } from './fx.js';
+import '../shared/pwa.js';           // offline play and updates (built site only)
 
 const $ = (s) => document.querySelector(s);
 const TIPS = {
