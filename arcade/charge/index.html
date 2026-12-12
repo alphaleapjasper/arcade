@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#140c38">
+  <meta name="description" content="Charge: a chain-reaction puzzle. Tap orbs to charge them; at four they burst and charge their neighbours. 100 levels, free, in your browser.">
+  <title>Charge</title>
+  <link rel="icon" href="icons/piece_1.png">
+</head>
+<body class="charge">
+  <canvas id="stage" class="stage" aria-label="Game board"></canvas>
+  <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+
+  <div id="loader" class="loader">
+    <h1 class="wordmark">Charge</h1>
+    <div class="bar"><i></i></div>
+    <p>Loading…</p>
+  </div>
+
+  <!-- Map: 100 levels along a winding path through five zones -->
+  <section id="map" class="map hidden" aria-label="Level map">
+    <div id="map-path" class="map-path"></div>
+  </section>
+  <header id="map-top" class="map-top hidden">
+    <div class="row">
+      <a class="round" href="../" aria-label="Back to the arcade"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <h1 class="wordmark">Charge</h1>
+      <div class="pill"><img src="icons/star.png" alt=""><b id="total-stars">0</b></div>
+      <button id="gear" class="round" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></svg></button>
+    </div>
+    <div class="chest-bar"><img src="icons/chest.png" alt="Chest"><div class="meter"><i id="chest-fill"></i></div><b id="chest-count">0/9</b></div>
+  </header>
+  <button id="play-next" class="btn go big play-next hidden">Play level 1</button>
+
+  <!-- Playing a level -->
+  <section id="game" class="game hidden" aria-label="Level">
+    <div class="hud-top">
+      <button id="leave" class="round" aria-label="Leave level"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div id="moves" class="moves"><b id="moves-left">0</b><span>MOVES</span></div>
+      <div id="goals" class="goals"></div>
+    </div>
+    <p id="zone-tag" class="zone-tag"></p>
+    <div id="board-area" class="board-area"></div>
+    <div class="hud-foot">
+      <p id="tip" class="tip"></p>
+      <button class="booster" data-b="hammer" aria-label="Hammer"><img src="icons/hammer.png" alt=""><b>0</b></button>
+      <button class="booster" data-b="surge" aria-label="Surge"><img src="icons/surge.png" alt=""><b>0</b></button>
+      <button class="booster" data-b="prism" aria-label="Prism"><img src="icons/prism.png" alt=""><b>0</b></button>
+    </div>
+  </section>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="dim"></div><div id="card" class="card"></div></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="../src/charge/main.js"></script>
+</body>
+</html>

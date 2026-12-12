@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#05030f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="Pulse: a neon rhythm game. Tap four lanes in time with five original electronic tracks. Free, in your browser.">
+  <title>Pulse · Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312022e'/%3E%3Cpath d='M6 34h12l6-16 10 30 8-22 4 8h12' fill='none' stroke='%23ff3df2' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <canvas class="stage" id="stage" aria-label="Pulse game view"></canvas>
+
+  <div class="loader" id="loader">
+    <b class="logo small">PULSE</b>
+    <div class="bar"><i id="loadbar"></i></div>
+    <p id="loadmsg">Loading…</p>
+  </div>
+
+  <a class="back-link" id="back" href="../">‹ Arcade</a>
+
+  <!-- Title -->
+  <section class="screen title hidden" id="title">
+    <h1 class="logo">PULSE</h1>
+    <p class="tag">Four lanes. Five tracks. Every tap on the beat.</p>
+    <button class="btn go big" id="start">Tap to start</button>
+    <p class="tiny">Best with sound on · headphones recommended</p>
+  </section>
+
+  <!-- Song select -->
+  <section class="screen select hidden" id="select">
+    <div class="top-row">
+      <span></span>
+      <button class="icon-btn" id="open-settings" aria-label="Settings">⚙</button>
+    </div>
+    <div class="song-area">
+      <button class="arrow" id="prev" aria-label="Previous song">‹</button>
+      <div class="song-card" id="card">
+        <p class="genre" id="s-genre"></p>
+        <h2 id="s-title"></h2>
+        <p class="meta" id="s-meta"></p>
+        <div class="diffs" id="diffs" role="radiogroup" aria-label="Difficulty"></div>
+        <p class="best" id="s-best"></p>
+        <button class="btn go big" id="play">Play</button>
+      </div>
+      <button class="arrow" id="next" aria-label="Next song">›</button>
+    </div>
+    <div class="dots" id="dots"></div>
+  </section>
+
+  <!-- In-game HUD -->
+  <section class="hud hidden" id="hud">
+    <div class="progress"><i id="h-progress"></i></div>
+    <div class="hud-top">
+      <button class="icon-btn" id="pause-btn" aria-label="Pause">❚❚</button>
+      <div class="life"><i id="h-life"></i></div>
+      <div class="score"><b id="h-score">0</b><span id="h-acc">100.00%</span></div>
+    </div>
+    <div class="combo" id="h-combo"><b>0</b><span>COMBO</span></div>
+    <div class="judgement" id="h-judge"></div>
+    <div class="fever" id="h-fever">FEVER ×2</div>
+    <div class="hint hidden" id="hint">
+      <p>Tap a lane as its gem crosses the line.<br>Keep holding the long ones.</p>
+      <div class="keys"><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd></div>
+    </div>
+    <div class="count" id="count"></div>
+  </section>
+
+  <!-- Pause -->
+  <section class="screen modal hidden" id="pause">
+    <div class="panel">
+      <h2>Paused</h2>
+      <button class="btn go" id="resume">Resume</button>
+      <button class="btn" id="retry">Restart</button>
+      <button class="btn" id="quit">Song list</button>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section class="screen results hidden" id="results">
+    <div class="panel wide">
+      <p class="genre" id="r-song"></p>
+      <div class="grade-row">
+        <div class="grade" id="r-grade">S</div>
+        <div>
+          <p class="r-score" id="r-score">0</p>
+          <p class="r-acc" id="r-acc"></p>
+          <div class="badges" id="r-badges"></div>
+        </div>
+      </div>
+      <div class="stars" id="r-stars"></div>
+      <ul class="counts">
+        <li class="perfect"><span>Perfect</span><b id="r-perfect">0</b></li>
+        <li class="great"><span>Great</span><b id="r-great">0</b></li>
+        <li class="good"><span>Good</span><b id="r-good">0</b></li>
+        <li class="miss"><span>Miss</span><b id="r-miss">0</b></li>
+        <li><span>Max combo</span><b id="r-combo">0</b></li>
+        <li><span>Early / late</span><b id="r-el">0 / 0</b></li>
+      </ul>
+      <div class="row">
+        <button class="btn" id="r-songs">Songs</button>
+        <button class="btn go" id="r-retry">Play again</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section class="screen modal hidden" id="settings">
+    <div class="panel wide">
+      <h2>Settings</h2>
+      <label class="set">Note speed <output id="o-speed"></output><input type="range" id="i-speed" min="1" max="10" step="0.5"></label>
+      <label class="set">Music volume <output id="o-music"></output><input type="range" id="i-music" min="0" max="1" step="0.05"></label>
+      <label class="set">Effects volume <output id="o-sfx"></output><input type="range" id="i-sfx" min="0" max="1" step="0.05"></label>
+      <label class="set">Tap timing offset <output id="o-offset"></output><input type="range" id="i-offset" min="-150" max="150" step="1"></label>
+      <div class="row tight">
+        <button class="btn small" id="calibrate">Calibrate timing</button>
+        <button class="btn small" id="t-hits">Hit sounds: on</button>
+        <button class="btn small" id="t-el">Early/late: on</button>
+        <button class="btn small" id="t-quality">Graphics: auto</button>
+      </div>
+      <p class="tiny">Music and sound effects made with ElevenLabs. Font: Fredoka (SIL OFL).</p>
+      <button class="btn go" id="close-settings">Done</button>
+    </div>
+  </section>
+
+  <!-- Calibration -->
+  <section class="screen modal hidden" id="calib">
+    <div class="panel">
+      <h2>Tap to the beat</h2>
+      <p id="c-msg">Tap anywhere (or press any key) on every click. 16 clicks.</p>
+      <div class="metro" id="c-metro"></div>
+      <p class="c-result" id="c-result"></p>
+      <div class="row">
+        <button class="btn" id="c-cancel">Cancel</button>
+        <button class="btn go" id="c-go">Start</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="../src/pulse/main.js"></script>
+</body>
+</html>

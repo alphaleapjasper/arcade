@@ -1,0 +1,60 @@
+# Builds the game gallery (arcade/) and publishes it to GitHub Pages.
+# One-time setup: make the repository public (or use a plan with private Pages), then
+# Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Deploy arcade to GitHub Pages
+
+on:
+  push:
+    paths:
+      - 'arcade/**'
+      - 'game/cores/src/charge-core.js'
+      - 'game/charge/data/**'
+      - 'game/charge/models/**'
+      - 'game/charge/art/**'
+      - 'game/charge/audio/**'
+      - 'game/charge/fonts/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Only the default branch deploys; pushes to other branches just check that it builds.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: arcade/package-lock.json
+      - name: Install ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Build
+        working-directory: arcade
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref_name == github.event.repository.default_branch
+        with:
+          path: arcade/dist
+
+  deploy:
+    if: github.ref_name == github.event.repository.default_branch
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
