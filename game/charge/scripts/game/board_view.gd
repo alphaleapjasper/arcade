@@ -42,6 +42,8 @@ func setup(def: Dictionary, seed: int, tile_color: Color, band := Color("ff8a5c"
 func _layout() -> void:
 	b3.fit(size)
 	fx.size = size
+	if not b3.fitted:
+		return
 	# The rough on-screen size of a cell, for effect sizes; origin is the board's top-left on screen.
 	var a := b3.screen_of(Vector3(-g.w / 2.0, 0, 0))
 	var b := b3.screen_of(Vector3(g.w / 2.0, 0, 0))

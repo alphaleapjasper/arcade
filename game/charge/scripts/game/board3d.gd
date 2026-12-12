@@ -18,6 +18,7 @@ var oz := 0.0                  # world z of cell row 0
 var face_tilt := deg_to_rad(90.0 - PITCH) * 0.9
 var px_scale := 1.0            # SubViewport pixels per control unit
 var _target := Vector3.ZERO
+var fitted := false            # the camera has been framed at least once
 var _shards: Array = []        # flying bits of burst orbs: {node, v, t, life}
 var _shard_mats := {}
 
@@ -244,15 +245,20 @@ func fit(area: Vector2) -> void:
 		dist *= lerpf(1.0, sc, 0.9)
 	cam.position = _target + dir * dist
 	cam.look_at(_target, Vector3.UP)
+	fitted = true
 
 
 ## A world point on screen, in this control's coordinates.
 func screen_of(p: Vector3) -> Vector2:
+	if not fitted:
+		return Vector2.ZERO
 	return cam.unproject_position(p) / px_scale
 
 
 ## The cell under a screen point (control coordinates); may be off the board.
 func cell_at(local: Vector2) -> Vector2i:
+	if not fitted:
+		return Vector2i(-1, -1)
 	var o := cam.project_ray_origin(local * px_scale)
 	var n := cam.project_ray_normal(local * px_scale)
 	if absf(n.y) < 1e-4:
