@@ -199,7 +199,7 @@ function layout() {
   camera.updateProjectionMatrix();
   const n = portals.length;
   // in portrait the portals stack, so with more of them each one gets shorter (and so wider on screen)
-  const pw = portrait ? 3.3 : 3.1, ph = portrait ? (n > 3 ? 2.3 : n > 2 ? 2.7 : 3.35) : 4.3, gap = portrait ? (n > 3 ? 0.42 : n > 2 ? 0.5 : 0.75) : 0.9;
+  const pw = portrait ? 3.3 : 3.1, ph = portrait ? (n > 4 ? 1.88 : n > 3 ? 2.3 : n > 2 ? 2.7 : 3.35) : 4.3, gap = portrait ? (n > 4 ? 0.46 : n > 3 ? 0.42 : n > 2 ? 0.5 : 0.75) : 0.9;
   portals.forEach((p, k) => {
     p.w = pw; p.h = ph;
     if (portrait) p.group.position.set(0, 0.45 + ph / 2 + (n - 1 - k) * (ph + gap), 0);
@@ -212,7 +212,7 @@ function layout() {
   const bw = portrait ? pw + 0.6 : n * pw + (n - 1) * gap + 0.8;
   const bh = portrait ? n * ph + (n - 1) * gap + 0.6 : ph + 0.6;
   const cy = portrait ? 0.45 + (n * ph + (n - 1) * gap) / 2 : 0.45 + ph / 2;
-  const top = portrait ? 0.235 : 0.33, bottom = 0.035;                   // screen fractions kept free
+  const top = portrait ? (n > 4 ? 0.25 : 0.235) : 0.33, bottom = 0.035;                   // screen fractions kept free
   const fy = 1 - top - bottom;
   const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const d = Math.max(bh / 2 / (tv * fy), bw / 2 / (tv * aspect * 0.94));
@@ -261,7 +261,10 @@ function placeLabels() {
     el.style.transform = `translate(${lx}px, ${by}px) translateY(-100%)`;
     el.style.width = `${w}px`;
     // fit the label in the portal: by width, and by height when the portals are short (stacked)
-    el.style.fontSize = `${Math.max(10, Math.min(17, w / 20, h / 12))}px`;
+    // very short portals (five stacked on a phone) keep just the name and the Play button
+    const compact = h < 150;
+    el.classList.toggle('compact', compact);
+    el.style.fontSize = `${Math.max(10, Math.min(17, w / 20, compact ? h / 7 : h / 12))}px`;
   });
 }
 

@@ -12,6 +12,7 @@ const pages = {
   charge: { url: 'charge/', ready: () => !!document.querySelector('#loader.done') },
   racer: { url: 'racer/', ready: () => window.racer && window.racer.state().screen === 'title' },
   fuse: { url: 'fuse/', ready: () => window.fuse && window.fuse.state().screen === 'title' },
+  guard: { url: 'guard/', ready: () => window.guard && window.guard.state().screen === 'title' },
 };
 
 (async () => {

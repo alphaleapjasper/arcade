@@ -67,6 +67,29 @@ Effects: `public/fuse/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D3
 
 The countdown, alarm, kick and shield blips are synthesised in the browser with Web Audio. Everything you see in Fuse (the Fuselings, arenas, bombs, power-up icons, effects) is drawn by code; there are no image or model files. Fuse is an original game in the bomb-arena genre; its names, characters and look are its own.
 
+## Glowguard music and sound effects
+
+Music: `public/guard/music/guard.mp3`, ElevenLabs Music (flow `lVAswKpUWNyc8V01TWxi`, generation `GQ12ckJtD97DebpGBeJc`, model `eleven_music_v1`), one take, cut to 120 s. It measures 96 BPM with a beat at 10.105 s; the game loops 40 bars from there (10.105 s to 110.06 s), before the ending. Prompt, word for word:
+
+> Instrumental heroic sci-fi strategy battle music at a steady 120 BPM in 4/4, about two minutes: driving electronic drums with tight snare, pulsing synth bass ostinato, bold cinematic synth brass melody, shimmering arpeggios and glassy pads, a sense of defending a glowing fortress against waves of invaders, determined and uplifting rather than dark. Clear sections: short intro with arpeggio, steady groove, main heroic theme, short tense breakdown, bigger final theme, ending that can loop. Constant tempo throughout, polished modern game soundtrack production, no vocals.
+
+Effects: `public/guard/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D3J`, model `eleven_text_to_sound_v2`), one take each, trimmed and faded with ffmpeg:
+
+| File | Generation id | Prompt |
+|---|---|---|
+| `bolt.mp3` | `c3PwHaW37h05vrqVECxr` | Sci-fi defense turret firing a single quick energy bolt: crisp punchy laser pew with a short electric snap, video game, very short |
+| `arc.mp3` | `84Gxu4Iwp6CIuOEcBYyd` | Tesla coil chain lightning zap in a video game: sharp crackling electric arc burst jumping between targets, short |
+| `blast.mp3` | `EIkyrg8dcalWOfKfrnJZ` | Sci-fi mortar shell impact explosion in a tower defense game: deep punchy thump with a bright energy burst and short crackle tail, short |
+| `beam.mp3` | `Jr831M8isS4ASFiNxHL3` | Powerful sniper laser beam shot in a sci-fi game: charged high-pitched energy whine releasing into a searing beam crack, short |
+| `build.mp3` | `twUvuCZCczzZU90GeQpk` | Building a sci-fi defense tower in a video game: quick mechanical assembly clunk and whirr with a bright power-up chime at the end, short |
+| `pop.mp3` | `0s0BKWN6jxdlhCZNaSjP` | Small glitchy digital creature destroyed in a video game: quick bitcrushed pop and fizzle with a tiny sparkle, very short |
+| `leak.mp3` | `OI0ZFnRNTaHdKSSyPE9P` | Base core taking damage in a tower defense game: heavy warning alarm thud with a glassy crack and electric buzz, short |
+| `wave.mp3` | `rNR9WNgCGhgjXaEIUHXH` | Incoming enemy wave warning in a sci-fi strategy game: deep rising synth horn blast with a pulsing alarm, about two seconds |
+| `win.mp3` | `6VixBe1De52qIEPllaXz` | Video game level victory fanfare: short triumphant orchestral synth brass flourish with sparkling chimes, about three seconds |
+| `lose.mp3` | `9TxLXEX3MmEc6QvZZqpd` | Video game defeat sting: slow descending dark synth power-down with a low final boom, about three seconds |
+
+The menu ticks are synthesised in the browser with Web Audio. Everything you see in Glowguard (towers, creatures, maps, effects, map thumbnails) is drawn by code; there are no image or model files. Glowguard is an original game in the tower-defence genre; its names, creatures, maps and look are its own.
+
 ## Charge
 
 Art (`art/backdrops`, `art/icons`), the 3D models (`models/pieces.glb`), sounds and music, levels and rules come from this repository's Godot game in `game/charge/` and `game/cores/`; `tools/prepare-assets.mjs` copies them in at build time. See `game/charge/README.md` for where those came from.

@@ -41,4 +41,14 @@ export const GAMES = [
     controls: 'Drag or arrows to move · tap BOMB or Space',
     colors: ['#ff8a3d', '#ff3df2'],
   },
+  {
+    id: 'guard',
+    title: 'Glowguard',
+    kind: 'Strategy',
+    href: 'guard/',
+    tagline: 'Build towers and hold back waves of glitch creatures.',
+    about: 'Creatures march along glowing paths toward your core. Build five kinds of tower on the pads beside them: fast Pulses, chain-lightning Arcs, slowing Frost, Mortars that blast whole groups and armour-piercing Lances. Upgrade them, call waves early for gold and earn stars on four maps.',
+    controls: 'Pick a tower, then tap a pad · Space for the next wave',
+    colors: ['#3dffb8', '#29e7ff'],
+  },
 ];

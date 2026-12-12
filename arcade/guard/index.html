@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#071226">
+  <meta name="description" content="Glowguard: a neon tower-defence game. Build and upgrade five kinds of tower to hold back waves of glitch creatures. Free, in your browser.">
+  <title>Glowguard · Arcade</title>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Arcade">
+  <link rel="canonical" href="https://alphaleapjasper.github.io/arcade/guard/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arcade">
+  <meta property="og:title" content="Glowguard · Arcade">
+  <meta property="og:description" content="A neon tower-defence game. Build and upgrade towers to hold back waves of glitch creatures. Free, in your browser.">
+  <meta property="og:url" content="https://alphaleapjasper.github.io/arcade/guard/">
+  <meta property="og:image" content="https://alphaleapjasper.github.io/arcade/og/guard.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Glowguard · Arcade">
+  <meta name="twitter:description" content="A neon tower-defence game. Build and upgrade towers to hold back waves of glitch creatures. Free, in your browser.">
+  <meta name="twitter:image" content="https://alphaleapjasper.github.io/arcade/og/guard.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071226'/%3E%3Cpath d='M32 8 52 18v14c0 12-9 20-20 24C21 52 12 44 12 32V18z' fill='none' stroke='%2329e7ff' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M32 22 40 32 32 44 24 32z' fill='%233dffb8'/%3E%3C/svg%3E">
+</head>
+<body class="guard">
+  <canvas class="stage" id="stage" aria-label="Glowguard game view"></canvas>
+
+  <div class="loader" id="loader">
+    <b class="logo small">GLOWGUARD</b>
+    <div class="bar"><i id="loadbar"></i></div>
+    <p>Loading…</p>
+  </div>
+
+  <a class="back-link" id="back" href="../">‹ Arcade</a>
+
+  <section class="screen title hidden" id="title">
+    <h1 class="logo">GLOWGUARD</h1>
+    <p class="tag">Build towers. Hold the line. Keep the core alight.</p>
+    <button class="btn go big" id="start">Tap to start</button>
+    <p class="tiny" id="title-help">Pick a tower, then tap a pad to build it</p>
+  </section>
+
+  <section class="screen maps hidden" id="maps">
+    <div class="top-row">
+      <span class="record" id="record"></span>
+      <button class="icon-btn" id="open-settings" aria-label="Settings">⚙</button>
+    </div>
+    <div class="panel">
+      <h3>Choose a map</h3>
+      <div class="map-list" id="map-list"></div>
+    </div>
+  </section>
+
+  <section class="hud hidden" id="hud">
+    <div class="hud-top">
+      <div class="res"><span class="lives" title="Core lives">♥ <b id="lives">20</b></span><span class="gold" title="Gold">◆ <b id="gold">0</b></span></div>
+      <div class="wave"><b id="wave">Wave 0/15</b><span id="wave-sub"></span></div>
+      <div class="ctl"><button class="icon-btn" id="speed" aria-label="Game speed">1×</button><button class="icon-btn" id="pause" aria-label="Pause">❚❚</button></div>
+    </div>
+    <div class="floats" id="floats"></div>
+    <div class="pops" id="pops"></div>
+    <div class="banner" id="banner"></div>
+    <div class="dock">
+      <button class="next-btn" id="next"><b>Start</b><span>wave 1</span></button>
+      <div class="bar-towers" id="towers"></div>
+      <div class="tower-panel hidden" id="panel">
+        <div class="tp-head"><span class="dot" id="tp-dot"></span><b id="tp-name"></b><span id="tp-level"></span><button class="tp-close" id="tp-close" aria-label="Close">✕</button></div>
+        <div class="tp-stats" id="tp-stats"></div>
+        <div class="tp-actions">
+          <button class="chip" id="tp-target"></button>
+          <button class="btn go" id="tp-up"></button>
+          <button class="btn" id="tp-sell"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen paused hidden" id="paused">
+    <h2>Paused</h2>
+    <button class="btn go big" id="resume">Resume</button>
+    <button class="btn" id="restart">Restart map</button>
+    <button class="btn" id="quit">Maps</button>
+  </section>
+
+  <section class="screen over hidden" id="over">
+    <h2 class="result" id="o-title">VICTORY</h2>
+    <div class="stars big" id="o-stars"></div>
+    <p class="sub" id="o-sub"></p>
+    <div class="stats" id="o-stats"></div>
+    <div class="row">
+      <button class="btn" id="o-maps">Maps</button>
+      <button class="btn" id="o-retry">Play again</button>
+      <button class="btn go" id="o-next">Next map</button>
+    </div>
+    <button class="btn ghost" id="o-share">Share result</button>
+  </section>
+
+  <section class="screen settings hidden" id="settings">
+    <h2>Settings</h2>
+    <div class="list" id="set-list"></div>
+    <button class="btn go" id="close-settings">Done</button>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module" src="../src/guard/main.js"></script>
+</body>
+</html>

@@ -51,6 +51,7 @@ export default defineConfig({
         charge: resolve(import.meta.dirname, 'charge/index.html'),
         racer: resolve(import.meta.dirname, 'racer/index.html'),
         fuse: resolve(import.meta.dirname, 'fuse/index.html'),
+        guard: resolve(import.meta.dirname, 'guard/index.html'),
       },
     },
   },

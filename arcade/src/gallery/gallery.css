@@ -30,6 +30,7 @@ main a, main button, main .card { pointer-events: auto; }
   filter: drop-shadow(0 0 12px color-mix(in srgb, var(--a) 60%, transparent));
 }
 .portal-label p { margin: 0; font-size: .92em; color: #e9e2ff; font-weight: 600; text-shadow: 0 1px 8px #000; }
+.portal-label.compact .kind, .portal-label.compact p { display: none; }
 .play {
   display: inline-block; margin-top: .45em; padding: .55em 1.5em; border-radius: 999px; color: #12021f; font-weight: 700; text-decoration: none; font-size: 1em;
   background: linear-gradient(90deg, var(--a), var(--b)); box-shadow: 0 0 18px color-mix(in srgb, var(--a) 50%, transparent), 0 0 34px color-mix(in srgb, var(--b) 30%, transparent);

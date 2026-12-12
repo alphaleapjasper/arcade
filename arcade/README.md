@@ -8,6 +8,7 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 | **Charge** (`charge/`) | The chain-reaction puzzle from `game/charge/`, rebuilt in Three.js: same rules file, same 100 levels, five zones, boosters, daily gift. |
 | **Skyline Rush** (`racer/`) | Neon hover-car racer down an endless elevated highway: barriers, traffic pods, ramps over gaps, energy cells and boost, near-miss combos, five city zones, missions that unlock six car skins. Steer by drag, arrows/A D or phone tilt. |
 | **Fuse** (`fuse/`) | Bomb-arena battle against three bots. Drop bombs to blast crates and trap rivals; power-ups add bombs, blast range, speed, kick and a shield; blasts set off chain reactions; after a minute the walls close in. Four arenas, three bot levels, matches of 1, 3 or 5 round wins. Move with a touch stick, arrows/WASD or a gamepad; bomb with the button, Space or A. |
+| **Glowguard** (`guard/`) | Tower defence. Creatures march along glowing paths to your core; build five kinds of tower on the pads beside them (Pulse, Arc, Frost, Mortar, Lance), each with three levels, choose what each one targets, and sell to rebuild. Call a wave early for gold, play at 1×, 2× or 3×. Four maps of 15 to 25 waves with Titan bosses; up to three stars per map, and each win unlocks the next map. Pick a tower, then click a pad (on a phone, tap it twice); keys 1–5, Space for the next wave, U to upgrade. |
 
 The gallery (`index.html`) is a 3D hall with a live mini-scene of each game in a portal. It paints a still poster and the game cards at once and loads the 3D hall after.
 
@@ -33,6 +34,7 @@ Useful URL flags:
 - `pulse/?autoplay` plays itself; add `&simclock=4` to run on a silent simulated clock at 4x speed.
 - `racer/?autopilot&seed=7` drives itself on a fixed course; `&timescale=4` runs it faster.
 - `fuse/?autoplay` starts a match where your Fuseling is a bot too; `&seed=3` fixes the rounds, `&target=1` sets the round wins per match, `&timescale=8` runs it faster.
+- `guard/?autoplay` starts a game the auto-player builds and runs; `&map=0..3` picks the map, `&timescale=20` runs it faster.
 
 The service worker only runs on the built site (`npm run build`, then `npm run preview`), never in `npm run dev`. `vite.config.js` writes `dist/sw.js` from `src/pwa/sw.js` with the list of built files.
 
@@ -41,12 +43,13 @@ The service worker only runs on the built site (`npm run build`, then `npm run p
 With the dev server (or `npm run preview`) running, from `arcade/`:
 
 ```sh
-node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots
+node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots, Glowguard rules
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
 node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards and saved stars
 node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game, no console errors
 node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no hit; title, garage, pause, crash, best, share
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
+node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier
 ```
 
@@ -84,6 +87,12 @@ To add a song: put the mp3 in `public/pulse/songs/`, add an entry to `songs.json
 `src/fuse/rules.js` is the whole game with no DOM: a 15 x 13 board stepped at 60 Hz with seeded randomness, so the game, the gallery portal and the Node tests run the same simulation. Fuselings move smoothly but stay on the grid lines, with corner assist. A bomb you are standing on stays passable until you step off it. A blast stops at walls and crates (a crate may hide a power-up), and sets off any bomb it reaches. From 60 s, blocks fall in a spiral from the outside in; bombs placed then burn faster and reach at least 4 cells. A round ends when one Fuseling is left (a wipe-out within 0.9 s is a draw).
 
 `src/fuse/ai.js` bots read a danger map: when each cell will burn (chain reactions included) or be crushed. They run from danger by a time-aware search, drop a bomb only when they can still reach a safe cell, and otherwise go for power-ups, crates and rivals. Easy, Normal and Hard differ in reaction time, safety margin and aggression. `tests/fuse-rules.test.js` checks the arenas, blasts, chains, kicks, shields, sudden death, and that for each level 12 seeded bot-only rounds end in time without early self-knockouts.
+
+## Glowguard rules and waves
+
+`src/guard/rules.js` is the whole game with no DOM: a 16 x 10 grid stepped at 60 Hz, so the game, the gallery portal and the Node tests run the same simulation. Enemies walk waypoint paths from a gate to the core and cost lives when they reach it; towers stand on any cell that is not path or rock. Armour is taken off every hit, down to a quarter of the damage; Lance beams ignore it. Frost slows everything in range, Mortar shells fly to where their target will be and splash (ground only), Arc lightning jumps between nearby enemies. Selling gives back 70% of what a tower cost. Waves 1 to 9 are set by hand; after that they mix enemy types, every tenth wave and the last bring Titans, and health grows each wave. Gold comes from kills, a payment before each wave (20 + 3 per wave), and calling a wave early (1.5 gold for each second left on the timer). Stars: 3 for 90% of lives left, 2 for half, 1 for a win.
+
+`src/guard/ai.js` is the auto-player behind `?autoplay`, the menus and the gallery portal: it builds each tower where it covers the most path and upgrades the tower that adds the most coverage per gold. `tests/guard-rules.test.js` checks the maps, tower levels, gold, armour, slows and air rules, and that doing nothing loses every map while the auto-player wins the first three (Crossfire is meant to be hard).
 
 ## Add a game
 

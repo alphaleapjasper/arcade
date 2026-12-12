@@ -1,0 +1,635 @@
+// Glowguard: screens (title, maps, battle, pause, results, settings), building and upgrading towers
+// (mouse, touch, keys), the wave button and game speed, sound, and test hooks (window.guard).
+// The rules are in rules.js, the auto-player in ai.js, the 3D view in world.js.
+//   ?autoplay        the auto-player builds and calls waves, and a game starts at once (tests, previews)
+//   ?map=N           map for ?autoplay (0-3)      ?timescale=N  faster sim (tests)
+//   ?tier=0|1|2      force a graphics tier        ?fps  frame stats overlay
+import '../shared/base.css';
+import './guard.css';
+import { audio } from '../shared/audio.js';
+import { makeRenderer, makeComposer } from '../shared/post.js';
+import { quality } from '../shared/quality.js';
+import { shareScore } from '../shared/share.js';
+import '../shared/pwa.js';           // offline play and updates (built site only)
+import { Game, MAPS, TOWERS, TOWER_IDS, TARGETING, STEP, W, H, pathCells } from './rules.js';
+import { Planner } from './ai.js';
+import { World } from './world.js';
+import { TOWER_LOOK, PALETTES } from './look.js';
+import { Save } from './save.js';
+import { sfx, tick, vibrate, playMusic, music, loadSounds, setPrefs } from './sound.js';
+
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const AUTO = params.has('autoplay');
+const AUTO_MAP = Math.min(MAPS.length - 1, Math.max(0, +(params.get('map') || 0) | 0));
+const TIMESCALE = Math.min(30, Math.max(0.1, +(params.get('timescale') || 1)));   // tests only
+const TARGET_NAMES = { first: 'First', last: 'Last', strong: 'Strongest', close: 'Closest' };
+
+// ------------------------------------------------------------------ renderer
+const canvas = $('#stage');
+const renderer = makeRenderer(canvas);
+const world = new World(renderer, { tier: quality.tier });
+const post = makeComposer(renderer, world.scene, world.camera, { bloom: { intensity: 1.0, threshold: 0.8, radius: 0.6 }, vignette: 0.45, noise: 0.03 });
+
+let touch = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('touch', touch);
+
+/** Space on screen the board must stay clear of (the HUD bars or the map cards). */
+function margins() {
+  const w = innerWidth, h = innerHeight;
+  if (screen === 'hud' || screen === 'paused') {
+    const top = $('.hud-top').getBoundingClientRect().bottom + 4;
+    const bar = $('.bar-towers').getBoundingClientRect(), next = $('#next').getBoundingClientRect();
+    const bottom = h - Math.min(bar.top, next.top) + 6;
+    return { top, bottom, left: 10, right: 10 };
+  }
+  if (screen === 'maps') return { top: 64, bottom: h - $('#maps .panel').getBoundingClientRect().top + 8, left: w * 0.03, right: w * 0.03 };
+  return { top: h * 0.08, bottom: h * 0.08, left: w * 0.04, right: w * 0.04 };
+}
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  post.setSize(w, h);
+  world.resize(w, h, margins());
+}
+addEventListener('resize', resize);
+quality.onChange(() => resize());
+
+// ------------------------------------------------------------------ screens
+let screen = 'loading';
+const screens = ['title', 'maps', 'hud', 'paused', 'over', 'settings'];
+function show(name, { keepHud = false } = {}) {
+  for (const s of screens) $('#' + s).classList.toggle('hidden', !(s === name || (keepHud && s === 'hud')));
+  $('#back').classList.toggle('hidden', !(name === 'title' || name === 'maps'));
+  screen = name;
+  resize();
+}
+
+let toastT = 0;
+function toast(msg) { $('#toast').textContent = msg; $('#toast').classList.add('show'); toastT = 2.2; }
+
+function pop(text, color = '#29e7ff') {
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.textContent = text;
+  el.style.setProperty('--c', color);
+  $('#pops').appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+  while ($('#pops').children.length > 3) $('#pops').firstChild.remove();
+}
+
+function banner(html, color = '#29e7ff') {
+  const b = $('#banner');
+  b.innerHTML = html;
+  b.style.setProperty('--c', color);
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+
+/** Little numbers that rise from the board (gold for a kill, a lost life). */
+function float(x, y, text, bad = false) {
+  const box = $('#floats');
+  if (box.children.length > 16) box.firstChild.remove();
+  const [sx, sy] = world.toScreen(x, y, 0.9);
+  const el = document.createElement('div');
+  el.className = 'float' + (bad ? ' bad' : '');
+  el.textContent = text;
+  el.style.left = `${sx}px`; el.style.top = `${sy}px`;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+// ------------------------------------------------------------------ the game
+// phase: 'demo' (the auto-player behind the menus), 'play', 'done'
+let phase = 'demo';
+let game = null, planner = null, acc = 0, mapIndex = 0, demoMap = 1, demoEnd = 0;
+let speed = AUTO ? 1 : Save.data.speed || 1;
+let armed = null;                 // tower kind picked in the dock
+let selected = null;              // tower whose panel is open
+let pending = null;               // touch: the cell tapped once, waiting for a second tap to build
+let lastResult = null;
+
+function startDemo() {
+  phase = 'demo';
+  game = new Game({ map: demoMap });
+  planner = new Planner(game, { eager: true });
+  demoMap = (demoMap + 1) % MAPS.length;
+  world.load(game);
+  world.mode = 'show';
+  disarm(); deselect();
+  acc = 0; demoEnd = 0;
+}
+
+function startGame(i = mapIndex) {
+  if (!AUTO) audio.unlock();
+  mapIndex = i;
+  game = new Game({ map: i });
+  planner = AUTO ? new Planner(game, { eager: true }) : null;
+  world.load(game);
+  world.mode = 'play';
+  phase = 'play';
+  acc = 0;
+  disarm(); deselect();
+  $('#floats').innerHTML = '';
+  shown = {};
+  renderBar();
+  show('hud');
+  setSpeed(speed);
+  const m = MAPS[i];
+  banner(`${m.name}<small>${m.waves} waves · build, then start</small>`, PALETTES[m.id].edge);
+  updateHud();
+}
+
+function endGame(won) {
+  phase = 'done';
+  disarm(); deselect();
+  const g = game, m = MAPS[mapIndex];
+  const stars = won ? g.stars() : 0;
+  const res = Save.finish(mapIndex, { won, stars, kills: g.stats.kills });
+  lastResult = { won, stars, map: m.name, mapIndex, wave: g.wave, waves: g.waves.length, lives: g.lives, maxLives: g.maxLives, kills: g.stats.kills, built: g.stats.built, best: res.best };
+  window.guardLast = lastResult;
+  const t = $('#o-title');
+  t.textContent = won ? 'VICTORY' : 'DEFEAT';
+  t.className = 'result ' + (won ? 'win' : 'lose');
+  $('#o-stars').innerHTML = won ? [0, 1, 2].map((k) => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('') : '';
+  $('#o-stars').classList.toggle('hidden', !won);
+  $('#o-sub').textContent = won
+    ? `${m.name} held with ${g.lives} of ${g.maxLives} lives${res.best && stars > 0 ? ' · new best!' : ''}`
+    : `The core fell on wave ${g.wave} of ${g.waves.length}`;
+  $('#o-stats').innerHTML = [
+    [g.stats.kills, 'enemies stopped'], [`${Math.min(g.wave, g.waves.length)}/${g.waves.length}`, 'waves'], [g.stats.built, 'towers built'],
+    [g.stats.early, 'early-call gold'], [`${Save.totalStars()}/${MAPS.length * 3}`, 'stars'], [Save.data.won, 'maps won'],
+  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  const next = mapIndex + 1 < MAPS.length && Save.unlocked(mapIndex + 1);
+  $('#o-next').classList.toggle('hidden', !(won && next));
+  $('#o-retry').classList.toggle('go', !(won && next));
+  if (won) { sfx('win', { volume: 1 }); music.duck(3, 0.3); vibrate([30, 40, 30, 40, 80]); }
+  else { sfx('lose', { volume: 0.9 }); vibrate([80, 60, 140]); }
+  if (res.unlockedNext) setTimeout(() => toast(`${MAPS[mapIndex + 1].name} unlocked!`), 900);
+  setTimeout(() => show('over'), won ? 900 : 1400);
+}
+
+// ------------------------------------------------------------------ player actions
+function build(kind, x, y) {
+  if (phase !== 'play' || !game || game.over) return null;
+  const t = game.build(kind, x, y);
+  if (t) { flush(); vibrate(12); }
+  return t;
+}
+
+function arm(kind) {
+  if (phase !== 'play') return;
+  if (armed === kind) { disarm(); return; }
+  deselect();
+  armed = kind;
+  pending = null;
+  tick(1300, 0.12);
+  renderBar();
+  if (game.gold < game.cost(kind)) toast(`${TOWERS[kind].name} costs ◆${game.cost(kind)}`);
+  refreshHover();
+}
+function disarm() { armed = null; pending = null; world.setHover(null); renderBar(); }
+
+function select(t) {
+  disarm();
+  selected = t;
+  world.setSelected(t);
+  tick(1000, 0.12);
+  renderPanel();
+}
+function deselect() {
+  if (!selected && $('#panel').classList.contains('hidden')) return;
+  selected = null;
+  world.setSelected(null);
+  $('#panel').classList.add('hidden');
+  $('.dock').classList.remove('sel');
+}
+
+function upgrade() {
+  if (!selected || phase !== 'play') return;
+  const t = selected;
+  if (t.level >= 2) return;
+  if (!game.upgrade(t)) { toast(`Upgrade costs ◆${game.cost(t.kind, t.level + 1)}`); return; }
+  flush();
+  vibrate(15);
+  world.setSelected(t);
+  renderPanel();
+}
+function sell() {
+  if (!selected || phase !== 'play') return;
+  const v = game.sell(selected);
+  flush();
+  float(selected.x, selected.y, `+◆${v}`);
+  deselect();
+}
+function cycleTarget() {
+  if (!selected) return;
+  const t = selected;
+  t.target = TARGETING[(TARGETING.indexOf(t.target) + 1) % TARGETING.length];
+  tick(1200, 0.12);
+  renderPanel();
+}
+
+function callWave() {
+  if (phase !== 'play' || !game || game.over || game.wave >= game.waves.length) return;
+  const bonus = game.callWave();
+  if (bonus > 0) pop(`Early call +◆${bonus}`, '#ffd23d');
+  flush();
+  updateHud();
+}
+
+function setSpeed(s) {
+  speed = s;
+  $('#speed').textContent = `${s}×`;
+  if (!AUTO) { Save.data.speed = s; Save.write(); }
+}
+
+/** Hand the game's queued events (from a step or a player action) to the view and the sound. */
+function flush() {
+  if (!game.events.length) return;
+  const evs = game.events.splice(0);
+  world.events(evs);
+  onEvents(evs);
+}
+
+// ------------------------------------------------------------------ events -> sound and HUD
+function onEvents(evs) {
+  const live = phase === 'play';
+  for (const e of evs) {
+    switch (e.type) {
+      case 'build': if (live) { sfx('build', { volume: 0.7 }); } break;
+      case 'upgrade': if (live) { sfx('build', { volume: 0.8, rate: 1.2 }); pop(`${TOWERS[e.tower.kind].name} level ${e.tower.level + 1}`, TOWER_LOOK[e.tower.kind].color); } break;
+      case 'sell': if (live) tick(700, 0.2); break;
+      case 'fire':
+        if (!live) break;
+        if (e.tower.kind === 'mortar') sfx('bolt', { volume: 0.35, rate: 0.55 });
+        else sfx('bolt', { volume: 0.22, rate: 0.9 + Math.random() * 0.25 });
+        break;
+      case 'arc': if (live) sfx('arc', { volume: 0.32, rate: 0.95 + Math.random() * 0.15 }); break;
+      case 'beam': if (live) sfx('beam', { volume: 0.4 }); break;
+      case 'blast': if (live) sfx('blast', { volume: 0.4, rate: 0.9 + Math.random() * 0.2 }); break;
+      case 'kill':
+        if (!live) break;
+        sfx('pop', { volume: e.enemy.type === 'titan' ? 0.9 : 0.25, rate: e.enemy.type === 'titan' ? 0.6 : 0.9 + Math.random() * 0.3 });
+        float(e.enemy.x, e.enemy.y, `+${e.enemy.bounty}`);
+        if (e.enemy.type === 'titan') { pop('Titan destroyed!', '#c44dff'); post.setChroma(5); vibrate(50); }
+        break;
+      case 'leak':
+        if (!live) break;
+        sfx('leak', { volume: 0.8 });
+        post.setChroma(6);
+        vibrate(60);
+        float(game.core[0], game.core[1], `−${e.lives}`, true);
+        { const l = $('.lives'); l.classList.remove('hit'); void l.offsetWidth; l.classList.add('hit'); }
+        break;
+      case 'wave':
+        if (!live) break;
+        sfx('wave', { volume: e.boss ? 0.9 : 0.5 });
+        if (e.boss) banner(`Wave ${e.wave}<small>A Titan is coming</small>`, '#c44dff');
+        else if (e.wave === game.waves.length) banner(`Final wave<small>Hold the line</small>`, '#ff6d8a');
+        else banner(`Wave ${e.wave}`, PALETTES[game.map.id].edge);
+        break;
+      case 'income': if (live && e.gold) pop(`+◆${e.gold} for the wave`, '#ffd23d'); break;
+      case 'win': if (live) endGame(true); else demoEnd = 2.5; break;
+      case 'lose': if (live) endGame(false); else demoEnd = 2.5; break;
+    }
+  }
+}
+
+function stepOnce() {
+  game.step();
+  flush();
+  if (planner) { planner.act(); flush(); }
+}
+
+// ------------------------------------------------------------------ HUD
+let shown = {};
+function set(id, v) { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; return true; } return false; }
+
+function updateHud() {
+  if (!game || (screen !== 'hud' && screen !== 'paused')) return;
+  const g = game;
+  if (set('#lives', String(g.lives))) { /* flash handled on leak */ }
+  if (set('#gold', String(g.gold))) {
+    const el = $('.gold'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    renderBar();
+    if (selected) renderPanel();
+  }
+  const n = g.waves.length;
+  set('#wave', `Wave ${Math.max(1, Math.min(g.wave, n))}/${n}`);
+  const next = g.waves[g.wave];
+  const sub = g.wave === 0 ? 'Build towers, then start' : next ? (next.boss ? 'Next: a Titan!' : `${g.enemies.length + g.spawning.reduce((s, x) => s + x.left, 0)} enemies on the board`) : `${g.enemies.length + g.spawning.reduce((s, x) => s + x.left, 0)} left`;
+  if (set('#wave-sub', sub)) $('#wave-sub').classList.toggle('boss', !!(next && next.boss && g.wave > 0));
+  const btn = $('#next');
+  let head, line, cls;
+  if (g.wave === 0) { head = 'Start'; line = 'wave 1'; cls = 'first'; }
+  else if (g.wave < n && Number.isFinite(g.timer)) {
+    const s = Math.ceil(g.timer), bonus = Math.floor(g.timer * 1.5);
+    head = 'Next wave'; line = `in ${s}s · +◆${bonus}`; cls = '';
+  } else { head = 'Final wave'; line = 'hold on!'; cls = 'idle'; }
+  const key = head + line + cls;
+  if (shown.next !== key) {
+    shown.next = key;
+    btn.innerHTML = `<b>${head}</b><span>${line}</span>`;
+    btn.className = 'next-btn ' + cls;
+    btn.disabled = cls === 'idle';
+  }
+}
+
+function renderBar() {
+  const g = game;
+  $('#towers').innerHTML = TOWER_IDS.map((k, i) => {
+    const L = TOWER_LOOK[k], c = TOWERS[k].levels[0].cost;
+    const poor = g && g.gold < c;
+    return `<button class="tw${armed === k ? ' on' : ''}${poor ? ' poor' : ''}" data-kind="${k}" style="--c:${L.color}" title="${TOWERS[k].name}: ${TOWERS[k].blurb}" aria-pressed="${armed === k}">` +
+      `<span class="key">${i + 1}</span><span class="ic">${L.icon}</span><span class="nm">${TOWERS[k].name}</span><span class="cost">◆${c}</span></button>`;
+  }).join('');
+}
+
+function renderPanel() {
+  const t = selected;
+  if (!t) return;
+  const T = TOWERS[t.kind], s = T.levels[t.level], nx = T.levels[t.level + 1];
+  const p = $('#panel');
+  p.classList.remove('hidden');
+  $('.dock').classList.add('sel');
+  p.style.setProperty('--c', TOWER_LOOK[t.kind].color);
+  $('#tp-dot').style.setProperty('--c', TOWER_LOOK[t.kind].color);
+  $('#tp-name').textContent = T.name;
+  $('#tp-level').textContent = `level ${t.level + 1}/3 · ${t.kills} kills`;
+  const up = (a, b, f = (v) => v) => (nx && b !== a ? `<em>→ ${f(b)}</em>` : '');
+  const stats = [
+    [s.dmg, 'damage', up(s.dmg, nx?.dmg)],
+    [`${s.rate}/s`, 'speed', up(s.rate, nx?.rate, (v) => `${v}/s`)],
+    [s.range.toFixed(1), 'range', up(s.range, nx?.range, (v) => v.toFixed(1))],
+  ];
+  if (s.chain) stats.push([s.chain, 'jumps', up(s.chain, nx?.chain)]);
+  else if (s.slow) stats.push([`${Math.round(s.slow * 100)}%`, 'slow', up(s.slow, nx?.slow, (v) => `${Math.round(v * 100)}%`)]);
+  else if (s.splash) stats.push([s.splash.toFixed(1), 'blast', up(s.splash, nx?.splash, (v) => v.toFixed(1))]);
+  else stats.push([T.pierce ? 'yes' : T.air ? 'yes' : 'no', T.pierce ? 'pierces' : 'hits air', '']);
+  $('#tp-stats').innerHTML = stats.map(([v, l, e]) => `<div><b>${v}</b><span>${l}</span>${e}</div>`).join('');
+  const ub = $('#tp-up');
+  if (nx) { ub.textContent = `Upgrade ◆${nx.cost}`; ub.disabled = game.gold < nx.cost; }
+  else { ub.textContent = 'Max level'; ub.disabled = true; }
+  $('#tp-sell').textContent = `Sell +◆${game.sellValue(t)}`;
+  const tg = $('#tp-target');
+  tg.classList.toggle('hidden', t.kind === 'frost');
+  tg.textContent = `Target: ${TARGET_NAMES[t.target]}`;
+}
+
+// ------------------------------------------------------------------ board input
+function refreshHover(cell = hoverCell) {
+  if (phase !== 'play') { world.setHover(null); return; }
+  if (!cell) { world.setHover(null); return; }
+  if (armed) {
+    const ok = game.canBuild(cell[0], cell[1]) && game.gold >= game.cost(armed);
+    world.setHover(cell, armed, ok);
+  } else if (game.towerAt(cell[0], cell[1])) world.setHover(cell, null, true);
+  else world.setHover(null);
+}
+
+let hoverCell = null, down = null;
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || phase !== 'play' || screen !== 'hud') return;
+  const c = world.pickCell(e.clientX, e.clientY);
+  if (String(c) === String(hoverCell)) return;
+  hoverCell = c;
+  refreshHover();
+});
+canvas.addEventListener('pointerleave', () => { if (!touch) { hoverCell = null; refreshHover(); } });
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse' && !touch) { touch = true; document.body.classList.add('touch'); }
+  if (e.pointerType === 'mouse' && touch) { touch = false; document.body.classList.remove('touch'); }
+  down = { x: e.clientX, y: e.clientY, id: e.pointerId, button: e.button };
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || e.pointerId !== down.id) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14;
+  const btn = down.button;
+  down = null;
+  if (moved || screen !== 'hud' || phase !== 'play') return;
+  if (btn === 2) { disarm(); deselect(); return; }
+  tap(world.pickCell(e.clientX, e.clientY), e.pointerType !== 'mouse');
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function tap(cell, isTouch) {
+  if (!cell) { disarm(); deselect(); return; }
+  const [x, y] = cell;
+  const t = game.towerAt(x, y);
+  if (t) { if (selected === t) deselect(); else select(t); return; }
+  if (!armed) {
+    deselect();
+    if (game.canBuild(x, y)) { hint('Pick a tower below, then tap a pad'); }
+    return;
+  }
+  if (!game.canBuild(x, y)) { hint(game.grid[y * W + x] === 1 ? 'Towers go on the pads, not the path' : 'Nothing can be built on a rock'); return; }
+  const cost = game.cost(armed);
+  if (game.gold < cost) { toast(`Not enough gold: ${TOWERS[armed].name} costs ◆${cost}`); tick(300, 0.15); return; }
+  // On touch, the first tap shows the tower and its range; a second tap on the same pad builds it.
+  if (isTouch && String(pending) !== String(cell)) {
+    pending = cell;
+    world.setHover(cell, armed, true);
+    hint('Tap again to build');
+    return;
+  }
+  pending = null;
+  const kind = armed;
+  if (build(kind, x, y)) {
+    if (game.gold < game.cost(kind)) disarm();
+    else { renderBar(); if (isTouch) world.setHover(null); else refreshHover(cell); }
+  }
+}
+
+let hintAt = 0;
+function hint(msg) {
+  const now = performance.now();
+  if (now - hintAt < 600 && $('#toast').textContent === msg) return;
+  hintAt = now;
+  toast(msg);
+}
+
+$('#towers').addEventListener('click', (e) => {
+  const b = e.target.closest('.tw');
+  if (b) arm(b.dataset.kind);
+});
+$('#next').addEventListener('click', callWave);
+$('#speed').addEventListener('click', () => { setSpeed(speed % 3 + 1); tick(900 + speed * 200, 0.15); });
+$('#tp-up').addEventListener('click', upgrade);
+$('#tp-sell').addEventListener('click', sell);
+$('#tp-target').addEventListener('click', cycleTarget);
+$('#tp-close').addEventListener('click', deselect);
+
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (e.repeat) return;
+  if (screen === 'hud' && phase === 'play') {
+    const n = +k;
+    if (n >= 1 && n <= TOWER_IDS.length) { arm(TOWER_IDS[n - 1]); return; }
+    if (k === ' ' || k === 'enter' || k === 'n') { e.preventDefault(); callWave(); return; }
+    if (k === 'u') { upgrade(); return; }
+    if (k === 'delete' || k === 'backspace') { sell(); return; }
+    if (k === 't') { cycleTarget(); return; }
+    if (k === 'f') { setSpeed(speed % 3 + 1); return; }
+    if (k === 'escape' && (armed || selected)) { disarm(); deselect(); return; }
+  }
+  if (k === 'escape' || k === 'p') { if (screen === 'hud') pause(); else if (screen === 'paused') resume(); }
+});
+
+// ------------------------------------------------------------------ pause
+function pause() {
+  if (screen !== 'hud' || phase !== 'play') return;
+  show('paused', { keepHud: true });
+}
+function resume() {
+  if (screen !== 'paused') return;
+  show('hud');
+  last = performance.now();
+}
+function leave() {
+  renderMaps();
+  show('maps');
+  startDemo();
+}
+
+// ------------------------------------------------------------------ map choice
+function thumb(m) {
+  const pal = PALETTES[m.id];
+  const cells = m.paths.flatMap((p) => pathCells(p));
+  const rects = cells.map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${pal.flow}" opacity=".85"/>`).join('');
+  const rocks = m.rocks.map(([x, y]) => `<rect x="${x + 0.2}" y="${y + 0.2}" width=".6" height=".6" rx=".15" fill="${pal.rock}" opacity=".7"/>`).join('');
+  const [cx, cy] = m.paths[0][m.paths[0].length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" fill="${pal.pad}"/>${rects}${rocks}` +
+    `<circle cx="${cx + 0.5}" cy="${cy + 0.5}" r=".7" fill="${pal.core}"/></svg>`;
+}
+function starRow(n) { return `<span class="stars">${[0, 1, 2].map((k) => `<i class="${k < n ? 'on' : ''}">★</i>`).join('')}</span>`; }
+
+function renderMaps() {
+  $('#map-list').innerHTML = MAPS.map((m, i) => {
+    const open = Save.unlocked(i);
+    return `<button class="map-card${open ? '' : ' locked'}" data-i="${i}" style="--c:${PALETTES[m.id].edge}" aria-disabled="${!open}">${thumb(m)}` +
+      `<span class="nm">${m.name}</span><span class="meta"><span>${m.waves} waves${m.paths.length > 1 ? ' · 2 gates' : ''}</span>${starRow(Save.stars(i))}</span></button>`;
+  }).join('');
+  const d = Save.data, total = Save.totalStars();
+  $('#record').innerHTML = d.played ? `Stars <b>${total}</b>/${MAPS.length * 3} · maps won <b>${d.won}</b> · enemies stopped <b>${d.kills}</b>` : 'Win a map to unlock the next';
+}
+$('#map-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.map-card');
+  if (!b) return;
+  const i = +b.dataset.i;
+  if (!Save.unlocked(i)) { toast(`Win ${MAPS[i - 1].name} to unlock ${MAPS[i].name}`); tick(300, 0.15); return; }
+  startGame(i);
+});
+
+// ------------------------------------------------------------------ settings
+function renderSettings() {
+  const s = Save.data.settings;
+  const on = (v) => `<b>${v ? 'On' : 'Off'}</b>`;
+  $('#set-list').innerHTML = `
+    <button data-k="sound">Sound ${on(s.sound)}</button>
+    <button data-k="music">Music ${on(s.music)}</button>
+    <button data-k="vibrate">Vibration ${on(s.vibrate)}</button>
+    <button data-k="quality">Graphics <b>${quality.mode}</b></button>
+    <button data-k="reset" class="danger">Reset progress</button>`;
+}
+$('#set-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const k = b.dataset.k, s = Save.data.settings;
+  if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
+  else if (k === 'reset') { if (confirm('Reset stars, unlocked maps and totals?')) { Save.reset(); toast('Progress reset'); } }
+  else s[k] = !s[k];
+  Save.write();
+  setPrefs(s);
+  renderSettings();
+});
+$('#open-settings').addEventListener('click', () => { renderSettings(); show('settings'); });
+$('#close-settings').addEventListener('click', () => { renderMaps(); show('maps'); });
+
+// ------------------------------------------------------------------ buttons
+$('#start').addEventListener('click', () => { audio.unlock(); setPrefs(Save.data.settings); playMusic(); renderMaps(); show('maps'); });
+$('#pause').addEventListener('click', pause);
+$('#resume').addEventListener('click', resume);
+$('#restart').addEventListener('click', () => startGame(mapIndex));
+$('#quit').addEventListener('click', leave);
+$('#o-retry').addEventListener('click', () => startGame(mapIndex));
+$('#o-next').addEventListener('click', () => startGame(mapIndex + 1));
+$('#o-maps').addEventListener('click', leave);
+$('#o-share').addEventListener('click', () => {
+  const r = lastResult;
+  if (!r) return;
+  shareScore({
+    game: 'Glowguard', path: 'guard/', accent: ['#3dffb8', '#29e7ff'],
+    big: r.won ? '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) : `Wave ${r.wave}`,
+    line: r.won ? `${r.map} held · ${r.lives}/${r.maxLives} lives` : `${r.map} · ${r.kills} enemies stopped`,
+    text: r.won
+      ? `I held ${r.map} in Glowguard and earned ${r.stars} star${r.stars === 1 ? '' : 's'}. Free in your browser:`
+      : `I reached wave ${r.wave} of ${r.waves} on ${r.map} in Glowguard. Free in your browser:`,
+    canvas, toast,
+  });
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+// ------------------------------------------------------------------ frame
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  quality.sample();
+  if (screen === 'loading') return;
+  if (screen === 'paused') { post.render(0); return; }
+
+  if (game && !game.over && !window.guard.hold && (phase === 'play' || phase === 'demo')) {
+    const mult = phase === 'demo' ? 1.5 : speed * TIMESCALE;
+    acc += dt * mult;
+    let n = 0;
+    while (acc >= STEP && n < 600 && !game.over) { acc -= STEP; stepOnce(); n++; }
+    if (n >= 600) acc = 0;
+  }
+  if (phase === 'demo' && game.over) {
+    demoEnd -= dt;
+    if (demoEnd <= 0) startDemo();
+  }
+  world.update(dt);
+  updateHud();
+  if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
+  post.render(dt);
+}
+
+// ------------------------------------------------------------------ test hooks
+window.guard = {
+  state: () => ({
+    screen, phase, map: game ? game.map.id : null, wave: game ? game.wave : 0, waves: game ? game.waves.length : 0,
+    lives: game ? game.lives : 0, gold: game ? game.gold : 0, towers: game ? game.towers.length : 0, enemies: game ? game.enemies.length : 0,
+    over: game ? game.over : false, won: game ? game.won : false, armed, selected: selected ? selected.id : null, speed, last: lastResult,
+  }),
+  start: startGame, world, get game() { return game; },
+  hold: false,                      // tests: freeze the simulation (the view keeps animating)
+  build, arm, select, upgrade, sell, callWave, tap,
+  screenOf: (x, y) => world.toScreen(x, y, 0.14),
+};
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  const bar = $('#loadbar');
+  bar.style.width = '25%';
+  renderBar();
+  startDemo();
+  resize();
+  const sounds = loadSounds().catch((err) => console.warn('sounds:', err));
+  // Compile every shader (all towers at all levels, every enemy, the effects) before the first frame.
+  world.prewarm();
+  await renderer.compileAsync(world.scene, world.camera).catch(() => {});
+  world.endPrewarm();
+  bar.style.width = '70%';
+  await sounds;
+  bar.style.width = '100%';
+  $('#loader').classList.add('done');
+  setPrefs(Save.data.settings);
+  $('#title-help').textContent = touch
+    ? 'Pick a tower below, then tap a pad twice to build it'
+    : 'Pick a tower (1–5), click a pad to build · Space sends the next wave';
+  if (AUTO) startGame(AUTO_MAP); else show('title');
+  requestAnimationFrame((t) => { last = t; frame(t); });
+}
+boot();

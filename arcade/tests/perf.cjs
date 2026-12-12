@@ -43,6 +43,10 @@ const scenarios = {
     url: 'fuse/?autoplay&seed=7',
     ready: () => window.fuse && window.fuse.state().phase === 'play' && window.fuse.state().time > 3,
   },
+  guard: {
+    url: 'guard/?autoplay&map=1&timescale=2',
+    ready: () => window.guard && window.guard.state().wave >= 4 && window.guard.state().enemies >= 8,
+  },
 };
 
 (async () => {

@@ -1,6 +1,6 @@
 // Live mini-scenes shown inside the gallery's portals, each a real piece of its game playing
 // itself: Pulse's highway on a real chart, a small Charge board run by the real rules, the racer
-// on autopilot and a Fuse battle between four bots.
+// on autopilot, a Fuse battle between four bots and a Glowguard defence run by the auto-player.
 import * as THREE from 'three';
 import { audio, MusicPlayer } from '../shared/audio.js';
 import { Stage } from '../pulse/stage.js';
@@ -15,6 +15,10 @@ import { World as FuseWorld } from '../fuse/world.js';
 import { Round, STEP as FUSE_STEP } from '../fuse/rules.js';
 import { Bot } from '../fuse/ai.js';
 import { LOOP as FUSE_LOOP } from '../fuse/sound.js';
+import { World as GuardWorld } from '../guard/world.js';
+import { Game as GuardGame, STEP as GUARD_STEP, MAPS as GUARD_MAPS } from '../guard/rules.js';
+import { Planner } from '../guard/ai.js';
+import { LOOP as GUARD_LOOP } from '../guard/sound.js';
 
 const noFx = new Proxy({}, { get: () => () => {} });   // Charge's 2D overlay, unused here
 
@@ -205,4 +209,44 @@ export async function fuseScene(renderer) {
   };
 }
 
-export const SCENES = { pulse: pulseScene, charge: chargeScene, racer: racerScene, fuse: fuseScene };
+/** Glowguard: the auto-player defends a map on the real rules, sped up a little; a new map when it ends. */
+export async function guardScene(renderer) {
+  const world = new GuardWorld(renderer, { tier: Math.min(quality.tier, 1), preview: true });
+  world.mode = 'show';
+  let game, planner, acc = 0, rest = 0, map = (Math.random() * GUARD_MAPS.length) | 0;
+  const next = () => {
+    map = (map + 1) % GUARD_MAPS.length;
+    game = new GuardGame({ map });
+    planner = new Planner(game, { eager: true });
+    world.load(game);
+    rest = 0;
+  };
+  next();
+  const music = new MusicPlayer(audio, 0.8);
+  music.level = 0.42;
+  return {
+    scene: world.scene, camera: world.camera,
+    resize(w, h) { world.resize(w, h); },
+    update(dt) {
+      if (game.over) { rest += dt; if (rest > 2.5) next(); }
+      acc += Math.min(dt, 0.1) * 1.6;
+      let n = 0;
+      while (acc >= GUARD_STEP && n < 12 && !game.over) {
+        acc -= GUARD_STEP;
+        game.step();
+        planner.act();
+        world.events(game.events.splice(0));
+        n++;
+      }
+      if (n >= 12) acc = 0;
+      world.update(dt);
+    },
+    playMusic(on) {
+      if (!audio.ctx) return;
+      if (on) { music.setEnabled(true); music.play('guard', 'guard/music/guard.mp3', null, GUARD_LOOP.end, GUARD_LOOP.start); }
+      else music.stop();
+    },
+  };
+}
+
+export const SCENES = { pulse: pulseScene, charge: chargeScene, racer: racerScene, fuse: fuseScene, guard: guardScene };

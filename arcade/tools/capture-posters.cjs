@@ -63,6 +63,10 @@ const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !
     await shoot('fuse/?tier=2&autoplay&seed=21&timescale=2', 1200, 630,
       () => window.fuse && window.fuse.round && window.fuse.round.time > 14 && window.fuse.round.flames.some((f) => f > 0.3) && window.fuse.round.bombs.length >= 2 && (window.fuse.hold = true),
       path.join(pub, 'og', 'fuse.jpg'), { wait: 400, css: '.pause-btn { display: none !important; }' });
+    // Glowguard: a late wave on Spiral Core with a full defence firing; frozen for the shot.
+    await shoot('guard/?tier=2&autoplay&map=2&timescale=4', 1200, 630,
+      () => window.guard && window.guard.state().wave >= 11 && window.guard.state().enemies >= 14 && (window.guard.hold = true),
+      path.join(pub, 'og', 'guard.jpg'), { wait: 500, css: '.banner, .pops, .floats { display: none !important; }' });
   }
   await browser.close();
 })();
