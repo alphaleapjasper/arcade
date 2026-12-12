@@ -1,0 +1,117 @@
+[
+ {
+  "id": "neon_drive",
+  "title": "Neon Drive",
+  "genre": "Synthwave",
+  "bpm": 99.997,
+  "theme": {
+   "a": "#ff3df2",
+   "b": "#29e7ff",
+   "sky": "#12022e",
+   "sun": "#ff8a3d"
+  },
+  "duration": 96.0,
+  "levels": {
+   "easy": 2,
+   "normal": 6,
+   "hard": 10
+  },
+  "counts": {
+   "easy": 108,
+   "normal": 215,
+   "hard": 379
+  }
+ },
+ {
+  "id": "starlight_run",
+  "title": "Starlight Run",
+  "genre": "Electro-pop",
+  "bpm": 123.999,
+  "theme": {
+   "a": "#ffd84d",
+   "b": "#ff5fa2",
+   "sky": "#1a0730",
+   "sun": "#ffe08a"
+  },
+  "duration": 96.0,
+  "levels": {
+   "easy": 2,
+   "normal": 6,
+   "hard": 10
+  },
+  "counts": {
+   "easy": 117,
+   "normal": 235,
+   "hard": 409
+  }
+ },
+ {
+  "id": "overdrive",
+  "title": "Overdrive",
+  "genre": "Electro house",
+  "bpm": 127.986,
+  "theme": {
+   "a": "#ff3b3b",
+   "b": "#ffb13b",
+   "sky": "#1c0505",
+   "sun": "#ff5a2a"
+  },
+  "duration": 96.0,
+  "levels": {
+   "easy": 2,
+   "normal": 5,
+   "hard": 9
+  },
+  "counts": {
+   "easy": 100,
+   "normal": 202,
+   "hard": 353
+  }
+ },
+ {
+  "id": "bloom",
+  "title": "Bloom",
+  "genre": "Future bass",
+  "bpm": 149.997,
+  "theme": {
+   "a": "#7dffb2",
+   "b": "#c77dff",
+   "sky": "#07161f",
+   "sun": "#a9fff0"
+  },
+  "duration": 96.0,
+  "levels": {
+   "easy": 2,
+   "normal": 6,
+   "hard": 10
+  },
+  "counts": {
+   "easy": 113,
+   "normal": 224,
+   "hard": 393
+  }
+ },
+ {
+  "id": "circuit_breaker",
+  "title": "Circuit Breaker",
+  "genre": "Drum & bass",
+  "bpm": 173.988,
+  "theme": {
+   "a": "#3d8bff",
+   "b": "#3dffe0",
+   "sky": "#020a1c",
+   "sun": "#6ab8ff"
+  },
+  "duration": 96.0,
+  "levels": {
+   "easy": 3,
+   "normal": 6,
+   "hard": 11
+  },
+  "counts": {
+   "easy": 123,
+   "normal": 245,
+   "hard": 437
+  }
+ }
+]

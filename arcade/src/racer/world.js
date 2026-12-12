@@ -1,0 +1,916 @@
+// Skyline Rush world: the scene (sky, skyline, elevated neon highway, city, obstacles), the car's
+// physics and collisions, scoring events, effects and the autopilot. No DOM and no audio: the page
+// (main.js) and the gallery preview both drive it through update() and the `on` callbacks.
+import * as THREE from 'three';
+import {
+  Course, LANES, ROAD_HALF, TILE, POD_F, CAR, JUMP, SIZE, speedAt, reachE,
+} from './course.js';
+import {
+  ZONES, ZONE_LEN, zoneAt, SKINS, col, BEND, bent, VERT_HEAD, neonEnvironment,
+  makeCar, podGeometry, roadGeometry, barrierGeometry, rampGeometry, archGeometry, glowMaterial,
+} from './look.js';
+
+const VIEW = 330;                // how far ahead things are drawn (m)
+const TILES = Math.ceil(VIEW / TILE) + 3;
+const STEP = 1 / 120;            // physics step
+const SHIELDS = 3;
+const ARCH_EVERY = 150;
+const TOWERS = 132;
+const MAXP = 520;                // particles
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const CELL_GLOW = new THREE.Color(0.25, 0.9, 1.0);
+const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+export class World {
+  /**
+   * opts: seed, skin (index), tier (0-2), autopilot, preview (gallery: never wrecks),
+   * on: {hit, near(gain), cell, smash, boost(on), pad, jump, land, fall, scrape, wreck, over(stats), zone(name), mult(m)}
+   */
+  constructor(renderer, opts = {}) {
+    this.renderer = renderer;
+    this.opts = opts;
+    this.on = opts.on || {};
+    this.tier = opts.tier ?? 2;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(64, 1, 0.1, 900);
+    this.zone = 0;
+    this.pal = this.palette(ZONES[0]);
+    this.env = neonEnvironment(renderer, ZONES[0]);
+    this.scene.environment = this.env;
+    this.scene.fog = new THREE.Fog(this.pal.fog.clone(), 70, VIEW);
+    this.time = { value: 0 };
+    this.carS = { value: 0 };
+    this.buildSky();
+    this.buildRoad();
+    this.buildCity();
+    this.buildObstacles();
+    this.buildCar(opts.skin || 0);
+    this.buildFx();
+    const hemi = new THREE.HemisphereLight(0x8a7cff, 0x120a24, 0.6);
+    const key = new THREE.DirectionalLight(0xffffff, 1.4);
+    key.position.set(-3, 8, -6);
+    this.under = new THREE.PointLight(col(this.skin.neon), 6, 7, 1.6);
+    this.scene.add(hemi, key, this.under);
+    this.reset(opts.seed ?? ((Math.random() * 2 ** 31) | 0));
+  }
+
+  // ---------------------------------------------------------------- palette and zones
+  palette(z) {
+    return { sky0: col(z.sky[0]), sky1: col(z.sky[1]), sky2: col(z.sky[2]), a: col(z.a), b: col(z.b), sun: col(z.sun), win: col(z.win), fog: col(z.fog) };
+  }
+
+  blendPalette(dt) {
+    const target = this.targetPal;
+    if (!target) return;
+    const k = 1 - Math.exp(-dt * 1.2);
+    for (const key of Object.keys(this.pal)) this.pal[key].lerp(target[key], k);
+    this.scene.fog.color.copy(this.pal.fog);
+  }
+
+  // ---------------------------------------------------------------- sky and skyline
+  buildSky() {
+    const p = this.pal;
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { c0: { value: p.sky0 }, c1: { value: p.sky1 }, c2: { value: p.sky2 }, sun: { value: p.sun }, uTime: this.time },
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`
+        uniform vec3 c0, c1, c2, sun; uniform float uTime; varying vec3 vP;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        void main(){
+          vec3 d = normalize(vP); float y = d.y;
+          vec3 col = mix(c1, c0, smoothstep(0.0, 0.55, y));
+          col += c2 * exp(-abs(y) * 10.0) * 0.55;
+          // a striped sun low over the road
+          vec2 q = vec2(atan(d.x, -d.z), y - 0.12);
+          float r = length(q * vec2(1.0, 1.0));
+          float disc = 1.0 - smoothstep(0.17, 0.175, r);
+          float stripes = step(0.0, sin((y - 0.12) * 120.0 + 1.5) + (y - 0.06) * 18.0);
+          col = mix(col, sun * 1.6, disc * stripes * step(-0.02, y));
+          col += sun * exp(-r * 7.0) * 0.25;
+          // stars
+          vec2 g = vec2(atan(d.x, d.z) * 60.0, y * 60.0);
+          float s = h(floor(g)); float tw = 0.6 + 0.4 * sin(uTime * 2.0 + s * 40.0);
+          col += vec3(0.9, 0.9, 1.0) * step(0.985, s) * smoothstep(0.08, 0.3, y) * tw * (1.0 - smoothstep(0.92, 1.0, length(fract(g) - 0.5) * 3.0));
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    }));
+    this.scene.add(this.sky);
+
+    // A distant skyline: a ring of procedural towers with lit windows.
+    this.skyline = new THREE.Mesh(new THREE.CylinderGeometry(560, 560, 260, 96, 1, true), new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+      uniforms: { c: { value: p.sky1 }, w: { value: p.win } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: /* glsl */`
+        uniform vec3 c, w; varying vec2 vUv;
+        float h(float x){ return fract(sin(x * 91.7) * 43758.5453); }
+        void main(){
+          float x = vUv.x * 260.0; float id = floor(x);
+          float top = 0.18 + 0.42 * h(id) * h(id * 0.37 + 3.0) + 0.12 * h(floor(x / 7.0));
+          float y = vUv.y;
+          if (y > top) discard;
+          vec2 win = vec2(fract(x * 3.0), fract(y * 90.0));
+          float lit = step(0.72, h(floor(x * 3.0) * 7.3 + floor(y * 90.0) * 1.7)) * step(0.3, win.x) * step(win.y, 0.5);
+          vec3 base = c * 0.18;
+          vec3 col = base + w * lit * 0.8 * smoothstep(0.0, 0.25, top - y + 0.25);
+          float edge = smoothstep(0.004, 0.0, top - y);
+          col += w * edge * 0.6;
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    }));
+    this.skyline.position.y = 20;
+    this.scene.add(this.skyline);
+
+    // The glowing city grid far below the highway.
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 900, 40, 40), new THREE.ShaderMaterial({
+      uniforms: { uBend: BEND, uS: this.carS, a: { value: p.a }, b: { value: p.b }, fogC: { value: p.fog } },
+      vertexShader: VERT_HEAD + /* glsl */`
+        varying vec2 vW; varying float vD;
+        void main(){ vW = position.xy; vec4 mv = viewPos(position); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: /* glsl */`
+        uniform float uS; uniform vec3 a, b, fogC; varying vec2 vW; varying float vD;
+        void main(){
+          vec2 g = vec2(vW.x, vW.y + mod(uS, 48.0));
+          vec2 f = abs(fract(g / 48.0) - 0.5);
+          float line = smoothstep(0.47, 0.5, max(f.x, f.y));
+          vec2 f2 = abs(fract(g / 12.0) - 0.5);
+          float fine = smoothstep(0.485, 0.5, max(f2.x, f2.y)) * 0.25;
+          vec3 col = mix(b, a, step(0.5, fract(floor(g.x / 48.0) * 0.5))) * (line + fine) * 0.9;
+          col = mix(col, fogC * 0.6, smoothstep(120.0, 600.0, vD));
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+      fog: false,
+    }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, -46, -300);
+    this.scene.add(ground);
+  }
+
+  // ---------------------------------------------------------------- road
+  buildRoad() {
+    const g = roadGeometry();
+    const p = this.pal;
+    this.lineA = p.a; this.lineB = p.b;
+    const deckMat = bent(new THREE.MeshStandardMaterial({ color: col('#0a0912'), roughness: 0.42, metalness: 0.2, envMapIntensity: 0.08 }), 'deck', (sh) => {
+      sh.uniforms.uS = this.carS; sh.uniforms.uA = { value: p.a }; sh.uniforms.uB = { value: p.b };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying float vRS; uniform float uS;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position;\n#ifdef USE_INSTANCING\nvRS = uS - (instanceMatrix * vec4(position, 1.0)).z;\n#else\nvRS = uS - position.z;\n#endif');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying float vRS; uniform vec3 uA, uB;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if (vLoc.y > -0.01 && vLoc.y < 0.01) {
+            float ax = abs(vLoc.x);
+            float dash = step(fract(vRS / 9.0), 0.45);
+            float div = (1.0 - smoothstep(0.05, 0.09, abs(ax - 1.6))) * dash;
+            float edge = 1.0 - smoothstep(0.07, 0.13, abs(ax - ${(ROAD_HALF - 0.2).toFixed(2)}));
+            float grid = smoothstep(0.46, 0.5, abs(fract(vRS / 4.0) - 0.5)) * 0.18;
+            totalEmissiveRadiance += uB * div * 1.6 + uA * edge * 2.2 + uA * grid;
+          }`);
+    });
+    this.deck = new THREE.InstancedMesh(g.deck, deckMat, TILES);
+    this.rails = new THREE.InstancedMesh(g.rails, bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'rail'), TILES);
+    this.railColor = new THREE.Color();
+    this.pillars = new THREE.InstancedMesh(g.pillar, bent(new THREE.MeshStandardMaterial({ color: col('#100c1e'), roughness: 0.7, metalness: 0.3 }), 'pillar'), TILES);
+    for (const m of [this.deck, this.rails, this.pillars]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); }
+    this.rails.setColorAt(0, new THREE.Color());
+
+    this.arches = new THREE.InstancedMesh(archGeometry(), bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'arch'), 4);
+    this.arches.frustumCulled = false;
+    this.arches.setColorAt(0, new THREE.Color());
+    this.scene.add(this.arches);
+  }
+
+  // ---------------------------------------------------------------- city
+  buildCity() {
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    box.translate(0, 0.5, 0);
+    const seeds = new Float32Array(TOWERS);
+    for (let i = 0; i < TOWERS; i++) seeds[i] = Math.random();
+    box.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
+    const p = this.pal;
+    const mat = bent(new THREE.MeshStandardMaterial({ color: col('#07060f'), roughness: 0.75, metalness: 0.3 }), 'tower', (sh) => {
+      sh.uniforms.uWin = { value: p.win }; sh.uniforms.uA = { value: p.a }; sh.uniforms.uB = { value: p.b };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aSeed; varying vec3 vLoc; varying vec3 vN; varying float vSeed; varying float vH;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+          vLoc = position * sc; vN = normal; vSeed = aSeed; vH = sc.y;`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uWin, uA, uB; varying vec3 vLoc; varying vec3 vN; varying float vSeed; varying float vH;\nfloat hh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if (abs(vN.y) < 0.5) {
+            float u = abs(vN.x) > 0.5 ? vLoc.z : vLoc.x;
+            vec2 cell = floor(vec2(u / 1.7, vLoc.y / 2.3));
+            vec2 f = fract(vec2(u / 1.7, vLoc.y / 2.3));
+            float inWin = step(0.22, f.x) * step(f.x, 0.78) * step(0.28, f.y) * step(f.y, 0.78);
+            float r = hh(cell + vSeed * 31.7);
+            float lit = step(0.7, r);
+            totalEmissiveRadiance += uWin * inWin * lit * (0.12 + 0.42 * hh(cell * 1.3 + 2.0));
+            float trim = smoothstep(0.6, 0.0, vH - vLoc.y);
+            totalEmissiveRadiance += mix(uA, uB, step(0.5, vSeed)) * trim * 1.8;
+          }`);
+    });
+    this.towers = new THREE.InstancedMesh(box, mat, TOWERS);
+    this.towers.frustumCulled = false;
+    this.towers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.towers);
+    this.towerData = [];
+  }
+
+  placeTower(i, s) {
+    const r = Math.random;
+    const near = i % 3 !== 0;
+    const side = i % 2 ? 1 : -1;
+    const x = side * (near ? 17 + r() * 10 : 34 + r() * 34);
+    const w = 6 + r() * (near ? 7 : 14), d = 6 + r() * 10;
+    const h = near ? 26 + r() * 52 : 50 + r() * 110;
+    this.towerData[i] = { s, x, w, d, h };
+  }
+
+  // ---------------------------------------------------------------- obstacles
+  buildObstacles() {
+    const p = this.pal;
+    const inst = (geo, mat, n) => {
+      const m = new THREE.InstancedMesh(geo, mat, n);
+      m.frustumCulled = false; m.count = 0;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.scene.add(m);
+      return m;
+    };
+    // Barriers: dark blocks with glowing hazard chevrons and a neon top bar.
+    const bmat = bent(new THREE.MeshStandardMaterial({ color: col('#15101f'), roughness: 0.4, metalness: 0.4 }), 'barrier', (sh) => {
+      sh.uniforms.uA = { value: p.a }; sh.uniforms.uT = this.time;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying vec3 vN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position; vN = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uA; uniform float uT; varying vec3 vLoc; varying vec3 vN;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float chev = step(0.5, fract((abs(vLoc.x) * 1.1 - vLoc.y * 1.1) + uT * 0.6));
+          float band = step(0.25, vLoc.y) * step(vLoc.y, 0.85);
+          float face = step(0.5, vN.z);
+          totalEmissiveRadiance += uA * chev * band * face * 1.6;
+          totalEmissiveRadiance += uA * smoothstep(${(SIZE.barrier.h - 0.12).toFixed(2)}, ${SIZE.barrier.h.toFixed(2)}, vLoc.y) * 2.5;`);
+    });
+    this.barriers = inst(barrierGeometry(), bmat, 64);
+
+    const pg = podGeometry();
+    this.podBodies = inst(pg.body, bent(new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.3, clearcoat: 1 }), 'pod'), 24);
+    this.podLights = inst(pg.lights, bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'podlight'), 24);
+    this.podBodies.setColorAt(0, new THREE.Color()); this.podLights.setColorAt(0, new THREE.Color());
+
+    this.cells = inst(new THREE.OctahedronGeometry(0.42, 0), bent(new THREE.MeshBasicMaterial({ color: col('#7ff9ff').multiplyScalar(2.4) }), 'cell'), 96);
+    this.cellGlow = inst(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 3 }), 96);
+    this.cellGlow.setColorAt(0, new THREE.Color());
+
+    this.pads = inst(new THREE.PlaneGeometry(SIZE.pad.hw * 2, SIZE.pad.len), new THREE.ShaderMaterial({
+      uniforms: { uBend: BEND, uT: this.time, uC: { value: p.b } },
+      vertexShader: VERT_HEAD + 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewPos(position); }',
+      fragmentShader: /* glsl */`
+        uniform float uT; uniform vec3 uC; varying vec2 vUv;
+        void main(){
+          vec2 q = vUv - 0.5;
+          float chev = fract(vUv.y * 3.0 - abs(q.x) * 1.6 - uT * 2.5);
+          float a = smoothstep(0.0, 0.15, chev) * (1.0 - smoothstep(0.35, 0.5, chev));
+          float frame = step(0.44, max(abs(q.x), abs(q.y)));
+          gl_FragColor = vec4(uC * (a * 1.6 + frame * 1.2 + 0.12), 1.0);
+        }`,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    }), 8);
+    this.ramps = inst(rampGeometry(), bent(new THREE.MeshStandardMaterial({ color: col('#1a1230'), roughness: 0.35, metalness: 0.5, emissive: p.a, emissiveIntensity: 0.35 }), 'ramp'), 4);
+  }
+
+  // ---------------------------------------------------------------- car
+  buildCar(skinIndex) {
+    if (this.car) { this.scene.remove(this.car.group); this.car.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
+    const skin = SKINS[skinIndex] || SKINS[0];
+    this.skin = skin;
+    this.car = makeCar(skin, this.env);
+    this.scene.add(this.car.group);
+    if (this.under) this.under.color.set(skin.neon);
+    if (!this.blob) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d');
+      const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      this.blob = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 5.2), bent(new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0.6, depthWrite: false }), 'blob'));
+      this.blob.rotation.x = -Math.PI / 2;
+      this.glowUnder = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.6), bent(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 'under'));
+      this.glowUnder.rotation.x = -Math.PI / 2;
+      this.scene.add(this.blob, this.glowUnder);
+      this.jets = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 2.2 }), 2);
+      this.jets.frustumCulled = false;
+      this.jets.setColorAt(0, new THREE.Color()); this.jets.setColorAt(1, new THREE.Color());
+      this.scene.add(this.jets);
+    }
+    this.glowUnder.material.color.set(skin.neon).multiplyScalar(0.55);
+  }
+
+  setSkin(i) { this.buildCar(i); }
+
+  // ---------------------------------------------------------------- effects
+  buildFx() {
+    this.parts = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 2.4 }), MAXP);
+    this.parts.frustumCulled = false; this.parts.count = 0;
+    this.parts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.parts.setColorAt(0, new THREE.Color());
+    this.scene.add(this.parts);
+    this.P = { s: new Float32Array(MAXP), x: new Float32Array(MAXP), y: new Float32Array(MAXP), vs: new Float32Array(MAXP), vx: new Float32Array(MAXP), vy: new Float32Array(MAXP), life: new Float32Array(MAXP), max: new Float32Array(MAXP), size: new Float32Array(MAXP), g: new Float32Array(MAXP), col: Array.from({ length: MAXP }, () => new THREE.Color()), n: 0 };
+
+    // Speed lines live in camera space (not bent).
+    const SL = this.tier >= 1 ? 70 : 36;
+    this.lines = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.025, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), SL);
+    this.lines.frustumCulled = false;
+    this.lineData = Array.from({ length: SL }, () => this.newLine({}, true));
+    this.camera.add(this.lines);
+    this.scene.add(this.camera);
+
+    // Light trails from the two rear jets: ribbons along the car's recent path.
+    const N = 28;
+    this.trailN = N;
+    const pos = new Float32Array(2 * N * 2 * 3), a = new Float32Array(2 * N * 2);
+    const idx = [];
+    for (let t = 0; t < 2; t++) for (let i = 0; i < N - 1; i++) {
+      const o = t * N * 2 + i * 2;
+      idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    }
+    for (let t = 0; t < 2; t++) for (let i = 0; i < N; i++) { a[t * N * 2 + i * 2] = 1 - i / (N - 1); a[t * N * 2 + i * 2 + 1] = 1 - i / (N - 1); }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    tg.setAttribute('aA', new THREE.BufferAttribute(a, 1));
+    tg.setIndex(idx);
+    this.trail = new THREE.Mesh(tg, new THREE.ShaderMaterial({
+      uniforms: { uBend: BEND, uC: { value: new THREE.Color() }, uO: { value: 0 } },
+      vertexShader: VERT_HEAD + 'attribute float aA; varying float vA; void main(){ vA = aA; gl_Position = projectionMatrix * viewPos(position); }',
+      fragmentShader: 'uniform vec3 uC; uniform float uO; varying float vA; void main(){ float a = vA * vA * uO; gl_FragColor = vec4(uC * a, a); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    }));
+    this.trail.frustumCulled = false;
+    this.scene.add(this.trail);
+    this.hist = [];    // [{t, x, y}]
+  }
+
+  newLine(l, spread) {
+    const a = Math.random() * Math.PI * 2, r = 2.2 + Math.random() * 6;
+    l.x = Math.cos(a) * r; l.y = Math.sin(a) * r * 0.6 + 0.6;
+    l.z = spread ? -5 - Math.random() * 70 : -75 - Math.random() * 10;
+    return l;
+  }
+
+  burst(s, x, y, color, n, speed = 8, { size = 0.5, life = 0.6, g = 10, up = 2 } = {}) {
+    const P = this.P;
+    for (let k = 0; k < n; k++) {
+      const i = P.n < MAXP ? P.n++ : Math.floor(Math.random() * MAXP);
+      const a = Math.random() * Math.PI * 2, b = Math.random() * 2 - 1;
+      const sp = speed * (0.4 + Math.random() * 0.6);
+      P.s[i] = s; P.x[i] = x; P.y[i] = y;
+      P.vs[i] = Math.cos(a) * sp * Math.sqrt(1 - b * b); P.vx[i] = Math.sin(a) * sp * Math.sqrt(1 - b * b); P.vy[i] = b * sp + up;
+      P.life[i] = P.max[i] = life * (0.6 + Math.random() * 0.6);
+      P.size[i] = size * (0.6 + Math.random() * 0.8);
+      P.g[i] = g;
+      P.col[i].copy(color);
+    }
+  }
+
+  // ---------------------------------------------------------------- run state
+  reset(seed) {
+    this.seed = seed;
+    this.course = new Course(seed);
+    this.s = 0; this.v = 0; this.x = 0; this.vx = 0; this.y = 0; this.vy = 0;
+    this.air = false; this.onRamp = false; this.falling = false;
+    this.shields = SHIELDS; this.invuln = 0; this.slowT = 0;
+    this.meter = 0.25; this.boosting = false; this.padT = 0; this.boostKick = 0;
+    this.score = 0; this.chain = 0; this.mult = 1;
+    this.stats = { near: 0, cells: 0, smash: 0, jumps: 0, boosts: 0, maxMult: 1, hits: 0 };
+    this.state = 'ready';     // ready | play | wreck | over
+    this.wreckT = 0; this.spin = 0;
+    this.shake = 0; this.scrape = 0;
+    this.zone = 0; this.targetPal = this.palette(ZONES[0]);
+    for (let i = 0; i < TOWERS; i++) this.placeTower(i, (i / TOWERS) * (VIEW + 60) - 30 + Math.random() * 6);
+    this.P.n = 0;
+    this.hist.length = 0;
+    this.acc = 0;
+    this.autoX = 0;
+    this.course.ensure(VIEW + 40);
+    this.place(0);
+  }
+
+  start() { this.state = 'play'; this.v = Math.max(this.v, 12); }
+
+  // ---------------------------------------------------------------- per frame
+  /** input: {targetX (number|null), axis (-1..1), boost (bool, held)} */
+  update(dt, input = {}) {
+    dt = Math.min(dt, 0.5);
+    this.time.value += dt;
+    this.acc += dt;
+    let steps = 0;
+    while (this.acc >= STEP && steps < 64) { this.step(STEP, input); this.acc -= STEP; steps++; }
+    if (steps >= 64) this.acc = 0;
+    this.blendPalette(dt);
+    this.place(dt);
+  }
+
+  step(dt, input) {
+    const playing = this.state === 'play';
+    const wreck = this.state === 'wreck';
+    const cruise = speedAt(this.s);
+    if (this.opts.autopilot && playing) input = this.autopilot();
+
+    // Boost: hold/tap to spend the meter; pads give a free burst.
+    if (playing) {
+      if (input.boost && !this.boosting && this.meter >= 0.3) { this.boosting = true; this.stats.boosts++; this.on.boost?.(true); this.boostKick = 1; }
+      if (this.boosting) {
+        this.meter -= dt * 0.3;
+        if (this.meter <= 0) { this.meter = 0; this.boosting = false; if (this.padT <= 0) this.on.boost?.(false); }
+      }
+      this.padT = Math.max(0, this.padT - dt);
+    }
+    const boosted = this.boosting || this.padT > 0;
+
+    // Speed.
+    let target = this.state === 'ready' ? 0 : cruise * (boosted ? 1.42 : 1) * (this.slowT > 0 ? 0.72 : 1);
+    if (wreck) target = 0;
+    if (this.air) target = Math.max(target, cruise);
+    const rate = target > this.v ? (this.state === 'ready' ? 30 : 16) : (wreck ? 22 : 26);
+    this.v += clamp(target - this.v, -rate * dt, rate * dt);
+    this.slowT = Math.max(0, this.slowT - dt);
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.boostKick = Math.max(0, this.boostKick - dt * 1.5);
+    const ds = this.v * dt;
+    this.s += ds;
+
+    // Steering.
+    if (playing) {
+      const lim = ROAD_HALF - CAR.hw - 0.05;
+      let want;
+      if (input.targetX != null) want = clamp((input.targetX - this.x) * 9, -17, 17);
+      else want = (input.axis || 0) * 15;
+      if (this.air) want *= 0.5;
+      this.vx += clamp(want - this.vx, -90 * dt, 90 * dt);
+      this.x += this.vx * dt;
+      if (Math.abs(this.x) > lim) {
+        this.x = Math.sign(this.x) * lim;
+        if (Math.abs(this.vx) > 3) { this.scrape = 0.15; this.on.scrape?.(); }
+        this.vx *= 0.2;
+      }
+    } else if (wreck) {
+      this.x += this.vx * dt; this.vx *= 1 - dt * 2;
+    }
+    if (this.scrape > 0) {
+      this.scrape -= dt;
+      if (Math.random() < 0.6) this.burst(this.s - 1, Math.sign(this.x) * (ROAD_HALF - 0.1), 0.3, new THREE.Color(1.6, 1.2, 0.6), 2, 6, { life: 0.4, size: 0.3, g: 14 });
+    }
+
+    // Vertical: ramps, jumps, gaps.
+    const ramp = this.findRamp();
+    if (!this.air && !this.falling) {
+      if (ramp) {
+        const k = clamp((this.s - ramp.e) / SIZE.ramp.len, 0, 1);
+        this.y = SIZE.ramp.h * k;
+        this.onRamp = ramp;
+      } else if (this.onRamp) {
+        this.air = true; this.vy = JUMP.vy; this.onRamp = false;
+        this.stats.jumps++; this.addScore(200); this.on.jump?.();
+      } else {
+        this.y = 0;
+        if (this.course.gapAt(this.s) && this.state !== 'ready') { this.falling = true; this.vy = 0; }
+      }
+    }
+    if (this.air || this.falling) {
+      this.vy -= JUMP.g * dt;
+      this.y += this.vy * dt;
+      if (this.air && this.y <= 0) {
+        if (this.course.gapAt(this.s)) { this.air = false; this.falling = true; }
+        else { this.y = 0; this.air = false; this.on.land?.(Math.min(1, -this.vy / 14)); this.shake = Math.max(this.shake, 0.25); }
+      }
+      if (this.falling && this.y < -3) this.fell();
+    }
+
+    if (playing) {
+      this.addScore(ds * 2);
+      this.collide(boosted);
+    }
+    if (wreck) {
+      this.wreckT += dt; this.spin += dt * 9 * Math.max(0, 1 - this.wreckT);
+      if (this.wreckT > 1.7) { this.state = 'over'; this.on.over?.(this.summary()); }
+    }
+
+    // Zones.
+    const z = zoneAt(this.s);
+    if (z !== this.zone) {
+      this.zone = z;
+      this.targetPal = this.palette(ZONES[z]);
+      this.env = neonEnvironment(this.renderer, ZONES[z]);
+      this.scene.environment = this.env;
+      for (const m of [this.car.bodyMat, this.car.glassMat]) { m.envMap = this.env; m.needsUpdate = true; }
+      this.on.zone?.(ZONES[z].name);
+    }
+    this.course.ensure(this.s + VIEW + 40);
+    this.course.prune(this.s);
+
+    // Remember where the car was, for the light trails.
+    this.hist.unshift({ t: this.time.value, x: this.x, y: this.y });
+    if (this.hist.length > 90) this.hist.length = 90;
+  }
+
+  findRamp() {
+    for (const it of this.course.items) {
+      if (it.e > this.s) break;
+      if (it.type === 'ramp' && this.s <= it.e + SIZE.ramp.len) return it;
+    }
+    return null;
+  }
+
+  addScore(n) { this.score += n * this.mult; }
+
+  setChain(c) {
+    this.chain = c;
+    const m = Math.min(8, 1 + Math.floor(c / 4));
+    if (m !== this.mult) { this.mult = m; this.stats.maxMult = Math.max(this.stats.maxMult, m); this.on.mult?.(m); }
+  }
+
+  collide(boosted) {
+    const s = this.s, x = this.x, y = this.y;
+    for (const it of this.course.items) {
+      if (it.e > s + 8) break;
+      if (it.dead) continue;
+      const t = it.type;
+      if (t === 'barrier' || t === 'pod') {
+        const S = SIZE[t];
+        const along = t === 'pod' ? (1 - POD_F) * (it.e - s) : it.e - s;
+        const reach = (S.len + CAR.len) / 2;
+        const side = Math.abs(x - it.x) - (S.hw + CAR.hw);
+        if (!it.hit && Math.abs(along) < reach && side < 0 && y < S.h - 0.1) {
+          if (boosted) { this.smash(it); continue; }
+          if (this.invuln > 0) continue;
+          it.hit = true;
+          this.hit(it);
+          if (this.state !== 'play') return;
+          continue;
+        }
+        if (!it.passed && along < -reach) {
+          it.passed = true;
+          if (!it.hit && side < 0.75 && y < S.h + 0.6) {
+            this.stats.near++;
+            this.meter = Math.min(1, this.meter + 0.04);
+            this.setChain(this.chain + 1);
+            const gain = 150 * this.mult;
+            this.score += gain;
+            this.on.near?.(gain, it);
+          }
+        }
+      } else if (t === 'cell') {
+        if (Math.abs(it.e - s) < 1.7 && Math.abs(x - it.x) < 1.45 && Math.abs(y + 0.45 - it.y) < 1.4) {
+          it.dead = true;
+          this.stats.cells++;
+          this.meter = Math.min(1, this.meter + 0.085);
+          this.addScore(40);
+          this.burst(it.e, it.x, it.y, new THREE.Color(0.5, 1.8, 2.0), 10, 4, { life: 0.35, size: 0.2, g: 0 });
+          this.on.cell?.(this.stats.cells);
+        }
+      } else if (t === 'pad') {
+        if (!it.used && s >= it.e - SIZE.pad.len / 2 && s <= it.e + SIZE.pad.len / 2 && Math.abs(x - it.x) < SIZE.pad.hw + 0.5 && y < 0.4) {
+          it.used = true;
+          this.padT = 1.8; this.boostKick = 1;
+          this.meter = Math.min(1, this.meter + 0.25);
+          this.on.pad?.();
+        }
+      }
+    }
+  }
+
+  smash(it) {
+    it.dead = true; it.hit = true;
+    this.stats.smash++;
+    this.setChain(this.chain + 1);
+    this.addScore(100);
+    const c = it.type === 'pod' ? new THREE.Color(2.2, 0.6, 1.4) : this.pal.a.clone().multiplyScalar(2);
+    const s = it.type === 'pod' ? this.s + (1 - POD_F) * (it.e - this.s) : it.e;
+    this.burst(s, it.x, 0.6, c, 40, 14, { life: 0.7, size: 0.5, g: 12, up: 4 });
+    this.shake = Math.max(this.shake, 0.35);
+    this.on.smash?.(it);
+  }
+
+  hit(it) {
+    this.stats.hits++;
+    this.setChain(0);
+    this.shake = 1;
+    this.burst(this.s - 1.6, this.x, 0.6, new THREE.Color(2.4, 1.2, 0.4), 36, 12, { life: 0.6, size: 0.45, g: 16, up: 3 });
+    if (this.opts.preview) { this.invuln = 1.2; this.slowT = 0.6; this.on.hit?.(it, this.shields); return; }
+    this.shields--;
+    if (this.shields <= 0) { this.wreck(); return; }
+    this.invuln = 1.6; this.slowT = 0.9;
+    this.v *= 0.7;
+    this.on.hit?.(it, this.shields);
+  }
+
+  fell() {
+    const g = this.course.gaps.find((q) => this.s < q.s1 + 20) || { s1: this.s };
+    this.falling = false; this.air = false; this.y = 0; this.vy = 0;
+    this.s = Math.max(this.s, g.s1 + 6);
+    if (this.opts.preview) { this.invuln = 1.5; return; }
+    this.shields--;
+    this.stats.hits++;
+    this.setChain(0);
+    this.on.fall?.(this.shields);
+    if (this.shields <= 0) { this.wreck(); return; }
+    this.invuln = 2;
+  }
+
+  wreck() {
+    this.shields = 0;
+    this.state = 'wreck';
+    this.wreckT = 0;
+    this.boosting = false; this.padT = 0;
+    this.vy = 6; this.air = true;
+    this.shake = 1.4;
+    this.burst(this.s, this.x, 0.8, new THREE.Color(2.6, 1.0, 0.3), 90, 18, { life: 1.1, size: 0.7, g: 10, up: 5 });
+    this.burst(this.s, this.x, 0.8, col(this.skin.neon).multiplyScalar(2.2), 50, 10, { life: 0.9, size: 0.5, g: 6 });
+    this.on.wreck?.();
+  }
+
+  summary() {
+    return { score: Math.round(this.score), dist: Math.round(this.s), ...this.stats, seed: this.seed };
+  }
+
+  /** Steer by looking ahead: pick the lane whose first obstacle is furthest away. */
+  autopilot() {
+    const s = this.s, v = Math.max(this.v, 20);
+    const look = v * 2.4;
+    const block = [look, look, look], bonus = [0, 0, 0];
+    for (const it of this.course.items) {
+      if (it.e > s + look) break;
+      if ((it.type === 'barrier' || it.type === 'pod') && it.e < s - reachE(it.type)) continue;
+      if (it.type !== 'barrier' && it.type !== 'pod' && it.e < s - 1) continue;
+      if (it.dead || it.hit) continue;
+      for (let l = 0; l < 3; l++) {
+        const dx = Math.abs(LANES[l] - it.x);
+        if ((it.type === 'barrier' || it.type === 'pod') && dx < SIZE[it.type].hw + CAR.hw + 0.25) {
+          block[l] = Math.min(block[l], Math.max(0, it.e - s - reachE(it.type) - 1));
+        } else if (it.type === 'cell' && dx < 1.2 && it.e - s < 50) bonus[l] += 3;
+        else if (it.type === 'pad' && dx < 1.2) bonus[l] += 12;
+      }
+    }
+    let best = this.autoLane ?? 1, bestV = -1e9;
+    for (let l = 0; l < 3; l++) {
+      // Lanes on the way must stay clear for as long as the move takes.
+      // Lanes on the way must stay clear until the car is through them; the lane it is in
+      // only until it has slid out of it.
+      const from = clamp(Math.round((this.x + 3.2) / 3.2), 0, 2);
+      const lo = Math.min(from, l), hi = Math.max(from, l);
+      let ok = true;
+      for (let k = lo; k <= hi; k++) {
+        if (k === l) continue;
+        const clearOf = k === from ? 1.7 : Math.abs(LANES[k] - this.x) + 1.7;
+        if (block[k] < v * (clearOf / 13 + 0.1) + 1) ok = false;
+      }
+      if (!ok) continue;
+      const val = block[l] + bonus[l] - Math.abs(LANES[l] - this.x) * 0.8 + (l === this.autoLane ? 2 : 0);
+      if (val > bestV) { bestV = val; best = l; }
+    }
+    this.autoLane = best;
+    const ahead = block.reduce((a, b) => Math.min(a, b), look);
+    return { targetX: LANES[best], boost: this.meter > 0.95 || (this.meter > 0.35 && ahead < v * 0.5 && block[best] < v * 0.6) };
+  }
+
+  // ---------------------------------------------------------------- placing everything
+  place(dt) {
+    const s = this.s, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), sc = new THREE.Vector3();
+    const Z = (ws) => -(ws - s);
+    this.carS.value = s;
+
+    // The bend: gentle curves and crests that drift with distance.
+    // Off while the camera is not looking down the road (the garage orbit), where it would warp.
+    BEND.value.set(
+      0.00085 * Math.sin(s * 0.0019) + 0.0005 * Math.sin(s * 0.0053 + 1.3),
+      0.00022 * Math.sin(s * 0.0031 + 0.5) + 0.00016,
+    ).multiplyScalar(this.flat ? 0 : 1);
+
+    // Road tiles (with gaps), rails and pillars.
+    const first = Math.floor((s - 16) / TILE);
+    const rc = this.railColor.copy(this.pal.a).multiplyScalar(2.2);
+    let n = 0, np = 0;
+    for (let i = 0; i < TILES; i++) {
+      const t = first + i, ts = t * TILE + TILE / 2;
+      if (this.course.gapAt(ts)) continue;
+      m.makeTranslation(0, 0, Z(ts));
+      this.deck.setMatrixAt(n, m); this.rails.setMatrixAt(n, m); this.rails.setColorAt(n, rc);
+      n++;
+      if (t % 4 === 0) { this.pillars.setMatrixAt(np++, m); }
+    }
+    this.deck.count = n; this.rails.count = n; this.pillars.count = np;
+    this.deck.instanceMatrix.needsUpdate = true; this.rails.instanceMatrix.needsUpdate = true; this.pillars.instanceMatrix.needsUpdate = true;
+    this.rails.instanceColor.needsUpdate = true;
+
+    // Arches.
+    let na = 0;
+    for (let k = Math.ceil((s - 10) / ARCH_EVERY); k * ARCH_EVERY < s + VIEW && na < 4; k++) {
+      m.makeTranslation(0, 0, Z(k * ARCH_EVERY));
+      this.arches.setMatrixAt(na, m);
+      this.arches.setColorAt(na, (k % 2 ? this.pal.a : this.pal.b).clone().multiplyScalar(2.4));
+      na++;
+    }
+    this.arches.count = na; this.arches.instanceMatrix.needsUpdate = true; if (this.arches.instanceColor) this.arches.instanceColor.needsUpdate = true;
+
+    // City towers, recycled as they fall behind.
+    let far = -1e9;
+    for (const d of this.towerData) far = Math.max(far, d.s);
+    for (let i = 0; i < TOWERS; i++) {
+      const d = this.towerData[i];
+      if (d.s < s - 30) { this.placeTower(i, far + (VIEW + 60) / TOWERS * (0.6 + Math.random() * 0.8)); far = this.towerData[i].s; }
+      const t = this.towerData[i];
+      m.compose(p.set(t.x, -46, Z(t.s)), q.identity(), sc.set(t.w, t.h, t.d));
+      this.towers.setMatrixAt(i, m);
+    }
+    this.towers.instanceMatrix.needsUpdate = true;
+
+    // Obstacles and pickups.
+    let nb = 0, npod = 0, nc = 0, npad = 0, nr = 0;
+    const T = this.time.value;
+    const podCols = ['#ff4d6d', '#ffd23d', '#9b6bff', '#3dffb8'];
+    for (const it of this.course.items) {
+      if (it.e > s + VIEW) break;
+      if (it.dead) continue;
+      switch (it.type) {
+        case 'barrier':
+          if (it.e < s - 12 || nb >= 64) break;
+          m.makeTranslation(it.x, 0, Z(it.e));
+          this.barriers.setMatrixAt(nb++, m);
+          break;
+        case 'pod': {
+          const ps = s + (1 - POD_F) * (it.e - s);
+          if (ps < s - 14 || npod >= 24) break;
+          const bob = Math.sin(T * 3 + it.id) * 0.06;
+          m.makeTranslation(it.x, 0.32 + bob, Z(ps));
+          this.podBodies.setMatrixAt(npod, m); this.podLights.setMatrixAt(npod, m);
+          const c = col(podCols[it.hue % 4]);
+          this.podBodies.setColorAt(npod, c.clone().multiplyScalar(0.5));
+          this.podLights.setColorAt(npod, c.multiplyScalar(2.6));
+          npod++;
+          break;
+        }
+        case 'cell':
+          if (it.e < s - 4 || nc >= 96) break;
+          e3.set(0.4, T * 2.5 + it.id, 0);
+          m.compose(p.set(it.x, it.y + Math.sin(T * 4 + it.id) * 0.12, Z(it.e)), q.setFromEuler(e3), one);
+          this.cells.setMatrixAt(nc, m);
+          m.compose(p, q.identity(), sc.setScalar(2.1));
+          this.cellGlow.setMatrixAt(nc, m);
+          this.cellGlow.setColorAt(nc, CELL_GLOW);
+          nc++;
+          break;
+        case 'pad':
+          if (it.e < s - 8 || npad >= 8) break;
+          e3.set(-Math.PI / 2, 0, 0);
+          m.compose(p.set(it.x, 0.02, Z(it.e)), q.setFromEuler(e3), one);
+          this.pads.setMatrixAt(npad++, m);
+          break;
+        case 'ramp':
+          if (it.e < s - 12 || nr >= 4) break;
+          m.makeTranslation(0, 0, Z(it.e + SIZE.ramp.len / 2));
+          this.ramps.setMatrixAt(nr++, m);
+          break;
+      }
+    }
+    const fin = (mesh, count) => {
+      mesh.count = count; mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    };
+    fin(this.barriers, nb); fin(this.podBodies, npod); fin(this.podLights, npod); fin(this.cells, nc); fin(this.cellGlow, nc); fin(this.pads, npad); fin(this.ramps, nr);
+
+    this.placeCar(dt);
+    this.placeFx(dt);
+  }
+
+  placeCar(dt) {
+    const g = this.car.group, T = this.time.value;
+    const hover = this.state === 'ready' ? 0.42 + Math.sin(T * 2.4) * 0.06 : 0.36 + Math.sin(T * 7) * 0.035;
+    g.position.set(this.x, this.y + hover, 0);
+    if (this.state === 'wreck' || this.state === 'over') {
+      g.rotation.set(this.spin * 0.4, this.spin * 0.7, this.spin);
+    } else {
+      g.rotation.set(this.air ? clamp(this.vy * 0.022, -0.25, 0.3) : (this.y > 0.05 ? 0.2 : 0), -this.vx * 0.011, -this.vx * 0.032);
+    }
+    // Blink while shielded after a knock.
+    g.visible = !(this.invuln > 0 && this.state === 'play' && Math.floor(this.invuln * 12) % 2 === 0);
+    const groundY = this.falling ? -20 : (this.findRamp() ? this.y : 0);
+    this.blob.position.set(this.x, groundY + 0.03, 0.1);
+    this.blob.material.opacity = 0.55 * clamp(1 - (this.y - groundY) / 6, 0, 1);
+    this.glowUnder.position.set(this.x, groundY + 0.05, 0.1);
+    this.glowUnder.material.opacity = clamp(1 - (this.y - groundY) / 4, 0, 1);
+    this.under.position.set(this.x, this.y + 0.2, 0.2);
+    this.under.intensity = this.state === 'over' ? 0 : 5 + (this.boosting || this.padT > 0 ? 4 : 0);
+
+    // Thruster glows.
+    const boosted = this.boosting || this.padT > 0;
+    const sz = (this.state === 'over' ? 0 : 0.28 + this.v / 220 + (boosted ? 0.25 : 0)) * (0.9 + Math.random() * 0.2);
+    const m = new THREE.Matrix4(), c = col(this.skin.neon).lerp(new THREE.Color(1, 1, 1), boosted ? 0.5 : 0.2).multiplyScalar(boosted ? 1.6 : 0.9);
+    for (let k = 0; k < 2; k++) {
+      const v = new THREE.Vector3(k ? 0.95 : -0.95, 0.2, 2.05).applyEuler(g.rotation).add(g.position);
+      m.compose(v, new THREE.Quaternion(), new THREE.Vector3(sz, sz, sz));
+      this.jets.setMatrixAt(k, m); this.jets.setColorAt(k, c);
+    }
+    this.jets.instanceMatrix.needsUpdate = true; this.jets.instanceColor.needsUpdate = true;
+    if (this.skin.rainbow) {
+      const h = (T * 0.15) % 1;
+      this.car.neonMat.color.setHSL(h, 1, 0.6).multiplyScalar(2.6);
+      this.glowUnder.material.color.setHSL(h, 1, 0.5).multiplyScalar(0.55);
+      this.under.color.setHSL(h, 1, 0.6);
+    }
+
+    // Camera: behind and above, wider with speed, kicked by boosts, shaken by knocks.
+    const cam = this.camera;
+    this.shake = Math.max(0, this.shake - dt * 2.2);
+    const sh = this.shake * this.shake * 0.35;
+    const k = 1 - Math.exp(-dt * 6);
+    this.camX = lerp(this.camX ?? 0, this.x * 0.62, k);
+    this.camY = lerp(this.camY ?? 2.7, 2.75 + Math.max(0, this.y) * 0.55, 1 - Math.exp(-dt * 4));
+    cam.position.set(this.camX + (Math.random() - 0.5) * sh, this.camY + (Math.random() - 0.5) * sh, 7.4 - (boosted ? 0.6 : 0));
+    cam.lookAt(this.x * 0.82, 0.9 + Math.max(0, this.y) * 0.65, -16);
+    cam.rotation.z += -BEND.value.x * 220 - this.vx * 0.004;
+    const fov = 62 + Math.max(0, this.v - 26) * 0.22 + this.boostKick * 9 + (boosted ? 5 : 0);
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
+    this.sky.position.copy(cam.position);
+    this.skyline.position.set(cam.position.x, 20, cam.position.z);
+  }
+
+  placeFx(dt) {
+    // Particles.
+    const P = this.P, m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
+    let w = 0;
+    for (let i = 0; i < P.n; i++) {
+      P.life[i] -= dt;
+      if (P.life[i] <= 0) continue;
+      P.s[i] += P.vs[i] * dt; P.x[i] += P.vx[i] * dt; P.y[i] += P.vy[i] * dt; P.vy[i] -= P.g[i] * dt;
+      const k = P.life[i] / P.max[i];
+      // compact live particles to the front
+      if (w !== i) {
+        P.s[w] = P.s[i]; P.x[w] = P.x[i]; P.y[w] = P.y[i]; P.vs[w] = P.vs[i]; P.vx[w] = P.vx[i]; P.vy[w] = P.vy[i];
+        P.life[w] = P.life[i]; P.max[w] = P.max[i]; P.size[w] = P.size[i]; P.g[w] = P.g[i]; P.col[w].copy(P.col[i]);
+      }
+      m.compose(p.set(P.x[w], P.y[w], -(P.s[w] - this.s)), q, sc.setScalar(P.size[w] * (0.4 + 0.6 * k)));
+      this.parts.setMatrixAt(w, m);
+      this.parts.setColorAt(w, c.copy(P.col[w]).multiplyScalar(k));
+      w++;
+    }
+    P.n = w;
+    this.parts.count = w;
+    this.parts.instanceMatrix.needsUpdate = true;
+    if (this.parts.instanceColor) this.parts.instanceColor.needsUpdate = true;
+
+    // Boost exhaust sparks.
+    if ((this.boosting || this.padT > 0) && this.state === 'play') {
+      this.burst(this.s - 2.4, this.x + (Math.random() - 0.5) * 1.8, this.y + 0.3, col(this.skin.neon).multiplyScalar(1.2), 1, 3, { life: 0.3, size: 0.16, g: -2, up: 0 });
+    }
+
+    // Speed lines.
+    const fast = clamp((this.v - 30) / 26, 0, 1) * 0.35 + ((this.boosting || this.padT > 0) ? 0.45 : 0);
+    this.lines.material.opacity = this.state === 'play' ? fast : 0;
+    const len = 2 + this.v * 0.12;
+    this.lineData.forEach((l, i) => {
+      l.z += this.v * dt * 1.4;
+      if (l.z > 2) this.newLine(l, false);
+      m.compose(p.set(l.x, l.y, l.z), q, sc.set(1, 1, len));
+      this.lines.setMatrixAt(i, m);
+    });
+    this.lines.instanceMatrix.needsUpdate = true;
+
+    // Light trails: positions from the car's recent path, stretched back by its speed.
+    const pos = this.trail.geometry.attributes.position.array, N = this.trailN, H = this.hist;
+    const now = this.time.value;
+    for (let t = 0; t < 2; t++) {
+      const sx = t ? 0.95 : -0.95;
+      for (let i = 0; i < N; i++) {
+        const age = i * 0.012;
+        let h = H[0] || { x: this.x, y: this.y };
+        for (let j = 0; j < H.length; j++) { if (now - H[j].t >= age) { h = H[j]; break; } h = H[j]; }
+        const z = 2.05 + this.v * age, y = h.y + 0.52, x = h.x + sx, wdt = 0.06 * (1 - i / N);
+        const o = (t * N * 2 + i * 2) * 3;
+        pos[o] = x - wdt; pos[o + 1] = y; pos[o + 2] = z;
+        pos[o + 3] = x + wdt; pos[o + 4] = y; pos[o + 5] = z;
+      }
+    }
+    this.trail.geometry.attributes.position.needsUpdate = true;
+    this.trail.material.uniforms.uC.value.copy(this.skin.rainbow ? this.car.neonMat.color : col(this.skin.neon)).multiplyScalar(1.4);
+    this.trail.material.uniforms.uO.value = this.state === 'play' ? clamp(this.v / 40, 0, 1) * (this.boosting || this.padT > 0 ? 0.9 : 0.45) : 0;
+  }
+
+  resize(w, h) {
+    this.camera.aspect = w / h;
+    // Portrait screens see less road: pull the view wider so the lanes still fit.
+    this.camera.filmGauge = 35;
+    this.camera.zoom = w < h ? 0.78 : 1;
+    this.camera.updateProjectionMatrix();
+  }
+
+  dispose() {
+    this.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
+  }
+}

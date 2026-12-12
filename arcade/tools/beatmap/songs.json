@@ -1,0 +1,47 @@
+[
+  {
+    "id": "neon_drive",
+    "title": "Neon Drive",
+    "genre": "Synthwave",
+    "bpm": 100,
+    "theme": { "a": "#ff3df2", "b": "#29e7ff", "sky": "#12022e", "sun": "#ff8a3d" },
+    "generation": "G6BoizTjUPjb0asrkGvM",
+    "prompt": "Instrumental synthwave at a steady 100 BPM in 4/4: punchy gated-reverb snare on 2 and 4, four-on-the-floor kick, driving pulsing analog bass in eighth notes, bright retro lead synth hook, shimmering arpeggios and warm pads. Clear sections: 8-bar intro with drums, build, a big energetic chorus, a short breakdown, a second bigger chorus, clean ending. Constant tempo throughout, crisp modern production, no vocals."
+  },
+  {
+    "id": "starlight_run",
+    "title": "Starlight Run",
+    "genre": "Electro-pop",
+    "bpm": 124,
+    "theme": { "a": "#ffd84d", "b": "#ff5fa2", "sky": "#1a0730", "sun": "#ffe08a" },
+    "generation": "NTOwqX6Orz6wMrTiOYDA",
+    "prompt": "Instrumental upbeat electro-pop at a steady 124 BPM in 4/4: tight punchy kick and crisp claps, bouncy plucked synth hook, sparkling bell melody, funky synth bass, bright sidechained chords. Clear sections: short intro, rising build with snare roll, euphoric catchy drop, breakdown with melody, final bigger drop, clean ending. Constant tempo throughout, polished modern production, no vocals."
+  },
+  {
+    "id": "overdrive",
+    "title": "Overdrive",
+    "genre": "Electro house",
+    "bpm": 128,
+    "theme": { "a": "#ff3b3b", "b": "#ffb13b", "sky": "#1c0505", "sun": "#ff5a2a" },
+    "generation": "5MPkziL2MjMXhzAELWkI",
+    "prompt": "Instrumental energetic electro house at a steady 128 BPM in 4/4: hard four-on-the-floor kick, sharp claps, offbeat open hi-hats, gritty saw-wave lead riff, rolling bassline, big stabs. Clear sections: drum intro, tense build with risers and snare roll, powerful drop, short breakdown, second even bigger drop, clean ending. Constant tempo throughout, loud punchy club production, no vocals."
+  },
+  {
+    "id": "bloom",
+    "title": "Bloom",
+    "genre": "Future bass",
+    "bpm": 150,
+    "theme": { "a": "#7dffb2", "b": "#c77dff", "sky": "#07161f", "sun": "#a9fff0" },
+    "generation": "stpsudiweLvddJYXRLZ9",
+    "prompt": "Instrumental future bass at a steady 150 BPM in 4/4: lush detuned supersaw chords with wobbling volume swells, crisp trap hi-hat rolls, punchy kick and huge snare, playful vocal-chop-style synth lead made from synths only, glittering chimes. Clear sections: dreamy intro, build with rising snare, colourful emotional drop, soft breakdown, final drop, clean ending. Constant tempo throughout, bright modern production, no vocals."
+  },
+  {
+    "id": "circuit_breaker",
+    "title": "Circuit Breaker",
+    "genre": "Drum & bass",
+    "bpm": 174,
+    "theme": { "a": "#3d8bff", "b": "#3dffe0", "sky": "#020a1c", "sun": "#6ab8ff" },
+    "generation": "xCWClTbZav1rFMvTPyze",
+    "prompt": "Instrumental high-energy liquid drum and bass at a steady 174 BPM: fast crisp breakbeat drums with sharp snare on 2 and 4, deep rolling reese bass, soaring synth lead melody, atmospheric pads and stabs. Clear sections: atmospheric intro with filtered drums, build, intense full drop, short breakdown, second drop, clean ending. Constant tempo throughout, crisp modern production, no vocals."
+  }
+]

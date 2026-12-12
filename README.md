@@ -17,6 +17,7 @@ A running research file on the global market for early learning and development 
 | `game/koi/` | Separate from the early-learning research: "Koi Ripple", an original all-ages iOS game idea. Design document, playable web prototype, rule tests and the simulated-player balance report |
 | `game/cores/` | "Puzzle Trio": three level-puzzle prototypes (Charge, Lasso, Gust) that replace the koi idea; rules, levels, simulated-player tuning and the playable page |
 | `game/charge/` | "Charge", the chosen game, built for iPhone in Godot 4.7: 100 levels, shaders, haptics, sounds, tests and Mac/iPhone instructions |
+| `arcade/` | "Arcade": a free 3D game gallery for GitHub Pages (Three.js, no backend), installable and playable offline: Pulse, an original rhythm game on five ElevenLabs songs; Charge rebuilt for the browser; and Skyline Rush, a neon hover-car racer. See `arcade/README.md` |
 
 ## Method
 

@@ -1,0 +1,41 @@
+/* Shared base for every page: font, reset, full-screen canvas, buttons, cards, loader. */
+@font-face { font-family: 'Fredoka'; src: url('/fonts/Fredoka-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Fredoka'; src: url('/fonts/Fredoka-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: #05030f; color: #f6f2ff; overflow: hidden;
+  font: 600 16px/1.35 'Fredoka', ui-rounded, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+canvas.stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.hidden { display: none !important; }
+.layer { position: fixed; inset: 0; pointer-events: none; }
+.layer > * { pointer-events: auto; }
+.safe { padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+
+.loader {
+  position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; text-align: center;
+  background: radial-gradient(120% 80% at 50% 30%, #1d0d45, #05030f); z-index: 50; transition: opacity .5s;
+}
+.loader.done { opacity: 0; pointer-events: none; }
+.loader .bar { width: min(260px, 66vw); height: 8px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+.loader .bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #ff4dd8, #4de1ff); transition: width .25s; }
+.loader p { margin: 0; color: #b9addb; }
+
+.back-link {
+  position: fixed; z-index: 40; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border-radius: 999px;
+  background: rgba(10, 6, 30, .55); color: #fff; text-decoration: none; font-size: 14px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.14);
+}
+.back-link:hover { background: rgba(30, 16, 70, .75); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

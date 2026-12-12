@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#14012e">
+  <meta name="description" content="Skyline Rush: fly a hover car down an endless neon highway. Dodge, jump, boost. Free, in your browser.">
+  <title>Skyline Rush · Arcade</title>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Arcade">
+  <link rel="canonical" href="https://alphaleapjasper.github.io/idea/racer/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arcade">
+  <meta property="og:title" content="Skyline Rush · Arcade">
+  <meta property="og:description" content="Fly a hover-car down an endless neon highway. Dodge, jump, boost. Free, in your browser.">
+  <meta property="og:url" content="https://alphaleapjasper.github.io/idea/racer/">
+  <meta property="og:image" content="https://alphaleapjasper.github.io/idea/og/racer.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Skyline Rush · Arcade">
+  <meta name="twitter:description" content="Fly a hover-car down an endless neon highway. Dodge, jump, boost. Free, in your browser.">
+  <meta name="twitter:image" content="https://alphaleapjasper.github.io/idea/og/racer.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314012e'/%3E%3Cpath d='M32 10 10 54h44z' fill='none' stroke='%2329e7ff' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M32 26v22' stroke='%23ff3df2' stroke-width='5' stroke-linecap='round' stroke-dasharray='6 6'/%3E%3C/svg%3E">
+</head>
+<body class="racer">
+  <canvas class="stage" id="stage" aria-label="Skyline Rush game view"></canvas>
+
+  <div class="loader" id="loader">
+    <b class="logo small">SKYLINE RUSH</b>
+    <div class="bar"><i id="loadbar"></i></div>
+    <p>Loading…</p>
+  </div>
+
+  <a class="back-link" id="back" href="../">‹ Arcade</a>
+
+  <section class="screen title hidden" id="title">
+    <h1 class="logo"><span>SKYLINE</span><span>RUSH</span></h1>
+    <p class="tag">Fly the neon highway. Dodge, jump, boost.</p>
+    <button class="btn go big" id="start">Tap to start</button>
+    <p class="tiny">Drag or ← → to steer · tap or Space to boost</p>
+  </section>
+
+  <section class="screen garage hidden" id="garage">
+    <div class="top-row">
+      <span class="best">Best <b id="g-best">0</b></span>
+      <button class="icon-btn" id="open-settings" aria-label="Settings">⚙</button>
+    </div>
+    <div class="panel">
+      <p class="skin-name" id="skin-name"></p>
+      <div class="skins" id="skins" role="radiogroup" aria-label="Car colour"></div>
+      <h3>Missions</h3>
+      <ul class="missions" id="missions"></ul>
+      <button class="btn go big" id="race">Race</button>
+    </div>
+  </section>
+
+  <section class="hud hidden" id="hud">
+    <div class="hud-top">
+      <div class="shields" id="shields" aria-label="Shields"></div>
+      <div class="score"><b id="score">0</b><span id="dist">0 m</span></div>
+      <button class="icon-btn" id="pause" aria-label="Pause">❚❚</button>
+    </div>
+    <div class="mult" id="mult"></div>
+    <div class="pops" id="pops"></div>
+    <div class="zone-name" id="zone"></div>
+    <div class="hud-bottom">
+      <div class="speed"><b id="speed">0</b><span>km/h</span></div>
+      <button class="boost-btn" id="boost" aria-label="Boost"><i id="meter"></i><span>BOOST</span></button>
+    </div>
+    <div class="count" id="count"></div>
+  </section>
+
+  <section class="screen paused hidden" id="paused">
+    <h2>Paused</h2>
+    <button class="btn go big" id="resume">Resume</button>
+    <button class="btn" id="quit">Garage</button>
+  </section>
+
+  <section class="screen over hidden" id="over">
+    <h2 class="wrecked">WRECKED</h2>
+    <p class="final"><b id="o-score">0</b></p>
+    <p class="badge hidden" id="o-best">New best!</p>
+    <div class="stats" id="o-stats"></div>
+    <ul class="done" id="o-done"></ul>
+    <div class="row">
+      <button class="btn" id="o-garage">Garage</button>
+      <button class="btn go" id="o-retry">Race again</button>
+    </div>
+    <button class="btn ghost" id="o-share">Share score</button>
+  </section>
+
+  <section class="screen settings hidden" id="settings">
+    <h2>Settings</h2>
+    <div class="list" id="set-list"></div>
+    <button class="btn go" id="close-settings">Done</button>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module" src="../src/racer/main.js"></script>
+</body>
+</html>
