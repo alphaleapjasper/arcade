@@ -512,7 +512,17 @@ function frame(now) {
     t = clock.now();
     const j = run.judge;
     if (screen === 'play' && !run.ended) {
-      if (AUTOPLAY || SIM) autoplay(t);
+      if (AUTOPLAY || SIM) {
+        // A slow frame (or a fast simulated clock) can span several notes: play it in 10 ms slices
+        // so presses and hold ends happen in order, as they would for a person.
+        const from = run.autoT ?? t;
+        for (let s = from + 0.01; s < t; s += 0.01) {
+          autoplay(s);
+          if (run.failedAt == null) j.update(s - clock.inputOffset);
+        }
+        run.autoT = t;
+        autoplay(t);
+      }
       if (run.failedAt == null) j.update(t - clock.inputOffset);
       // beats drive the pulsing visuals
       while (run.beatIdx < run.beats.length && run.beats[run.beatIdx] <= t) {

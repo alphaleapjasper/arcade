@@ -18,9 +18,13 @@ export async function loadSounds() {
   for (const name of Object.keys(manifest.sfx)) audio.load('sfx/' + name, ['ogg', 'mp3']).catch(() => {});
 }
 
+// The gallery's live preview runs a real board: it must stay quiet and never vibrate.
+let silent = false;
+export function setSilent(on) { silent = on; }
+
 export const Sfx = {
   play(name, pitch = 1, volumeDb = 0) {
-    if (!Save.data.sound || !audio.ctx) return;
+    if (silent || !Save.data.sound || !audio.ctx) return;
     const buf = audio.buffers.get('sfx/' + name);
     if (!buf) return;
     if (DUCK[name]) music.duck(DUCK[name]);
@@ -56,7 +60,7 @@ export const Music = {
 
 // Vibration where the browser has it (Android); a no-op elsewhere.
 const canBuzz = typeof navigator !== 'undefined' && 'vibrate' in navigator;
-const buzz = (p) => { if (canBuzz && Save.data.haptics) try { navigator.vibrate(p); } catch { /* ignore */ } };
+const buzz = (p) => { if (canBuzz && !silent && Save.data.haptics) try { navigator.vibrate(p); } catch { /* ignore */ } };
 export const Haptics = {
   tap: () => buzz(10),
   burst: (step) => buzz(14 + Math.min(step, 8) * 4),

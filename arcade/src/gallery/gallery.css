@@ -1,0 +1,70 @@
+/* The gallery: a full-screen 3D hall with the page scrolling over it. */
+body.gallery { overflow-x: hidden; overflow-y: auto; height: auto; min-height: 100%; background: #07041a; user-select: auto; -webkit-user-select: auto; }
+html:has(body.gallery) { height: auto; }
+body.gallery canvas.stage { touch-action: pan-y; }
+main { position: relative; z-index: 2; pointer-events: none; }
+main a, main button, main .card { pointer-events: auto; }
+
+.hero { min-height: 100svh; display: grid; align-content: start; justify-items: center; text-align: center; padding: max(18px, env(safe-area-inset-top)) 20px 0; }
+.hero h1 {
+  margin: 2vh 0 0; font-weight: 700; font-size: clamp(46px, 11vw, 104px); line-height: 1; letter-spacing: .06em;
+  background: linear-gradient(90deg, #ff3df2, #fff 45%, #ffcf4d 70%, #29e7ff); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 22px rgba(255, 61, 242, .45)) drop-shadow(0 0 40px rgba(41, 231, 255, .25));
+}
+.hero p { margin: 6px 0 0; color: #cfc4ef; font-weight: 600; font-size: clamp(14px, 3.6vw, 19px); text-shadow: 0 2px 12px #000; max-width: 34em; }
+.scroll-hint {
+  position: absolute; left: 50%; top: calc(100svh - 46px); transform: translateX(-50%); color: #fff; opacity: .55; text-decoration: none; font-size: 30px; line-height: 1;
+  animation: bob 1.8s ease-in-out infinite;
+}
+@keyframes bob { 50% { transform: translate(-50%, 6px); } }
+
+.labels { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.portal-label {
+  position: absolute; left: 0; top: 0; padding: 0 1.2em 1.25em; text-align: center; display: grid; justify-items: center; gap: .3em; pointer-events: auto;
+  transition: opacity .3s;
+}
+.portal-label .kind { font-size: .72em; letter-spacing: .16em; text-transform: uppercase; color: #fff; opacity: .8; }
+.portal-label h2 {
+  margin: 0; font-size: 2.3em; line-height: 1; letter-spacing: .04em; font-weight: 700;
+  background: linear-gradient(90deg, var(--a), #fff 50%, var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--a) 60%, transparent));
+}
+.portal-label p { margin: 0; font-size: .92em; color: #e9e2ff; font-weight: 600; text-shadow: 0 1px 8px #000; }
+.play {
+  display: inline-block; margin-top: .45em; padding: .55em 1.5em; border-radius: 999px; color: #12021f; font-weight: 700; text-decoration: none; font-size: 1em;
+  background: linear-gradient(90deg, var(--a), var(--b)); box-shadow: 0 0 18px color-mix(in srgb, var(--a) 50%, transparent), 0 0 34px color-mix(in srgb, var(--b) 30%, transparent);
+  transition: transform .15s, box-shadow .2s;
+}
+.play:hover, .play:focus-visible { transform: scale(1.06); box-shadow: 0 0 26px color-mix(in srgb, var(--a) 70%, transparent), 0 0 50px color-mix(in srgb, var(--b) 45%, transparent); }
+
+.sound {
+  position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: rgba(10, 6, 30, .55); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.sound svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sound .mute { display: none; }
+.sound.off .mute { display: block; }
+.sound.off .wave { display: none; }
+
+.games { position: relative; padding: 80px 20px 40px; background: linear-gradient(rgba(7,4,26,0), rgba(7,4,26,.92) 90px); }
+.games > h2 { margin: 0 auto 22px; max-width: 980px; font-size: 30px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; max-width: 980px; margin: 0 auto; }
+.card {
+  padding: 22px; border-radius: 24px; background: rgba(20, 12, 48, .78); border: 1px solid rgba(255,255,255,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 20px 50px rgba(0,0,0,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: grid; gap: 8px; justify-items: start;
+}
+.card .kind { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--a); }
+.card h3 { margin: 0; font-size: 34px; line-height: 1; }
+.card p { margin: 0; color: #cfc4ef; font-weight: 600; line-height: 1.5; }
+.card .controls { color: #9f93c7; font-size: 14px; }
+.credits { position: relative; padding: 30px 20px max(40px, env(safe-area-inset-bottom)); background: rgba(7,4,26,.92); color: #9f93c7; font-weight: 600; font-size: 14px; line-height: 1.6; }
+.credits p { max-width: 980px; margin: 0 auto 10px; }
+.credits a { color: #d9ccff; }
+.credits b { color: #fff; }
+
+.fade { position: fixed; inset: 0; z-index: 20; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s .55s; }
+body.leaving .fade { opacity: 1; }
+body.leaving .labels, body.leaving .hero, body.leaving .sound { opacity: 0; transition: opacity .3s; }
+.loader { background: #07041a; }
