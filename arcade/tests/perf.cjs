@@ -39,6 +39,10 @@ const scenarios = {
     url: 'racer/?autopilot&seed=7',
     ready: () => window.racer && window.racer.state().state === 'play' && window.racer.state().dist > 50,
   },
+  fuse: {
+    url: 'fuse/?autoplay&seed=7',
+    ready: () => window.fuse && window.fuse.state().phase === 'play' && window.fuse.state().time > 3,
+  },
 };
 
 (async () => {

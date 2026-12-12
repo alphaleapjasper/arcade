@@ -199,7 +199,7 @@ function layout() {
   camera.updateProjectionMatrix();
   const n = portals.length;
   // in portrait the portals stack, so with more of them each one gets shorter (and so wider on screen)
-  const pw = portrait ? 3.3 : 3.1, ph = portrait ? (n > 2 ? 2.7 : 3.35) : 4.3, gap = portrait ? (n > 2 ? 0.5 : 0.75) : 0.9;
+  const pw = portrait ? 3.3 : 3.1, ph = portrait ? (n > 3 ? 2.3 : n > 2 ? 2.7 : 3.35) : 4.3, gap = portrait ? (n > 3 ? 0.42 : n > 2 ? 0.5 : 0.75) : 0.9;
   portals.forEach((p, k) => {
     p.w = pw; p.h = ph;
     if (portrait) p.group.position.set(0, 0.45 + ph / 2 + (n - 1 - k) * (ph + gap), 0);
@@ -255,12 +255,13 @@ function placeLabels() {
   portals.forEach((p, k) => {
     p.group.updateMatrixWorld();
     const toPx = (x, y) => { v.set(x, y, 0).applyMatrix4(p.group.matrixWorld).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
-    const [lx, by] = toPx(-p.w / 2, -p.h / 2), [rx] = toPx(p.w / 2, -p.h / 2);
+    const [lx, by] = toPx(-p.w / 2, -p.h / 2), [rx] = toPx(p.w / 2, -p.h / 2), [, ty] = toPx(-p.w / 2, p.h / 2);
     const el = labels[k];
-    const w = rx - lx;
+    const w = rx - lx, h = by - ty;
     el.style.transform = `translate(${lx}px, ${by}px) translateY(-100%)`;
     el.style.width = `${w}px`;
-    el.style.fontSize = `${Math.max(11, Math.min(17, w / 20))}px`;
+    // fit the label in the portal: by width, and by height when the portals are short (stacked)
+    el.style.fontSize = `${Math.max(10, Math.min(17, w / 20, h / 12))}px`;
   });
 }
 

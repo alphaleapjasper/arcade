@@ -1,5 +1,6 @@
 // Live mini-scenes shown inside the gallery's portals, each a real piece of its game playing
-// itself: Pulse's highway on a real chart, and a small Charge board run by the real rules.
+// itself: Pulse's highway on a real chart, a small Charge board run by the real rules, the racer
+// on autopilot and a Fuse battle between four bots.
 import * as THREE from 'three';
 import { audio, MusicPlayer } from '../shared/audio.js';
 import { Stage } from '../pulse/stage.js';
@@ -10,6 +11,10 @@ import { setSilent } from '../charge/sound.js';
 import { World } from '../racer/world.js';
 import { LOOP as RACER_LOOP } from '../racer/sound.js';
 import { quality } from '../shared/quality.js';
+import { World as FuseWorld } from '../fuse/world.js';
+import { Round, STEP as FUSE_STEP } from '../fuse/rules.js';
+import { Bot } from '../fuse/ai.js';
+import { LOOP as FUSE_LOOP } from '../fuse/sound.js';
 
 const noFx = new Proxy({}, { get: () => () => {} });   // Charge's 2D overlay, unused here
 
@@ -165,4 +170,39 @@ export async function racerScene(renderer) {
   };
 }
 
-export const SCENES = { pulse: pulseScene, charge: chargeScene, racer: racerScene };
+/** Fuse: a real bots-only battle on the real rules, a new arena each round. */
+export async function fuseScene(renderer) {
+  const world = new FuseWorld(renderer, { tier: Math.min(quality.tier, 1), preview: true });
+  world.mode = 'show';
+  let round, bots, acc = 0, rest = 0, arena = (Math.random() * 4) | 0;
+  const next = () => {
+    const seed = (Math.random() * 2 ** 31) | 0;
+    arena = (arena + 1) % 4;
+    round = new Round([0, 1, 2, 3].map((i) => ({ id: i, look: i })), { seed, arena, suddenAt: 40 });
+    bots = round.players.map((p, i) => new Bot(round, i, 'normal', seed + i));
+    world.load(round, -1);
+    rest = 0;
+  };
+  next();
+  const music = new MusicPlayer(audio, 0.8);
+  music.level = 0.45;
+  return {
+    scene: world.scene, camera: world.camera,
+    resize(w, h) { world.resize(w, h); },
+    update(dt) {
+      if (round.over) { rest += dt; if (rest > 2) next(); }
+      acc += Math.min(dt, 0.1);
+      let n = 0;
+      while (acc >= FUSE_STEP && n < 8 && !round.over) { acc -= FUSE_STEP; world.events(round.step(bots.map((b) => b.input()))); n++; }
+      if (n >= 8) acc = 0;
+      world.update(dt);
+    },
+    playMusic(on) {
+      if (!audio.ctx) return;
+      if (on) { music.setEnabled(true); music.play('fuse', 'fuse/music/fuse.mp3', null, FUSE_LOOP.end, FUSE_LOOP.start); }
+      else music.stop();
+    },
+  };
+}
+
+export const SCENES = { pulse: pulseScene, charge: chargeScene, racer: racerScene, fuse: fuseScene };

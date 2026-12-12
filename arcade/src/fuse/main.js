@@ -1,0 +1,569 @@
+// Fuse: screens (title, setup, battle, pause, results, settings), the match (first to N round
+// wins against three bots), input (keys, touch stick, gamepad), sound and test hooks (window.fuse).
+// The rules are in rules.js, the bots in ai.js, the 3D view in world.js.
+//   ?autoplay        your Fuseling is a bot too, and a match starts at once (tests, previews)
+//   ?seed=N          fixed rounds     ?target=N  round wins per match     ?timescale=N  faster sim
+//   ?tier=0|1|2      force a graphics tier       ?fps  frame stats overlay
+import '../shared/base.css';
+import './fuse.css';
+import { audio } from '../shared/audio.js';
+import { makeRenderer, makeComposer } from '../shared/post.js';
+import { quality } from '../shared/quality.js';
+import { shareScore } from '../shared/share.js';
+import '../shared/pwa.js';           // offline play and updates (built site only)
+import { Round, ARENAS, STEP } from './rules.js';
+import { Bot, LEVELS } from './ai.js';
+import { World } from './world.js';
+import { FUSELINGS, ITEM_LOOK } from './look.js';
+import { Save } from './save.js';
+import { sfx, vibrate, playMusic, music, countdown, alarm, blip, loadSounds, setPrefs } from './sound.js';
+
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const AUTO = params.has('autoplay');
+const SEED = params.has('seed') ? +params.get('seed') : null;
+const TARGET = params.has('target') ? Math.max(1, +params.get('target') | 0) : null;
+const TIMESCALE = Math.min(16, Math.max(0.1, +(params.get('timescale') || 1)));   // tests only
+const HUMAN = 0;
+const LEVEL_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+
+// ------------------------------------------------------------------ renderer
+const canvas = $('#stage');
+const renderer = makeRenderer(canvas);
+const world = new World(renderer, { tier: quality.tier });
+const post = makeComposer(renderer, world.scene, world.camera, { bloom: { intensity: 1.05, threshold: 0.82, radius: 0.65 }, vignette: 0.5, noise: 0.035 });
+
+let touch = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('touch', touch);
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  post.setSize(w, h);
+  world.resize(w, h, touch && (screen === 'hud' || screen === 'paused'));
+}
+addEventListener('resize', resize);
+quality.onChange(() => resize());
+
+// ------------------------------------------------------------------ screens
+let screen = 'loading';
+const screens = ['title', 'setup', 'hud', 'paused', 'over', 'settings'];
+function show(name, { keepHud = false } = {}) {
+  for (const s of screens) $('#' + s).classList.toggle('hidden', !(s === name || (keepHud && s === 'hud')));
+  $('#back').classList.toggle('hidden', !(name === 'title' || name === 'setup'));
+  const wasPlay = screen === 'hud' || screen === 'paused';
+  screen = name;
+  const isPlay = name === 'hud' || name === 'paused';
+  if (wasPlay !== isPlay) resize();
+}
+
+let toastT = 0;
+function toast(msg) { $('#toast').textContent = msg; $('#toast').classList.add('show'); toastT = 2.4; }
+
+function pop(text, color = '#ff8a3d') {
+  const el = document.createElement('div');
+  el.className = 'pop';
+  el.textContent = text;
+  el.style.setProperty('--c', color);
+  $('#pops').appendChild(el);
+  setTimeout(() => el.remove(), 1100);
+  while ($('#pops').children.length > 3) $('#pops').firstChild.remove();
+}
+
+function banner(html, color = '#ff8a3d') {
+  const b = $('#banner');
+  b.innerHTML = html;
+  b.style.setProperty('--c', color);
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+
+// ------------------------------------------------------------------ the game state
+// phase: 'demo' (bots only, behind the menus), 'count', 'play', 'after' (a round just ended), 'done'
+let phase = 'demo';
+let round = null, bots = [], match = null, acc = 0, fast = false, afterT = 0;
+let lastArena = -1;
+
+function lookOrder() {
+  const me = Save.data.look;
+  return [me, ...[0, 1, 2, 3].filter((i) => i !== me)];
+}
+
+function newRound({ demo = false } = {}) {
+  const seed = SEED ?? ((Math.random() * 2 ** 31) | 0);
+  let arena;
+  if (!demo && match.arena >= 0) arena = match.arena;
+  else arena = lastArena < 0 ? (seed % 4 + 4) % 4 : (lastArena + 1 + (seed % 3 + 3) % 3) % 4;
+  lastArena = arena;
+  const looks = demo ? [0, 1, 2, 3] : match.looks;
+  const players = looks.map((look, i) => ({ id: i, look, name: !demo && i === HUMAN ? 'You' : FUSELINGS[look].name }));
+  round = new Round(players, { seed, arena });
+  const level = demo ? 'normal' : match.level;
+  bots = round.players.map((p, i) => new Bot(round, i, (!demo && i === HUMAN) ? 'normal' : level, seed + i));
+  world.load(round, demo ? -1 : HUMAN);
+  acc = 0;
+  fast = false;
+  $('#skip').classList.add('hidden');
+}
+
+function startDemo() {
+  phase = 'demo';
+  world.mode = 'show';
+  newRound({ demo: true });
+}
+
+function startMatch() {
+  if (!AUTO) audio.unlock();
+  const d = Save.data;
+  match = {
+    level: d.level, arena: d.arena, target: TARGET ?? d.target, looks: lookOrder(),
+    wins: [0, 0, 0, 0], kos: [0, 0, 0, 0], items: 0, rounds: 0, draws: 0, startArena: null,
+  };
+  show('hud');
+  startRound();
+}
+
+function startRound() {
+  newRound();
+  match.rounds++;
+  match.startArena ??= round.arena.name;
+  world.mode = 'play';
+  phase = 'count';
+  renderCards();
+  renderMe();
+  banner(`Round ${match.rounds}<small>${round.arena.name}</small>`, '#29e7ff');
+  const words = ['3', '2', '1', 'GO!'];
+  const go = (i) => {
+    $('#count').innerHTML = `<b>${words[i]}</b>`;
+    if (i === 3) {
+      phase = 'play';
+      setTimeout(() => { if ($('#count').textContent === 'GO!') $('#count').innerHTML = ''; }, 600);
+    }
+  };
+  if (AUTO && TIMESCALE > 1) { go(3); return; }
+  setTimeout(() => countdown(go), 700);
+}
+
+function endRound(winner) {
+  phase = 'after';
+  afterT = 2.8 / (AUTO ? TIMESCALE : 1);
+  fast = false;
+  $('#skip').classList.add('hidden');
+  round.players.forEach((p, i) => { match.kos[i] += p.kills; });
+  if (winner >= 0) match.wins[winner]++; else match.draws++;
+  renderCards();
+  const lk = winner >= 0 ? FUSELINGS[match.looks[winner]] : null;
+  if (winner === HUMAN) { banner('You win the round!', lk.color); sfx('win', { volume: 0.8 }); music.duck(2.5, 0.35); }
+  else if (winner >= 0) banner(`${lk.name} wins the round`, lk.color);
+  else banner('Draw!<small>Nobody scores</small>', '#b9addb');
+}
+
+let lastResult = null;
+function endMatch() {
+  phase = 'done';
+  const w = match.wins;
+  const best = Math.max(...w);
+  const champ = w.indexOf(best);
+  const won = champ === HUMAN;
+  const res = Save.finishMatch({ won, rounds: w[HUMAN], kos: match.kos[HUMAN], level: match.level });
+  lastResult = { won, champ, wins: [...w], kos: [...match.kos], level: match.level, arena: match.arena >= 0 ? ARENAS[match.arena].name : 'mixed arenas', looks: match.looks, items: match.items, rounds: match.rounds, streak: res.streak };
+  window.fuseLast = lastResult;
+  const t = $('#o-title');
+  t.textContent = won ? 'VICTORY' : 'DEFEAT';
+  t.className = 'result ' + (won ? 'win' : 'lose');
+  $('#o-sub').textContent = won
+    ? `You beat three ${LEVEL_NAMES[match.level].toLowerCase()} bots, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}`
+    : `${FUSELINGS[match.looks[champ]].name} took the match`;
+  const order = [0, 1, 2, 3].sort((a, b) => w[b] - w[a] || match.kos[b] - match.kos[a]);
+  $('#o-podium').innerHTML = order.map((i) => {
+    const lk = FUSELINGS[match.looks[i]];
+    return `<div class="${i === champ ? 'first' : ''}"><span class="dot" style="--c:${lk.color}"></span>${i === HUMAN ? 'You' : lk.name} <b>${w[i]}</b></div>`;
+  }).join('');
+  $('#o-stats').innerHTML = [
+    [w[HUMAN], 'rounds won'], [match.kos[HUMAN], 'knock-outs'], [match.items, 'power-ups'],
+    [match.rounds, 'rounds played'], [res.streak, 'win streak'], [Save.data.wins, 'matches won'],
+  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  if (won) { sfx('win', { volume: 1 }); vibrate([30, 40, 30, 40, 80]); }
+  setTimeout(() => show('over'), 300);
+}
+
+// ------------------------------------------------------------------ HUD
+function renderCards() {
+  if (!match || !round) return;
+  const card = (i) => {
+    const p = round.players[i], lk = FUSELINGS[match.looks[i]];
+    const stars = Array.from({ length: match.target }, (_, k) => `<i class="${k < match.wins[i] ? 'on' : ''}"></i>`).join('');
+    return `<div class="card${i === HUMAN ? ' you' : ''}${p.alive ? '' : ' out'}" style="--c:${lk.color}"><span class="dot" style="--c:${lk.color}"></span><span class="nm">${i === HUMAN ? 'You' : lk.name}</span><span class="stars">${stars}</span></div>`;
+  };
+  $('#cards-l').innerHTML = card(0) + card(3);
+  $('#cards-r').innerHTML = card(2) + card(1);
+}
+
+function renderMe() {
+  if (!match || !round) { $('#me').innerHTML = ''; return; }
+  const p = round.players[HUMAN];
+  if (!p.alive) { $('#me').innerHTML = ''; return; }
+  $('#me').innerHTML = `<span title="Bombs">💣 ${p.bombs}</span><span title="Blast range">🔥 ${p.range}</span><span title="Speed">⚡ ${p.speed}</span>` +
+    (p.kick ? '<span title="Kick">👟</span>' : '') + (p.shield ? '<span title="Shield">🛡️</span>' : '');
+  const mine = round.bombs.filter((b) => b.owner === HUMAN).length;
+  $('#bomb').classList.toggle('empty', mine >= p.bombs);
+}
+
+let clockShown = '';
+function renderClock() {
+  if (!round) return;
+  const left = round.suddenAt - round.time;
+  let txt, label, hot = false;
+  if (left > 0) {
+    const s = Math.ceil(left);
+    txt = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    label = 'until walls close';
+    hot = left < 10;
+  } else { txt = '0:00'; label = 'sudden death!'; hot = true; }
+  if (txt + label === clockShown) return;
+  clockShown = txt + label;
+  $('#clock').textContent = txt;
+  $('#clock-label').textContent = label;
+  $('.clock').classList.toggle('hot', hot);
+}
+
+// ------------------------------------------------------------------ events -> sound and HUD
+function onEvents(evs) {
+  const watching = phase !== 'demo';
+  let cards = false, me = false;
+  for (const e of evs) {
+    switch (e.type) {
+      case 'place': if (watching) sfx('place', { volume: e.bomb.owner === HUMAN ? 0.7 : 0.35 }); me = true; break;
+      case 'explode':
+        if (watching) { sfx('boom', { volume: 0.8, rate: 0.92 + Math.random() * 0.16 }); vibrate(18); post.setChroma(3); }
+        me = true;
+        break;
+      case 'crate': if (watching) sfx('crate', { volume: 0.45, rate: 0.9 + Math.random() * 0.2 }); break;
+      case 'kick': if (watching) blip(700, 0.18); break;
+      case 'pickup':
+        if (!watching) break;
+        if (e.player === HUMAN) {
+          sfx('pickup', { volume: 0.8 });
+          pop(ITEM_LOOK[e.item].label, ITEM_LOOK[e.item].color);
+          match.items++;
+          me = true;
+        } else sfx('pickup', { volume: 0.25, rate: 1.1 });
+        break;
+      case 'shield':
+        if (!watching) break;
+        blip(1200, 0.3);
+        if (e.player === HUMAN) { pop('Shield saved you!', '#29e7ff'); vibrate(40); me = true; }
+        break;
+      case 'death': {
+        cards = true;
+        if (!watching) break;
+        sfx('ko', { volume: e.player === HUMAN ? 1 : 0.7 });
+        post.setChroma(e.player === HUMAN ? 9 : 5);
+        const name = FUSELINGS[match.looks[e.player]].name;
+        if (e.player === HUMAN) {
+          pop(e.how === 'crushed' ? 'Crushed!' : 'Knocked out!', '#ff4d6d');
+          vibrate([60, 40, 90]);
+          document.body.classList.remove('hurt'); void document.body.offsetWidth; document.body.classList.add('hurt');
+          if (round.alive().length > 1) $('#skip').classList.remove('hidden');
+        } else if (e.by === HUMAN) { pop(`You knocked out ${name}!`, '#ffd23d'); vibrate(30); }
+        else pop(`${name} is out`, FUSELINGS[match.looks[e.player]].color);
+        break;
+      }
+      case 'sudden':
+        if (!watching) break;
+        alarm();
+        banner('SUDDEN DEATH<small>The walls are closing in</small>', '#ff2a4a');
+        break;
+      case 'end':
+        if (phase === 'demo') { afterT = 2.5; phase = 'demo-after'; }
+        else endRound(e.winner);
+        break;
+    }
+  }
+  if (watching && cards) renderCards();
+  if (watching && me) renderMe();
+}
+
+function stepOnce() {
+  const inputs = round.players.map((p, i) => (phase !== 'demo' && phase !== 'demo-after' && i === HUMAN && !AUTO ? humanInput() : bots[i].input()));
+  const evs = round.step(inputs);
+  world.events(evs);
+  onEvents(evs);
+}
+
+// ------------------------------------------------------------------ input
+const held = [];                   // direction keys, most recent last
+let bombQueued = false;
+const KEYDIR = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] };
+
+function queueBomb() {
+  if (phase !== 'play') return;
+  bombQueued = true;
+  const b = $('#bomb');
+  b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+  setTimeout(() => b.classList.remove('hit'), 120);
+}
+
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (KEYDIR[k] || k === ' ') e.preventDefault();
+  if (e.repeat) return;
+  if (KEYDIR[k]) { const i = held.indexOf(k); if (i >= 0) held.splice(i, 1); held.push(k); }
+  if (screen === 'hud' && (k === ' ' || k === 'x' || k === 'enter' || k === 'e')) queueBomb();
+  if (k === 'escape' || k === 'p') { if (screen === 'hud') pause(); else if (screen === 'paused') resume(); }
+  if (k === 'enter' && screen === 'setup') startMatch();
+  if (k === 'enter' && screen === 'over') startMatch();
+});
+addEventListener('keyup', (e) => { const i = held.indexOf(e.key.toLowerCase()); if (i >= 0) held.splice(i, 1); });
+addEventListener('blur', () => { held.length = 0; });
+
+// touch stick: appears where the thumb lands (anywhere but the bomb button)
+let stick = null;
+const STICK_R = 44;
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' || screen !== 'hud') return;
+  if (!touch) { touch = true; document.body.classList.add('touch'); resize(); }
+  if (stick) return;
+  canvas.setPointerCapture(e.pointerId);
+  stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
+  const el = $('#stick');
+  el.style.left = `${e.clientX}px`; el.style.top = `${e.clientY}px`;
+  el.classList.add('on');
+  $('#knob').style.transform = '';
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!stick || e.pointerId !== stick.id) return;
+  let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0;
+  const len = Math.hypot(dx, dy);
+  // a far drag pulls the stick along, so the thumb never runs out of room
+  if (len > STICK_R * 1.6) {
+    const k = (len - STICK_R * 1.6) / len;
+    stick.x0 += dx * k; stick.y0 += dy * k;
+    dx = e.clientX - stick.x0; dy = e.clientY - stick.y0;
+    const el = $('#stick');
+    el.style.left = `${stick.x0}px`; el.style.top = `${stick.y0}px`;
+  }
+  const l2 = Math.hypot(dx, dy);
+  stick.dx = l2 > 12 ? dx / Math.max(l2, STICK_R) : 0;
+  stick.dy = l2 > 12 ? dy / Math.max(l2, STICK_R) : 0;
+  const s = Math.min(1, l2 / STICK_R);
+  $('#knob').style.transform = `translate(${(dx / (l2 || 1)) * s * STICK_R}px, ${(dy / (l2 || 1)) * s * STICK_R}px)`;
+});
+const endStick = (e) => {
+  if (!stick || e.pointerId !== stick.id) return;
+  stick = null;
+  $('#stick').classList.remove('on');
+};
+canvas.addEventListener('pointerup', endStick);
+canvas.addEventListener('pointercancel', endStick);
+$('#bomb').addEventListener('pointerdown', (e) => { e.preventDefault(); queueBomb(); });
+
+// gamepad
+let padBomb = false, padPause = false;
+function readPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const g of pads) {
+    if (!g) continue;
+    const b = (i) => !!(g.buttons[i] && g.buttons[i].pressed);
+    let ax = g.axes[0] || 0, ay = g.axes[1] || 0;
+    if (Math.hypot(ax, ay) < 0.3) { ax = 0; ay = 0; }
+    if (b(14)) ax = -1; if (b(15)) ax = 1; if (b(12)) ay = -1; if (b(13)) ay = 1;
+    const bomb = b(0) || b(2);
+    if (bomb && !padBomb) { if (screen === 'hud') queueBomb(); else if (screen === 'setup' || screen === 'over') startMatch(); }
+    padBomb = bomb;
+    if (b(9) && !padPause) { if (screen === 'hud') pause(); else if (screen === 'paused') resume(); }
+    padPause = b(9);
+    if (ax || ay) return [ax, ay];
+  }
+  return null;
+}
+
+/** Pick the move: the main direction, or the other one if the main way is shut and the other is open. */
+function humanInput() {
+  const p = round.players[HUMAN];
+  let main = null, alt = null;
+  const pad = readPad();
+  if (stick && (stick.dx || stick.dy)) {
+    const { dx, dy } = stick;
+    if (Math.abs(dx) >= Math.abs(dy)) { main = [Math.sign(dx), 0]; if (Math.abs(dy) > 0.35) alt = [0, Math.sign(dy)]; }
+    else { main = [0, Math.sign(dy)]; if (Math.abs(dx) > 0.35) alt = [Math.sign(dx), 0]; }
+  } else if (held.length) {
+    main = KEYDIR[held[held.length - 1]];
+    const other = held.slice(0, -1).reverse().map((k) => KEYDIR[k]).find((d) => d[0] !== main[0] && d[1] !== main[1] && (d[0] === 0) !== (main[0] === 0));
+    if (other) alt = other;
+  } else if (pad) {
+    const [dx, dy] = pad;
+    if (Math.abs(dx) >= Math.abs(dy)) { main = [Math.sign(dx), 0]; if (Math.abs(dy) > 0.35) alt = [0, Math.sign(dy)]; }
+    else { main = [0, Math.sign(dy)]; if (Math.abs(dx) > 0.35) alt = [Math.sign(dx), 0]; }
+  }
+  let dir = main || [0, 0];
+  if (main && alt) {
+    const cx = Math.round(p.x), cy = Math.round(p.y);
+    const shut = (d) => round.blocked(cx + d[0], cy + d[1], p);
+    if (shut(main) && !shut(alt)) dir = alt;
+  }
+  const bomb = bombQueued;
+  bombQueued = false;
+  return { dx: dir[0], dy: dir[1], bomb };
+}
+
+// ------------------------------------------------------------------ pause
+function pause() {
+  if (screen !== 'hud' || phase === 'done') return;
+  show('paused', { keepHud: true });
+}
+function resume() {
+  if (screen !== 'paused') return;
+  show('hud');
+  last = performance.now();
+}
+function leave() {
+  match = null;
+  show('setup');
+  renderSetup();
+  startDemo();
+}
+
+// ------------------------------------------------------------------ setup
+function chips(el, items, cur, attr) {
+  $(el).innerHTML = items.map((it) => `<button class="chip" role="radio" aria-checked="${it.v === cur}" data-${attr}="${it.v}" style="--c:${it.c || 'rgba(255,255,255,.35)'}">${it.html}</button>`).join('');
+}
+function renderSetup() {
+  const d = Save.data;
+  chips('#looks', FUSELINGS.map((f, i) => ({ v: i, c: f.color, html: `<span class="dot" style="--c:${f.color}"></span>${f.name}` })), d.look, 'look');
+  chips('#levels', Object.keys(LEVELS).map((k) => ({ v: k, html: `${LEVEL_NAMES[k]}${d.beat[k] ? `<small>${d.beat[k]} won</small>` : ''}` })), d.level, 'level');
+  chips('#arenas', [{ v: -1, html: 'Mixed' }, ...ARENAS.map((a, i) => ({ v: i, html: a.name }))], d.arena, 'arena');
+  chips('#targets', [1, 3, 5].map((n) => ({ v: n, html: n === 1 ? 'Quick · 1 win' : `First to ${n}` })), d.target, 'target');
+  $('#record').innerHTML = d.matches ? `Matches won <b>${d.wins}</b> of ${d.matches} · KOs <b>${d.kos}</b>` : 'Outlast three bots to win the round';
+}
+$('#setup .panel').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip');
+  if (!b) return;
+  const d = Save.data;
+  if (b.dataset.look != null) d.look = +b.dataset.look;
+  if (b.dataset.level != null) d.level = b.dataset.level;
+  if (b.dataset.arena != null) d.arena = +b.dataset.arena;
+  if (b.dataset.target != null) d.target = +b.dataset.target;
+  Save.write();
+  blip(1100, 0.15);
+  renderSetup();
+});
+
+// ------------------------------------------------------------------ settings
+function renderSettings() {
+  const s = Save.data.settings;
+  const on = (v) => `<b>${v ? 'On' : 'Off'}</b>`;
+  $('#set-list').innerHTML = `
+    <button data-k="sound">Sound ${on(s.sound)}</button>
+    <button data-k="music">Music ${on(s.music)}</button>
+    <button data-k="vibrate">Vibration ${on(s.vibrate)}</button>
+    <button data-k="quality">Graphics <b>${quality.mode}</b></button>
+    <button data-k="reset" class="danger">Reset stats</button>`;
+}
+$('#set-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const k = b.dataset.k, s = Save.data.settings;
+  if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
+  else if (k === 'reset') { if (confirm('Reset matches, wins and knock-outs?')) { Save.reset(); toast('Stats reset'); } }
+  else s[k] = !s[k];
+  Save.write();
+  setPrefs(s);
+  renderSettings();
+});
+$('#open-settings').addEventListener('click', () => { renderSettings(); show('settings'); });
+$('#close-settings').addEventListener('click', () => { renderSetup(); show('setup'); });
+
+// ------------------------------------------------------------------ buttons
+$('#start').addEventListener('click', () => { audio.unlock(); setPrefs(Save.data.settings); playMusic(); renderSetup(); show('setup'); });
+$('#play').addEventListener('click', startMatch);
+$('#pause').addEventListener('click', pause);
+$('#resume').addEventListener('click', resume);
+$('#quit').addEventListener('click', leave);
+$('#skip').addEventListener('click', () => { fast = true; $('#skip').classList.add('hidden'); });
+$('#o-again').addEventListener('click', startMatch);
+$('#o-setup').addEventListener('click', leave);
+$('#o-share').addEventListener('click', () => {
+  const r = lastResult;
+  if (!r) return;
+  const champ = FUSELINGS[r.looks[r.champ]].name;
+  shareScore({
+    game: 'Fuse', path: 'fuse/', accent: ['#ffd23d', '#ff3df2'],
+    big: r.won ? 'VICTORY' : `${r.wins[0]} win${r.wins[0] === 1 ? '' : 's'}`,
+    line: r.won ? `Beat 3 ${r.level} bots · ${r.kos[0]} KOs` : `${champ} took it · ${r.kos[0]} KOs`,
+    text: r.won
+      ? `I won a Fuse bomb battle against three ${r.level} bots with ${r.kos[0]} knock-outs. Free in your browser:`
+      : `I fought three ${r.level} bots in Fuse and scored ${r.wins[0]} round win${r.wins[0] === 1 ? '' : 's'}. Free in your browser:`,
+    canvas, toast,
+  });
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', () => pause());
+
+// ------------------------------------------------------------------ frame
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  quality.sample();
+  if (screen === 'loading') return;
+  if (screen === 'paused') { post.render(0); return; }
+
+  const sim = phase === 'play' || phase === 'demo' || phase === 'demo-after' || (phase === 'after' && !round.over);
+  if (sim && !round.over && !window.fuse.hold) {
+    acc += dt * (AUTO ? TIMESCALE : 1) * (fast ? 5 : 1);
+    let n = 0;
+    while (acc >= STEP && n < 200 && !round.over) { acc -= STEP; stepOnce(); n++; }
+    if (n >= 200) acc = 0;
+  }
+  if (phase === 'after') {
+    afterT -= dt;
+    if (afterT <= 0) {
+      if (Math.max(...match.wins) >= match.target) endMatch();
+      else startRound();
+    }
+  }
+  if (phase === 'demo-after') {
+    afterT -= dt;
+    if (afterT <= 0) startDemo();
+  }
+  world.update(dt);
+  if (screen === 'hud') renderClock();
+  if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
+  post.render(dt);
+}
+
+// ------------------------------------------------------------------ test hooks
+window.fuse = {
+  state: () => ({
+    screen, phase, time: round ? round.time : 0, alive: round ? round.alive().length : 0, arena: round ? round.arena.id : null,
+    wins: match ? [...match.wins] : null, rounds: match ? match.rounds : 0, last: lastResult, bombs: round ? round.bombs.length : 0,
+    me: round && match ? (({ x, y, alive, bombs, range, speed }) => ({ x, y, alive, bombs, range, speed }))(round.players[HUMAN]) : null,
+  }),
+  start: startMatch, world, get round() { return round; },
+  hold: false,                      // tests: freeze the simulation (the view keeps animating)
+  press(dir, ms = 300) { const k = { left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown' }[dir]; held.push(k); setTimeout(() => { const i = held.indexOf(k); if (i >= 0) held.splice(i, 1); }, ms); },
+  bomb: queueBomb,
+};
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  const bar = $('#loadbar');
+  bar.style.width = '25%';
+  startDemo();
+  resize();
+  const sounds = loadSounds().catch((err) => console.warn('sounds:', err));
+  // Compile every shader (bombs, items, flames included) before the first visible frame.
+  world.prewarm();
+  await renderer.compileAsync(world.scene, world.camera).catch(() => {});
+  world.endPrewarm();
+  bar.style.width = '70%';
+  await sounds;
+  bar.style.width = '100%';
+  $('#loader').classList.add('done');
+  setPrefs(Save.data.settings);
+  if (!touch) $('#title-help').textContent = 'Arrows or WASD to move · Space to drop a bomb';
+  else $('#title-help').textContent = 'Drag anywhere to move · tap BOMB to drop one';
+  if (AUTO) startMatch(); else show('title');
+  requestAnimationFrame((t) => { last = t; frame(t); });
+}
+boot();

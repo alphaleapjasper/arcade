@@ -1,0 +1,115 @@
+// Fuse in a browser: a whole bots-only match plays to the results screen; a person's session
+// (title, setup choices, keys move the Fuseling, Space drops a bomb, pause, leave) works on a phone
+// and a desktop; touch controls show on a touch screen; results save; no console errors.
+// Usage (from arcade/): node tests/fuse.cjs [baseUrl] [outDir]
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { chromium, devices } = require('playwright');
+
+const base = process.argv[2] || 'http://localhost:5173/';
+const out = process.argv[3] || path.join(__dirname, 'shots', 'fuse');
+const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
+const ignore = /AudioContext was not allowed|KHR_parallel_shader_compile|GPU stall/;
+const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ args: gl });
+  const errors = [];
+  const watch = (page, name) => {
+    page.on('console', (m) => { if (m.type() === 'error' && !ignore.test(m.text())) errors.push(`${name}: ${m.text().slice(0, 300)}`); });
+    page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
+  };
+
+  // 1. A whole match, every Fuseling a bot, sped up: it must reach the results screen.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    watch(page, 'autoplay');
+    await page.goto(new URL('fuse/?autoplay&seed=3&timescale=8&target=2&tier=0', base).href);
+    await page.waitForFunction(() => window.fuse && window.fuse.state().phase === 'play', null, { timeout: 60000 });
+    const t0 = Date.now();
+    await page.waitForFunction(() => window.fuse.state().screen === 'over', null, { timeout: 400000, polling: 500 });
+    const r = await page.evaluate(() => window.fuse.state().last);
+    const ok = r && Math.max(...r.wins) === 2 && r.rounds >= 2;
+    console.log(`${ok ? 'ok  ' : 'BAD '} autoplay match: ${r.rounds} rounds, wins ${r.wins.join('-')}, ${r.won ? 'won' : 'lost'}, ${Math.round((Date.now() - t0) / 1000)} s`);
+    if (!ok) fail('autoplay match did not finish properly');
+    await page.screenshot({ path: path.join(out, 'results.png') });
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.fuse')));
+    if (!saved || saved.matches !== 1) fail(`match not saved: ${JSON.stringify(saved)}`);
+    else console.log('ok   match saved');
+    await page.close();
+  }
+
+  // 2. A person's session.
+  for (const [name, opts] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['phone', { ...devices['iPhone 13'], deviceScaleFactor: 1 }]]) {
+    const ctx = await browser.newContext(opts);
+    const page = await ctx.newPage();
+    watch(page, name);
+    await page.goto(new URL('fuse/?seed=5&tier=0', base).href);
+    await page.waitForSelector('#title:not(.hidden)', { timeout: 60000 });
+    await page.screenshot({ path: path.join(out, `${name}-title.png`) });
+    await page.click('#start', { force: true });
+    await page.waitForSelector('#setup:not(.hidden)');
+    // choices stick
+    await page.click('#looks .chip[data-look="2"]');
+    await page.click('#levels .chip[data-level="easy"]');
+    await page.click('#arenas .chip[data-arena="1"]');
+    await page.click('#targets .chip[data-target="1"]');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: path.join(out, `${name}-setup.png`) });
+    const set = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.fuse')));
+    if (set.look !== 2 || set.level !== 'easy' || set.arena !== 1 || set.target !== 1) fail(`${name}: setup not saved ${JSON.stringify(set)}`);
+    await page.click('#play');
+    await page.waitForFunction(() => window.fuse.state().phase === 'play', null, { timeout: 60000 });
+    const st0 = await page.evaluate(() => window.fuse.state());
+    if (st0.arena !== 'gardens') fail(`${name}: arena choice ignored (${st0.arena})`);
+    // keys: move down from the corner, drop a bomb
+    await page.keyboard.down('ArrowDown'); await page.waitForTimeout(700); await page.keyboard.up('ArrowDown');
+    const st1 = await page.evaluate(() => window.fuse.state());
+    if (!(st1.me.y > st0.me.y + 0.3)) fail(`${name}: arrow key did not move (${st0.me.y} -> ${st1.me.y})`);
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    const bombs = await page.evaluate(() => window.fuse.round.bombs.filter((b) => b.owner === 0).length);
+    if (bombs !== 1) fail(`${name}: Space did not drop a bomb`);
+    else console.log(`ok   ${name}: moved ${(st1.me.y - st0.me.y).toFixed(2)} cells and dropped a bomb`);
+    // touch controls show only on touch screens
+    const bombBtn = await page.isVisible('#bomb');
+    if (bombBtn !== (name === 'phone')) fail(`${name}: bomb button visible=${bombBtn}`);
+    if (name === 'phone') {
+      // drag the stick up (back toward the open start corner): the Fuseling moves
+      const before = await page.evaluate(() => window.fuse.state().me);
+      await page.evaluate(() => window.fuse.hold = false);
+      const cdp = await ctx.newCDPSession(page);
+      const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await touch('touchStart', 120, 600);
+      for (let i = 1; i <= 5; i++) await touch('touchMove', 120, 600 - i * 12);
+      await page.waitForTimeout(800);
+      await touch('touchEnd');
+      const after = await page.evaluate(() => window.fuse.state().me);
+      const moved = Math.abs(after.x - before.x) + Math.abs(after.y - before.y);
+      if (!after.alive) console.log(`note ${name}: knocked out before the stick check`);
+      else if (moved < 0.2) fail(`${name}: touch stick did not move the Fuseling`);
+      else console.log(`ok   ${name}: touch stick moved ${moved.toFixed(2)} cells`);
+    }
+    await page.screenshot({ path: path.join(out, `${name}-battle.png`) });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#paused:not(.hidden)');
+    const t1 = await page.evaluate(() => window.fuse.state().time);
+    await page.waitForTimeout(600);
+    const t2 = await page.evaluate(() => window.fuse.state().time);
+    if (t2 !== t1) fail(`${name}: game ran while paused`);
+    await page.click('#resume');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await page.click('#quit');
+    await page.waitForSelector('#setup:not(.hidden)');
+    console.log(`ok   ${name}: pause, resume and leave`);
+    await ctx.close();
+  }
+
+  await browser.close();
+  if (errors.length) fail(`console errors:\n  ${errors.join('\n  ')}`);
+  else console.log('no console errors');
+  console.log(process.exitCode ? 'fuse: FAILED' : 'fuse: OK');
+})();

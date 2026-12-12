@@ -50,6 +50,7 @@ export default defineConfig({
         pulse: resolve(import.meta.dirname, 'pulse/index.html'),
         charge: resolve(import.meta.dirname, 'charge/index.html'),
         racer: resolve(import.meta.dirname, 'racer/index.html'),
+        fuse: resolve(import.meta.dirname, 'fuse/index.html'),
       },
     },
   },

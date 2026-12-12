@@ -59,6 +59,10 @@ const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !
       await shoot('racer/?tier=2&autopilot&seed=3', 1200, 630,
         () => window.racer && window.racer.state().state === 'play' && window.racer.state().dist > 400, path.join(pub, 'og', 'racer.jpg'), { wait: 200 });
     }
+    // Fuse: mid-battle with bombs and blasts on the board; the battle is frozen for the shot.
+    await shoot('fuse/?tier=2&autoplay&seed=21&timescale=2', 1200, 630,
+      () => window.fuse && window.fuse.round && window.fuse.round.time > 14 && window.fuse.round.flames.some((f) => f > 0.3) && window.fuse.round.bombs.length >= 2 && (window.fuse.hold = true),
+      path.join(pub, 'og', 'fuse.jpg'), { wait: 400, css: '.pause-btn { display: none !important; }' });
   }
   await browser.close();
 })();

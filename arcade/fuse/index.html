@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#14012e">
+  <meta name="description" content="Fuse: a neon bomb-arena battle. Blast crates, grab power-ups and outlast three bots. Free, in your browser.">
+  <title>Fuse · Arcade</title>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Arcade">
+  <link rel="canonical" href="https://alphaleapjasper.github.io/arcade/fuse/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arcade">
+  <meta property="og:title" content="Fuse · Arcade">
+  <meta property="og:description" content="A neon bomb-arena battle. Blast crates, grab power-ups, outlast three bots. Free, in your browser.">
+  <meta property="og:url" content="https://alphaleapjasper.github.io/arcade/fuse/">
+  <meta property="og:image" content="https://alphaleapjasper.github.io/arcade/og/fuse.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fuse · Arcade">
+  <meta name="twitter:description" content="A neon bomb-arena battle. Blast crates, grab power-ups, outlast three bots. Free, in your browser.">
+  <meta name="twitter:image" content="https://alphaleapjasper.github.io/arcade/og/fuse.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314012e'/%3E%3Ccircle cx='29' cy='37' r='17' fill='%23ff3df2'/%3E%3Cpath d='M40 24q6-10 13-8' fill='none' stroke='%23ffd23d' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='54' cy='15' r='5' fill='%2329e7ff'/%3E%3C/svg%3E">
+</head>
+<body class="fuse">
+  <canvas class="stage" id="stage" aria-label="Fuse game view"></canvas>
+
+  <div class="loader" id="loader">
+    <b class="logo small">FUSE</b>
+    <div class="bar"><i id="loadbar"></i></div>
+    <p>Loading…</p>
+  </div>
+
+  <a class="back-link" id="back" href="../">‹ Arcade</a>
+
+  <section class="screen title hidden" id="title">
+    <h1 class="logo">FUSE</h1>
+    <p class="tag">Blast the crates. Grab the power-ups. Be the last bot standing.</p>
+    <button class="btn go big" id="start">Tap to start</button>
+    <p class="tiny" id="title-help">Arrows or WASD to move · Space to drop a bomb</p>
+  </section>
+
+  <section class="screen setup hidden" id="setup">
+    <div class="top-row">
+      <span class="record" id="record"></span>
+      <button class="icon-btn" id="open-settings" aria-label="Settings">⚙</button>
+    </div>
+    <div class="panel">
+      <h3>Play as</h3>
+      <div class="chips looks" id="looks" role="radiogroup" aria-label="Your Fuseling"></div>
+      <h3>Bots</h3>
+      <div class="chips" id="levels" role="radiogroup" aria-label="Bot level"></div>
+      <h3>Arena</h3>
+      <div class="chips" id="arenas" role="radiogroup" aria-label="Arena"></div>
+      <h3>Match</h3>
+      <div class="chips" id="targets" role="radiogroup" aria-label="Round wins to take the match"></div>
+      <button class="btn go big" id="play">Battle</button>
+    </div>
+  </section>
+
+  <section class="hud hidden" id="hud">
+    <div class="hud-top">
+      <div class="cards" id="cards-l"></div>
+      <div class="clock"><b id="clock">1:00</b><span id="clock-label">until walls close</span></div>
+      <div class="cards right" id="cards-r"></div>
+    </div>
+    <button class="icon-btn pause-btn" id="pause" aria-label="Pause">❚❚</button>
+    <div class="me" id="me"></div>
+    <div class="pops" id="pops"></div>
+    <div class="banner" id="banner"></div>
+    <button class="btn ghost skip hidden" id="skip">Skip ▸▸</button>
+    <div class="stick" id="stick" aria-hidden="true"><i id="knob"></i></div>
+    <button class="bomb-btn" id="bomb" aria-label="Drop a bomb"><span>BOMB</span></button>
+    <div class="count" id="count"></div>
+  </section>
+
+  <section class="screen paused hidden" id="paused">
+    <h2>Paused</h2>
+    <button class="btn go big" id="resume">Resume</button>
+    <button class="btn" id="quit">Leave match</button>
+  </section>
+
+  <section class="screen over hidden" id="over">
+    <h2 class="result" id="o-title">VICTORY</h2>
+    <p class="sub" id="o-sub"></p>
+    <div class="podium" id="o-podium"></div>
+    <div class="stats" id="o-stats"></div>
+    <div class="row">
+      <button class="btn" id="o-setup">Change setup</button>
+      <button class="btn go" id="o-again">Rematch</button>
+    </div>
+    <button class="btn ghost" id="o-share">Share result</button>
+  </section>
+
+  <section class="screen settings hidden" id="settings">
+    <h2>Settings</h2>
+    <div class="list" id="set-list"></div>
+    <button class="btn go" id="close-settings">Done</button>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script type="module" src="../src/fuse/main.js"></script>
+</body>
+</html>

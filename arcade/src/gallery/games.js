@@ -31,4 +31,14 @@ export const GAMES = [
     controls: 'Drag or arrows to steer · tap or Space to boost',
     colors: ['#29e7ff', '#ff3df2'],
   },
+  {
+    id: 'fuse',
+    title: 'Fuse',
+    kind: 'Battle',
+    href: 'fuse/',
+    tagline: 'Bomb your way through a neon arena. Last bot standing wins.',
+    about: 'Drop bombs to blast crates and trap three rival bots. Grab power-ups for more bombs, bigger blasts, speed, kicks and shields, and set off chain reactions. After a minute the walls close in. Four arenas, three bot levels, first to three round wins.',
+    controls: 'Drag or arrows to move · tap BOMB or Space',
+    colors: ['#ff8a3d', '#ff3df2'],
+  },
 ];

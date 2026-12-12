@@ -7,6 +7,7 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 | **Pulse** (`pulse/`) | Rhythm game. Notes slide down four neon lanes; tap (or press D F J K) as they reach the line. Five original songs, three difficulties each, holds, chords, Fever, life gauge, timing calibration. |
 | **Charge** (`charge/`) | The chain-reaction puzzle from `game/charge/`, rebuilt in Three.js: same rules file, same 100 levels, five zones, boosters, daily gift. |
 | **Skyline Rush** (`racer/`) | Neon hover-car racer down an endless elevated highway: barriers, traffic pods, ramps over gaps, energy cells and boost, near-miss combos, five city zones, missions that unlock six car skins. Steer by drag, arrows/A D or phone tilt. |
+| **Fuse** (`fuse/`) | Bomb-arena battle against three bots. Drop bombs to blast crates and trap rivals; power-ups add bombs, blast range, speed, kick and a shield; blasts set off chain reactions; after a minute the walls close in. Four arenas, three bot levels, matches of 1, 3 or 5 round wins. Move with a touch stick, arrows/WASD or a gamepad; bomb with the button, Space or A. |
 
 The gallery (`index.html`) is a 3D hall with a live mini-scene of each game in a portal. It paints a still poster and the game cards at once and loads the 3D hall after.
 
@@ -31,6 +32,7 @@ Useful URL flags:
 - any page: `?fps` shows frame time, CPU time per frame, draw calls and the quality tier; `?tier=0|1|2` forces a quality tier (it otherwise starts from the device and steps down if frames drop under 50 fps).
 - `pulse/?autoplay` plays itself; add `&simclock=4` to run on a silent simulated clock at 4x speed.
 - `racer/?autopilot&seed=7` drives itself on a fixed course; `&timescale=4` runs it faster.
+- `fuse/?autoplay` starts a match where your Fuseling is a bot too; `&seed=3` fixes the rounds, `&target=1` sets the round wins per match, `&timescale=8` runs it faster.
 
 The service worker only runs on the built site (`npm run build`, then `npm run preview`), never in `npm run dev`. `vite.config.js` writes `dist/sw.js` from `src/pwa/sw.js` with the list of built files.
 
@@ -39,11 +41,12 @@ The service worker only runs on the built site (`npm run build`, then `npm run p
 With the dev server (or `npm run preview`) running, from `arcade/`:
 
 ```sh
-node --test tests/*.test.js                   # Pulse judging rules
+node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
 node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards and saved stars
 node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game, no console errors
 node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no hit; title, garage, pause, crash, best, share
+node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier
 ```
 
@@ -75,6 +78,12 @@ python3 validate.py --plots --preview
 - `validate.py` fails on any note off the grid, overlapping notes or a three-finger moment. `--plots` draws the charts over the waveform and `--preview` writes the song with a tick on every note into `out/`, so you can hear the sync.
 
 To add a song: put the mp3 in `public/pulse/songs/`, add an entry to `songs.json`, then run both scripts.
+
+## Fuse rules and bots
+
+`src/fuse/rules.js` is the whole game with no DOM: a 15 x 13 board stepped at 60 Hz with seeded randomness, so the game, the gallery portal and the Node tests run the same simulation. Fuselings move smoothly but stay on the grid lines, with corner assist. A bomb you are standing on stays passable until you step off it. A blast stops at walls and crates (a crate may hide a power-up), and sets off any bomb it reaches. From 60 s, blocks fall in a spiral from the outside in; bombs placed then burn faster and reach at least 4 cells. A round ends when one Fuseling is left (a wipe-out within 0.9 s is a draw).
+
+`src/fuse/ai.js` bots read a danger map: when each cell will burn (chain reactions included) or be crushed. They run from danger by a time-aware search, drop a bomb only when they can still reach a safe cell, and otherwise go for power-ups, crates and rivals. Easy, Normal and Hard differ in reaction time, safety margin and aggression. `tests/fuse-rules.test.js` checks the arenas, blasts, chains, kicks, shields, sudden death, and that for each level 12 seeded bot-only rounds end in time without early self-knockouts.
 
 ## Add a game
 

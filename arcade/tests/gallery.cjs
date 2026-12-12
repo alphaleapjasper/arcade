@@ -25,7 +25,7 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(out, `${name}-about.png`) });
     await page.evaluate(() => window.scrollTo(0, 0));
-    for (const id of ['pulse', 'charge', 'racer']) {
+    for (const id of ['pulse', 'charge', 'racer', 'fuse']) {
       await page.goto(base);
       await page.waitForFunction(() => window.gallery, null, { timeout: 30000 });
       await page.click(`.portal-label a[href="${id}/"]`);

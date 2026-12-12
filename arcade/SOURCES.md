@@ -48,6 +48,25 @@ Effects: `public/racer/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D
 
 The countdown beeps and the engine hum are synthesised in the browser with Web Audio. Everything you see in Skyline Rush (car, road, city, effects) is drawn by code; there are no image or model files.
 
+## Fuse music and sound effects
+
+Music: `public/fuse/music/fuse.mp3`, ElevenLabs Music (flow `lVAswKpUWNyc8V01TWxi`, generation `FuZDAr2jdLfXldVDQcD4`), one take. It measures 128 BPM with the first beat at 0.735 s; the game loops bars 5 to 60 (8.235 s to 113.235 s). Prompt, word for word:
+
+> Instrumental bouncy electro-funk arcade battle music at a steady 128 BPM in 4/4: punchy kick and snappy claps, slap-style synth bass groove, playful staccato synth lead hook, bright chiptune-flavoured arpeggios, funky brass-like synth stabs, cheeky and mischievous energy for a party bomb battle game. Clear sections: short drum intro, groove, catchy main theme, short breakdown with arpeggios, bigger final theme, ending that can loop. Constant tempo throughout, crisp polished modern production, no vocals.
+
+Effects: `public/fuse/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D3J`, model `eleven_text_to_sound_v2`), one take each, trimmed and faded with ffmpeg:
+
+| File | Generation id | Prompt |
+|---|---|---|
+| `boom.mp3` | `qcjrRsO8MBg5LPlCNEtf` | Cartoon video game bomb explosion: punchy deep boom with a bright crackling burst and short debris tail, satisfying and chunky, not too long |
+| `place.mp3` | `7AdppYvbo4r3JTw8lN3e` | Placing a round toy bomb on a floor in a video game: soft rubbery thunk with a tiny fuse ignition hiss, very short |
+| `pickup.mp3` | `jmewRSOoih6iJVu64lFZ` | Video game power-up collected: bright bouncy rising synth arpeggio with a sparkle, cheerful, very short |
+| `ko.mp3` | `aGSaf9dVkgMBriDCDFXm` | Cute robot character knocked out in a video game: electric zap, comedic descending boing and a small pop, short |
+| `win.mp3` | `EoeXlvImm6O9VBBGmhbH` | Video game round victory jingle: short triumphant funky synth brass fanfare with a sparkle at the end, about three seconds |
+| `crate.mp3` | `6Y32xvHAAQWUMQcJtIIA` | Wooden crate smashed apart in a video game: quick crunchy splintering crack with a light rattle, very short |
+
+The countdown, alarm, kick and shield blips are synthesised in the browser with Web Audio. Everything you see in Fuse (the Fuselings, arenas, bombs, power-up icons, effects) is drawn by code; there are no image or model files. Fuse is an original game in the bomb-arena genre; its names, characters and look are its own.
+
 ## Charge
 
 Art (`art/backdrops`, `art/icons`), the 3D models (`models/pieces.glb`), sounds and music, levels and rules come from this repository's Godot game in `game/charge/` and `game/cores/`; `tools/prepare-assets.mjs` copies them in at build time. See `game/charge/README.md` for where those came from.
