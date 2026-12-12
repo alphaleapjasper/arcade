@@ -24,7 +24,6 @@ const PIECES := [
 	[Color("e2d0ff"), Color("a368ff"), Color("5b23b5")],
 ]
 
-const PIECE_SHADER := preload("res://shaders/piece.gdshader")
 const BOLD := preload("res://fonts/Fredoka-Bold.woff2")
 const SEMI := preload("res://fonts/Fredoka-SemiBold.woff2")
 
@@ -108,50 +107,17 @@ static func button(text: String, kind := "go", size := 38) -> Button:
 	return b
 
 
-static func piece_material() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = PIECE_SHADER
-	return m
-
-
-## Point a piece material at a cell: {k, c, p, s, ice, hp}.
-static func paint(m: ShaderMaterial, c: Dictionary) -> void:
-	var kind := 0
-	match c.get("k", "orb"):
-		"stone": kind = 1
-		"spark": kind = 2
-		"smog": kind = 3
-	m.set_shader_parameter("kind", kind)
-	var col: int = clampi(int(c.get("c", 1)), 1, 5)
-	m.set_shader_parameter("hi", PIECES[col][0])
-	m.set_shader_parameter("base", PIECES[col][1])
-	m.set_shader_parameter("lo", PIECES[col][2])
-	m.set_shader_parameter("glyph", col)
-	m.set_shader_parameter("special", int(c.get("s", 0)))
-	m.set_shader_parameter("ice", float(c.get("ice", 0)))
-	m.set_shader_parameter("hp", float(c.get("hp", 2)))
-	m.set_shader_parameter("seed", float(int(c.get("id", 1)) % 97) * 0.37)
-
-
-## A small picture of a goal: "1".."5" for a colour, or stone / ice / spark / smog.
-static func goal_icon(key: String, size: float) -> ColorRect:
-	var r := ColorRect.new()
+## A small picture of a goal: "1".."5" for a colour, or stone / ice / spark / smog. Rendered in
+## Blender from the same models as the board (tools/blender/icons.py).
+static func goal_icon(key: String, size: float) -> TextureRect:
+	var r := TextureRect.new()
 	r.custom_minimum_size = Vector2(size, size)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var m := piece_material()
-	var c := {"k": "orb", "c": 4, "p": 3, "s": 0, "ice": 0, "hp": 2, "id": 7}
-	match key:
-		"stone": c = {"k": "stone", "hp": 2, "id": 3}
-		"spark": c = {"k": "spark", "id": 5}
-		"smog": c = {"k": "smog", "id": 9}
-		"ice": c.ice = 1
-		"stone3": c = {"k": "stone", "hp": 3, "id": 3}
-		"ice2": c.ice = 2
-		"holes": c.c = 2
-		_: c.c = int(key)
-	paint(m, c)
-	m.set_shader_parameter("show_pips", false)
-	r.material = m
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var path := "res://art/icons/piece_%s.png" % key
+	if ResourceLoader.exists(path):
+		r.texture = load(path)
 	return r
 
 

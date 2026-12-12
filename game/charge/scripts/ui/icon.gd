@@ -1,6 +1,10 @@
-## Small icons drawn in code, so nothing depends on emoji fonts.
+## Small icons. The shiny ones (stars, boosters, chest, gift) are rendered in Blender
+## (tools/blender/icons.py, art/icons/); the plain UI marks are drawn in code.
 class_name Icon
 extends Control
+
+const RENDERED := ["star", "hammer", "surge", "prism", "chest", "gift"]
+static var _tex := {}
 
 var kind := "star"
 var tint := UI.GOLD
@@ -26,10 +30,25 @@ static func star_points(c: Vector2, r: float, inner := 0.45) -> PackedVector2Arr
 	return pts
 
 
+static func texture(k: String) -> Texture2D:
+	if not _tex.has(k):
+		var path := "res://art/icons/%s.png" % k
+		_tex[k] = load(path) if ResourceLoader.exists(path) else null
+	return _tex[k]
+
+
 func _draw() -> void:
 	var s := minf(size.x, size.y)
 	var c := size / 2.0
 	var w := maxf(2.0, s * 0.11)
+	var tex: Texture2D = texture(kind) if kind in RENDERED else null
+	if tex:
+		var r := Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s))
+		if kind == "star" and not filled:
+			draw_texture_rect(tex, r, false, Color(0.12, 0.06, 0.3, 0.5))
+		else:
+			draw_texture_rect(tex, r, false)
+		return
 	match kind:
 		"star":
 			var pts := star_points(c + Vector2(0, s * 0.04), s * 0.48)

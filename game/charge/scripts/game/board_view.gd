@@ -1,5 +1,6 @@
 ## The board on screen: input, the step-by-step chain animation, falling pieces, sparks, smog and hints.
-## All rules live in ChargeBoard; this only shows what a move did.
+## All rules live in ChargeBoard; this only shows what a move did. The board itself is a small 3D
+## scene (Board3D) rendered behind this control; flat effects (Fx) are drawn on top in 2D.
 class_name BoardView
 extends Control
 
@@ -12,9 +13,9 @@ const CALLOUTS := [[5, "Nice!"], [9, "Great!"], [14, "Amazing!"], [22, "Incredib
 var g: ChargeBoard
 var mode := ""                  # "", "hammer", "surge" or "prism"
 var tile := Color("2a1760")
-var stage: Control
+var b3: Board3D
 var fx: Fx
-var items := {}                 # piece id -> PieceView
+var items := {}                 # piece id -> Piece3D
 var cs := 80.0
 var origin := Vector2.ZERO
 var queue: Array = []
@@ -22,36 +23,35 @@ var wait := 0.0
 var shake := 0.0
 var idle := 0.0
 var hinted := -1
-var tile_box := StyleBoxFlat.new()
 
 
-func setup(def: Dictionary, seed: int, tile_color: Color) -> void:
+func setup(def: Dictionary, seed: int, tile_color: Color, band := Color("ff8a5c")) -> void:
 	g = ChargeBoard.create(def, seed)
 	tile = tile_color
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	stage = Control.new()
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(stage)
+	b3 = Board3D.new()
+	add_child(b3)
+	b3.setup(g, tile_color, band)
 	fx = Fx.new()
 	fx.z_index = 5
 	add_child(fx)
-	tile_box.set_corner_radius_all(14)
-	tile_box.anti_aliasing = true
 	resized.connect(_layout)
 	_sync(true)
 
 
 func _layout() -> void:
-	cs = floorf(minf(size.x / g.w, size.y / g.h))
-	origin = ((size - Vector2(g.w, g.h) * cs) / 2.0).floor()
-	stage.position = origin
-	stage.size = Vector2(g.w, g.h) * cs
+	b3.fit(size)
 	fx.size = size
-	queue_redraw()
+	# The rough on-screen size of a cell, for effect sizes; origin is the board's top-left on screen.
+	var a := b3.screen_of(Vector3(-g.w / 2.0, 0, 0))
+	var b := b3.screen_of(Vector3(g.w / 2.0, 0, 0))
+	cs = maxf(8.0, (b.x - a.x) / g.w)
+	origin = cpos(0) - Vector2(cs, cs) * 0.5
 
 
+## Where cell i's piece is on screen, in this control's coordinates.
 func cpos(i: int) -> Vector2:
-	return origin + Vector2(i % g.w + 0.5, i / g.w + 0.5) * cs
+	return b3.screen_of(b3.cell_world(i % g.w, i / g.w))
 
 
 func busy() -> bool:
@@ -81,7 +81,7 @@ func _sync(hard: bool) -> void:
 		seen[c.id] = true
 		var x: int = i % g.w
 		var y: int = i / g.w
-		var it: PieceView = items.get(c.id)
+		var it: Piece3D = items.get(c.id)
 		if it == null:
 			it = _make(c, x, y)
 		else:
@@ -97,9 +97,12 @@ func _sync(hard: bool) -> void:
 			items.erase(id)
 
 
-func _make(c: Dictionary, x: int, y: int) -> PieceView:
-	var it := PieceView.new()
-	stage.add_child(it)
+func _make(c: Dictionary, x: int, y: int) -> Piece3D:
+	var it := Piece3D.new()
+	it.ox = b3.ox
+	it.oz = b3.oz
+	it.face_tilt = b3.face_tilt
+	b3.pieces.add_child(it)
 	it.set_cell(c, x, y, true)
 	it.step(0.0, cs)
 	items[c.id] = it
@@ -151,9 +154,9 @@ func _gui_input(ev: InputEvent) -> void:
 func tap_at(local: Vector2) -> void:
 	if busy() or g.state != "play":
 		return
-	var p := local - origin
-	var x := int(floorf(p.x / cs))
-	var y := int(floorf(p.y / cs))
+	var cell := b3.cell_at(local)
+	var x := cell.x
+	var y := cell.y
 	if x < 0 or y < 0 or x >= g.w or y >= g.h or not g.mask[y * g.w + x]:
 		return
 	_tap(y * g.w + x)
@@ -182,7 +185,7 @@ func _tap(i: int) -> void:
 			if r == null:
 				_refuse(i)
 				return
-			var it: PieceView = items.get(r.cell.id)
+			var it: Piece3D = items.get(r.cell.id)
 			if it:
 				it.refresh(r.cell)
 				it.bounce = 1.0
@@ -212,7 +215,7 @@ func _tap(i: int) -> void:
 		Sfx.play("special", 1.25)
 		Haptics.thud()
 	if res.charged != null:
-		var it: PieceView = items.get(res.charged.id)
+		var it: Piece3D = items.get(res.charged.id)
 		if it:
 			it.data.p = res.charged.p
 			it.bounce = 1.0
@@ -233,21 +236,23 @@ func _wave(st: Dictionary, k: int) -> void:
 		_burst_fx(b.i, b.c, k, 0)
 		_remove(b.id)
 	for c in st.charged:
-		var it: PieceView = items.get(c.id)
+		var it: Piece3D = items.get(c.id)
 		if it:
 			it.data.p = mini(c.p, 3)
 			it.bounce = 1.0
 	for c in st.thawed:
-		var it: PieceView = items.get(c.id)
+		var it: Piece3D = items.get(c.id)
 		if it:
 			it.data.ice = c.ice
 			it.refresh(it.data)
 			it.flash = 0.6
-		fx.burst(cpos(c.i), Color("dff6ff"), 12, cs * 3.2, cs * 0.08)
+		fx.burst(cpos(c.i), Color("dff6ff"), 8, cs * 3.2, cs * 0.08)
+		b3.burst3d(c.i, Color("dff6ff"), 7)
 		Sfx.play("ice_break" if c.ice == 0 else "ice_crack", randf_range(0.95, 1.1))
 	for c in st.cracked:
-		fx.burst(cpos(c.i), Color("a9a3bd"), 10, cs * 3.0, cs * 0.1)
-		var it: PieceView = items.get(c.id)
+		fx.burst(cpos(c.i), Color("a9a3bd"), 6, cs * 3.0, cs * 0.1)
+		b3.burst3d(c.i, Color("8f88a8"), 6 if c.hp > 0 else 12)
+		var it: Piece3D = items.get(c.id)
 		if c.hp <= 0:
 			_remove(c.id)
 			Sfx.play("stone_break")
@@ -260,7 +265,8 @@ func _wave(st: Dictionary, k: int) -> void:
 				it.flash = 0.5
 			Sfx.play("stone_hit", randf_range(0.9, 1.1))
 	for c in st.smog:
-		fx.burst(cpos(c.i), Color("9a6cc0"), 14, cs * 2.6, cs * 0.14)
+		fx.burst(cpos(c.i), Color("9a6cc0"), 10, cs * 2.6, cs * 0.14)
+		b3.burst3d(c.i, Color("9a6cc0"), 8)
 		_remove(c.id)
 		Sfx.play("smog_clear")
 	if st.bursts.size() + st.blasts.size() > 0:
@@ -273,7 +279,8 @@ func _wave(st: Dictionary, k: int) -> void:
 func _burst_fx(i: int, c: int, k: int, s: int) -> void:
 	var p := cpos(i)
 	var col: Color = UI.PIECES[clampi(c, 1, 5)][1]
-	fx.burst(p, col, 10, cs * 4.5, cs * 0.085)
+	fx.burst(p, col, 6, cs * 4.5, cs * 0.085)
+	b3.burst3d(i, col, 8 if s == 0 else 14)
 	fx.ring(p, cs * 0.25, cs * (0.85 + mini(k, 6) * 0.06), col, 0.4, 5.0)
 	if s == 1:
 		fx.beam(Vector2(origin.x, p.y), Vector2(origin.x + g.w * cs, p.y), col, cs * 0.5)
@@ -308,7 +315,7 @@ func _after(res: Dictionary) -> void:
 			Haptics.heavy()
 			special_made.emit("prism" if c.s == 2 else "nova")
 		for f in res.falls:
-			var it: PieceView = items.get(f.id)
+			var it: Piece3D = items.get(f.id)
 			if it:
 				it.tx = f.to % g.w
 				it.ty = f.to / g.w
@@ -329,17 +336,14 @@ func _after(res: Dictionary) -> void:
 	, 0.0, true)
 	_add(func():
 		for sp in res.sparks:
-			var it: PieceView = items.get(sp.id)
+			var it: Piece3D = items.get(sp.id)
 			fx.sparkle(cpos(sp.i), 18, cs * 1.2)
 			fx.ring(cpos(sp.i), cs * 0.3, cs * 1.4, UI.GOLD, 0.5, 6.0)
 			Sfx.play("spark")
 			Haptics.thud()
 			if it:
 				items.erase(sp.id)
-				var t := it.create_tween().set_parallel(true)
-				t.tween_property(it, "position:y", it.position.y - cs * 2.5, 0.45).set_ease(Tween.EASE_OUT)
-				t.tween_property(it, "modulate:a", 0.0, 0.45)
-				t.chain().tween_callback(it.queue_free)
+				it.fly_away()
 		if res.spread != null:
 			_remove(res.spread.from)
 			if g.cells[res.spread.i] != null:
@@ -395,7 +399,7 @@ func _process(dt: float) -> void:
 		it.step(dt, cs)
 	shake = maxf(0.0, shake - dt * 40.0)
 	var off := Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
-	stage.position = origin + off
+	b3.shake(off)
 	fx.position = off
 	if not busy() and g.state == "play" and mode == "":
 		idle += dt
@@ -403,20 +407,3 @@ func _process(dt: float) -> void:
 			hinted = _best_move()
 			if hinted >= 0 and g.cells[hinted] != null and items.has(g.cells[hinted].id):
 				items[g.cells[hinted].id].hint = true
-
-
-func _draw() -> void:
-	var pad := cs * 0.12
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.04, 0.02, 0.15, 0.5)
-	panel.set_corner_radius_all(int(cs * 0.3))
-	panel.border_color = Color(1, 1, 1, 0.12)
-	panel.set_border_width_all(2)
-	panel.anti_aliasing = true
-	draw_style_box(panel, Rect2(origin - Vector2(pad, pad), Vector2(g.w, g.h) * cs + Vector2(pad, pad) * 2.0))
-	for y in g.h:
-		for x in g.w:
-			if not g.mask[y * g.w + x]:
-				continue
-			tile_box.bg_color = Color(tile.lightened(0.12), 0.55) if (x + y) % 2 == 0 else Color(tile, 0.55)
-			draw_style_box(tile_box, Rect2(origin + Vector2(x, y) * cs + Vector2(2, 2), Vector2(cs, cs) - Vector2(4, 4)))

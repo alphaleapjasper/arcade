@@ -49,9 +49,18 @@ func setup(safe: Vector4) -> void:
 			face = Color("ffc53d"); edge = Color("b55a00"); ink = Color("4a1d00")
 		elif lvn > open:
 			face = Color("3a2f63"); edge = Color("231a45"); ink = Color("8c7fb8")
-		var st := UI.box(face, 54, Color(1, 1, 1, 0.25), 3)
+		var st: StyleBox = UI.box(face, 54, Color(1, 1, 1, 0.25), 3)
 		st.border_width_bottom = 9
 		st.border_color = edge
+		# The rendered 3D button (tools/blender/icons.py), when it is there.
+		var node_tex := Icon.texture("node_done" if s > 0 else ("node_locked" if lvn > open else "node_open"))
+		if node_tex:
+			var tx := StyleBoxTexture.new()
+			tx.texture = node_tex
+			tx.content_margin_bottom = 6
+			st = tx
+			b.size = Vector2(124, 124)
+			b.position = p - b.size / 2
 		for k in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(k, st)
 		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:

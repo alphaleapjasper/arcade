@@ -5,7 +5,7 @@ A chain-reaction puzzle game for iPhone, built in **Godot 4.7.2**. Tap an orb to
 - 100 levels in five zones (Dusk, Aurora, Deep Sea, Ember, Cosmos), each zone adding something new: stones, frozen orbs, shaped boards, sparks to bring down, thick stones, double ice, spreading smog.
 - Special orbs from big chains: Nova (6+) clears its row and column, Prism (10+) bursts every orb of its colour.
 - Level map with stars, a chest every 9 stars, a win streak, a daily gift, a free +3 moves when you only just miss, three boosters (Hammer, Surge, Prism), and a hint if you pause.
-- Everything is drawn by shaders and code: no image files. Haptics on taps, bursts and chains.
+- A real 3D board: glossy orbs with raised symbols, rocky stones, see-through ice, spinning sparks and gems, a framed tray that follows every board shape, soft shadows and flying shards when orbs burst. All models, the five zone backdrops and the icons are made in Blender by scripts in `tools/blender/`. Haptics on taps, bursts and chains.
 - Bright, bouncy background music: a map theme and one track per zone, looping seamlessly, with its own on/off switch.
 
 ## Run it on your Mac
@@ -32,11 +32,13 @@ The iOS export, haptics and the feel on a real phone have **not** been tested ye
 | Path | What it is |
 |---|---|
 | `scripts/core/board.gd` | The rules, no drawing. A line-by-line port of `game/cores/src/charge-core.js` |
-| `scripts/game/board_view.gd`, `piece_view.gd`, `fx.gd` | The board on screen: input, chain animation, falling pieces, effects, hints |
+| `scripts/game/board_view.gd`, `fx.gd` | The board on screen: input, chain animation, falling pieces, flat effects, hints |
+| `scripts/game/board3d.gd`, `piece3d.gd`, `look3d.gd` | The 3D board: camera that frames any board shape, lights, tiles and frame, each piece's model and materials |
+| `tools/blender/` | Blender scripts that make `models/pieces.glb` (every piece, tile and frame part), `art/backdrops/` (the five zone pictures) and `art/icons/` (goal pictures, boosters, stars, chest, gift, map buttons) |
 | `scripts/screens/` | Level map and game screen |
 | `scripts/main.gd` | Moving between screens; win, so close, lose, chest, daily gift, settings |
 | `scripts/autoload/` | Save data (`user://save.json`), levels, sound, haptics |
-| `shaders/piece.gdshader`, `background.gdshader` | The look of every piece and each zone's sky |
+| `shaders/` | Materials for the orbs, stones, smog, gems, ice and glows |
 | `data/levels.json` | The 100 levels, made by `game/cores/tools/charge-levels.js` |
 | `LEVELS.md` | Each level's goals, move limit and simulated win rate |
 | `audio/` | 18 ElevenLabs sound effects and 6 looping music tracks (`music/`), and where each came from (`SOURCES.md`) |
@@ -46,6 +48,20 @@ The iOS export, haptics and the feel on a real phone have **not** been tested ye
 
 `game/cores/src/charge-core.js` is the master copy, because it is fast enough to tune 100 levels with simulated players. `board.gd` is a port. `game/cores/tools/charge-vectors.js` plays 21 seeded games (455 actions, every rule and booster) in JavaScript and records the exact board after each action; `tests/run_tests.gd` replays them in Godot and fails on any difference. Change a rule in both files, then regenerate the vectors and re-run the tests.
 
+## The 3D art (Blender)
+
+Everything visual is made by scripts, so it can be changed and remade. Blender 5.1 runs as a Python module (`pip install bpy==5.1.2 shapely pillow numpy`, Python 3.13); from `game/charge`:
+
+```
+python3 tools/blender/pieces.py models/pieces.glb   # all piece, tile and frame models (a few seconds)
+python3 tools/blender/backdrops.py                  # the five zone backdrops, Cycles (several minutes)
+python3 tools/blender/icons.py                      # goal pictures and UI icons, Cycles (about a minute)
+```
+
+You can also open any of these in the Blender app (Scripting tab, open the file, Run Script) to see and tweak the scenes. After remaking the models, open the project in Godot once so it re-imports them.
+
+The game uses the Compatibility renderer, so the same build runs on older iPhones and in a web browser. The board is drawn in its own 3D view at the phone's full resolution, with 4x anti-aliasing.
+
 ## Checks
 
 From `game/charge` (Godot on your PATH as `godot`):
@@ -54,6 +70,7 @@ From `game/charge` (Godot on your PATH as `godot`):
 godot --headless --path . --script res://tests/run_tests.gd     # rules + cross-check vectors + levels
 godot --headless --path . --export-release "Web" build/web/index.html
 node tests/web_play.js                                           # plays the web build in phone-sized Chromium
+xvfb-run -a godot --path . -- --shot level=45 out=/tmp/a.png    # a screenshot of any level (taps=best,best to play)
 ```
 
 From `game/cores`:

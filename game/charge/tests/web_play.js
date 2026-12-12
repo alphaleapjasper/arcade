@@ -13,6 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, '.gdignore'), '');   // keep screenshots out of the Godot project
   const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', path.join(__dirname, '..', 'build', 'web')], { stdio: 'ignore' });
   await sleep(800);
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -64,7 +65,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     s = await playLevel('4-level1', 40);
     const report = [`L1 ${s.state} used ${s.used}/${s.moves} card=[${s.actions}]`];
 
-    for (const n of [21, 45, 65, 85]) {
+    for (const n of (process.env.LEVELS ? JSON.parse(process.env.LEVELS) : [21, 45, 65, 85])) {
       await page.evaluate((x) => window.chargeStart(x), n);
       await sleep(1200);
       await shot(`5-level${n}-start`);

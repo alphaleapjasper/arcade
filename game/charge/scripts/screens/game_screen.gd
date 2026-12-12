@@ -94,7 +94,7 @@ func setup(level_n: int, seed: int, safe: Vector4) -> void:
 		goals.add_child(chip)
 		goal_chips[str(k)] = {"chip": chip, "num": num, "check": check}
 
-	var tag := UI.label("%s  ·  Level %d" % [Levels.palette(n).name, n], 24, UI.INK_SOFT, false)
+	var tag := UI.label("%s  ·  Level %d" % [Levels.palette(n).name, n], 24, UI.INK, false, 6)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(tag)
 
@@ -102,7 +102,7 @@ func setup(level_n: int, seed: int, safe: Vector4) -> void:
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var def: Dictionary = lv.duplicate(true)
-	board.setup(def, seed, Levels.palette(n).tile)
+	board.setup(def, seed, Levels.palette(n).tile, Levels.palette(n).band)
 	board.moved.connect(_refresh)
 	board.booster_used.connect(_on_booster_used)
 	board.special_made.connect(_on_special)

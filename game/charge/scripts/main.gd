@@ -1,10 +1,7 @@
 ## Runs the app: background, map, levels, result cards, chest, daily gift, settings.
 extends Control
 
-const BG_SHADER := preload("res://shaders/background.gdshader")
-
-var bg: ColorRect
-var bg_mat: ShaderMaterial
+var bg: Backdrop
 var holder: Control
 var modal_layer: Control
 var toast_panel: PanelContainer
@@ -20,12 +17,7 @@ var _js_refs: Array = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg = ColorRect.new()
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg_mat = ShaderMaterial.new()
-	bg_mat.shader = BG_SHADER
-	bg.material = bg_mat
+	bg = Backdrop.new()
 	add_child(bg)
 	holder = Control.new()
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -40,6 +32,8 @@ func _ready() -> void:
 	show_map()
 	_daily_gift()
 	_web_hooks()
+	if "--shot" in OS.get_cmdline_user_args():
+		add_child(load("res://tests/shot.gd").new())
 
 
 func safe() -> Vector4:
@@ -55,15 +49,7 @@ func safe() -> Vector4:
 
 
 func _set_palette(n: int, animate := true) -> void:
-	var pal := Levels.palette(n)
-	for k in ["top", "mid", "bot", "band"]:
-		var c: Color = pal[k]
-		if animate:
-			var from = bg_mat.get_shader_parameter(k)
-			var t := create_tween()
-			t.tween_method(func(v): bg_mat.set_shader_parameter(k, v), from if from is Color else c, c, 0.6)
-		else:
-			bg_mat.set_shader_parameter(k, c)
+	bg.show_zone(Levels.zone_of(n), Levels.palette(n).band, animate)
 
 
 func _swap(s: Control) -> void:

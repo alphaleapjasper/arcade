@@ -14,6 +14,7 @@ func _init() -> void:
 	_levels()
 	_rules()
 	_music()
+	_art()
 	print("\n%d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -86,3 +87,24 @@ func _music() -> void:
 		_ok(ResourceLoader.exists("res://audio/music/%s.ogg" % t), "music for zone %d (%s) exists" % [z, t])
 	_ok(seen.size() == 5 and not seen.has("map"), "five different zone tracks, none of them the map track")
 	_ok(ResourceLoader.exists("res://audio/music/map.ogg"), "map music exists")
+
+
+func _art() -> void:
+	# The Blender-made models, backdrops and icons the game looks for are all there.
+	var scene: PackedScene = load("res://models/pieces.glb")
+	_ok(scene != null, "models/pieces.glb loads")
+	if scene:
+		var root := scene.instantiate()
+		var names := {}
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			names[String(n.name)] = true
+		root.free()
+		for want in ["orb", "glyph1", "glyph2", "glyph3", "glyph4", "glyph5", "pip", "ice", "ice2", "stone_a", "stone_b", "stone_c",
+				"spark", "smog", "prism", "nova_ring", "tile", "slab", "frame_edge", "frame_corner"]:
+			_ok(names.has(want), "model has mesh " + want)
+	for z in ["dusk", "aurora", "deep_sea", "ember", "cosmos"]:
+		_ok(ResourceLoader.exists("res://art/backdrops/%s.jpg" % z), "backdrop for " + z)
+	for k in ["1", "2", "3", "4", "5", "stone", "stone3", "ice", "ice2", "spark", "smog", "holes"]:
+		_ok(ResourceLoader.exists("res://art/icons/piece_%s.png" % k), "goal icon " + k)
+	for k in ["star", "hammer", "surge", "prism", "chest", "gift", "node_done", "node_open", "node_locked"]:
+		_ok(ResourceLoader.exists("res://art/icons/%s.png" % k), "icon " + k)
