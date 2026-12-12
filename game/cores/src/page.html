@@ -1,0 +1,159 @@
+<title>Puzzle Trio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+  /* Layout: full-screen night-sky stage; DOM overlay for home, level map, HUD and result cards; the board is drawn on the canvas. */
+  :root {
+    --night: #140c38; --dusk: #3b1a6b; --ember: #ff8a5c;
+    --ink: #fff7ec; --ink-soft: #cdbfe9; --panel: rgba(255, 255, 255, 0.09); --panel-line: rgba(255, 255, 255, 0.16);
+    --gold: #ffcf4d; --go: #ff4d6d; --go-2: #ff7a3d; --ok: #36d26f;
+    --font: Fredoka, "Arial Rounded MT Bold", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { background: var(--night); color: var(--ink); font-family: var(--font); overflow: hidden; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .ui { position: relative; height: 100%; pointer-events: none; }
+  section { position: absolute; inset: 0; display: flex; flex-direction: column;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px 14px; }
+  button { font: inherit; color: inherit; cursor: pointer; pointer-events: auto; border: 0; background: none; }
+  button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  h1, h2, h3, p { margin: 0; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+  .round { width: 44px; height: 44px; border-radius: 50%; background: var(--panel); border: 1px solid var(--panel-line); display: grid; place-items: center; font-size: 1.3rem; font-weight: 700; }
+  .cta { background: linear-gradient(180deg, var(--go-2), var(--go)); border-radius: 18px; padding: 14px 26px; font-weight: 700; font-size: 1.2rem; box-shadow: 0 6px 0 #a3122f, 0 10px 24px rgba(255, 77, 109, 0.35); transition: transform 0.08s; }
+  .cta:active { transform: translateY(4px); box-shadow: 0 2px 0 #a3122f; }
+  .ghost { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 16px; padding: 12px 20px; font-weight: 600; font-size: 1.05rem; }
+
+  /* Home */
+  #home { gap: 14px; overflow-y: auto; pointer-events: auto; }
+  .brand { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+  .brand h1 { font-size: clamp(2.3rem, 9vw, 3.1rem); font-weight: 700; line-height: 0.95; letter-spacing: -0.01em;
+    background: linear-gradient(180deg, #fff7b0, var(--gold) 55%, var(--go-2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #3a1478); }
+  .brand p { color: var(--ink-soft); font-size: 1rem; line-height: 1.35; max-width: 34ch; text-wrap: balance; }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cards { display: grid; gap: 12px; }
+  .core { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: center; text-align: left; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 22px; padding: 12px; transition: transform 0.1s; }
+  .core:active { transform: scale(0.98); }
+  .core canvas { width: 92px; height: 92px; border-radius: 16px; background: rgba(12, 6, 48, 0.55); }
+  .core h2 { font-size: 1.45rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .verb { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; background: var(--gold); color: #3a1478; border-radius: 999px; padding: 3px 8px; }
+  .core p { color: var(--ink-soft); font-size: 0.92rem; line-height: 1.3; margin-top: 3px; }
+  .core .meta { display: flex; gap: 12px; margin-top: 6px; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .core .meta .star { color: var(--gold); }
+  .foot { color: var(--ink-soft); font-size: 0.82rem; line-height: 1.4; text-align: center; padding-bottom: 6px; }
+
+  /* Map */
+  #map { gap: 10px; }
+  .bar { display: flex; align-items: center; gap: 10px; }
+  .bar h2 { font-size: 1.5rem; font-weight: 700; flex: 1; min-width: 0; }
+  .chest { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 16px; padding: 8px 12px; font-size: 0.9rem; font-weight: 600; }
+  .chest .track { flex: 1; height: 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+  .chest .fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--go-2)); border-radius: 6px; transition: width 0.6s; }
+  .path { position: relative; flex: 1; min-height: 0; overflow-y: auto; pointer-events: auto; padding: 18px 0 30px; }
+  .path svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  .nodes { position: relative; display: flex; flex-direction: column-reverse; gap: 22px; align-items: center; }
+  .node { position: relative; width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 700;
+    background: radial-gradient(circle at 35% 30%, #fff3, transparent 55%), linear-gradient(180deg, #7b5cff, #4b2bbd); box-shadow: 0 5px 0 #2c1678, 0 8px 18px rgba(0, 0, 0, 0.35); }
+  .node.done { background: radial-gradient(circle at 35% 30%, #fff5, transparent 55%), linear-gradient(180deg, #ffd95e, #ff9f1c); box-shadow: 0 5px 0 #b55a00, 0 8px 18px rgba(0, 0, 0, 0.35); color: #4a1d00; }
+  .node.locked { background: #3a2f63; box-shadow: 0 5px 0 #231a45; color: #8c7fb8; }
+  .node.current { animation: bob 1.4s ease-in-out infinite; }
+  .node .stars { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 0.85rem; letter-spacing: 1px; white-space: nowrap; color: rgba(255, 255, 255, 0.25); }
+  .node .stars b { color: var(--gold); font-weight: 400; }
+  .node .badge { position: absolute; top: -6px; right: -10px; font-size: 0.62rem; font-weight: 700; background: var(--go); color: #fff; padding: 2px 6px; border-radius: 999px; letter-spacing: 0.04em; }
+  @keyframes bob { 50% { transform: translateY(-6px); } }
+
+  /* Play */
+  #play { pointer-events: none; gap: 8px; }
+  .hud { display: grid; grid-template-columns: 44px auto 1fr; gap: 10px; align-items: center; }
+  .moves { pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 70px; height: 70px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff4, transparent 55%), linear-gradient(180deg, #8f6bff, #5531d1); box-shadow: 0 4px 0 #2c1678; }
+  .moves b { font-size: 1.9rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .moves span { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
+  .moves.low { background: radial-gradient(circle at 35% 30%, #fff4, transparent 55%), linear-gradient(180deg, var(--go-2), var(--go)); box-shadow: 0 4px 0 #a3122f; animation: thump 0.9s ease-in-out infinite; }
+  @keyframes thump { 50% { transform: scale(1.08); } }
+  .goals { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; min-width: 0; }
+  .goal { display: flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 14px; padding: 4px 9px 4px 4px; font-weight: 700; font-size: 1.1rem; font-variant-numeric: tabular-nums; transition: transform 0.15s; }
+  .goal canvas { width: 30px; height: 30px; }
+  .goal.done { background: rgba(54, 210, 111, 0.22); border-color: rgba(54, 210, 111, 0.6); }
+  .goal.hit { transform: scale(1.15); }
+  .level-tag { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); grid-column: 1 / -1; text-align: center; margin-top: -4px; }
+  #board { flex: 1; min-height: 0; }
+  .playfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; }
+  .tip { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 600; color: var(--ink-soft); line-height: 1.3; transition: opacity 0.4s; }
+  .hammer { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--panel-line); border-radius: 16px; padding: 8px 12px; font-weight: 700; font-size: 1rem; }
+  .hammer svg { width: 26px; height: 26px; }
+  .hammer.on { background: var(--gold); color: #3a1478; border-color: var(--gold); animation: thump 0.8s ease-in-out infinite; }
+  .hammer:disabled { opacity: 0.4; }
+
+  /* Cards */
+  .modal { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto; background: rgba(10, 4, 34, 0.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .card { width: min(360px, 100%); background: linear-gradient(180deg, #4b2a8f, #2a1766); border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 26px; padding: 22px 20px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); animation: rise 0.35s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes rise { from { transform: translateY(30px) scale(0.9); opacity: 0; } }
+  .card h2 { font-size: 2rem; font-weight: 700; line-height: 1.05; text-wrap: balance; }
+  .card .kicker { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
+  .card p { color: var(--ink-soft); font-size: 1.02rem; line-height: 1.4; text-wrap: balance; }
+  .card .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .card .goals { justify-content: center; }
+  .card .goal canvas { width: 38px; height: 38px; }
+  .card .goal { font-size: 1.35rem; }
+  .bigstars { display: flex; gap: 6px; font-size: 3rem; line-height: 1; }
+  .bigstars span { color: rgba(255, 255, 255, 0.18); transform: scale(0.4); opacity: 0; animation: star 0.45s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+  .bigstars span.on { color: var(--gold); text-shadow: 0 0 18px rgba(255, 207, 77, 0.7); }
+  .bigstars span:nth-child(2) { animation-delay: 0.25s; font-size: 3.6rem; margin-top: -8px; }
+  .bigstars span:nth-child(3) { animation-delay: 0.5s; }
+  @keyframes star { to { transform: scale(1); opacity: 1; } }
+  .newcard { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; text-align: left; background: rgba(0, 0, 0, 0.25); border-radius: 18px; padding: 10px 12px; }
+  .newcard canvas { width: 64px; height: 64px; }
+  .newcard b { display: block; font-size: 1.05rem; }
+  .newcard span { font-size: 0.92rem; color: var(--ink-soft); line-height: 1.3; }
+  .gift { font-size: 3.5rem; line-height: 1; animation: bob 1s ease-in-out infinite; }
+  .toast { position: absolute; left: 50%; top: max(96px, 14vh); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); text-align: center; text-wrap: balance;
+    background: rgba(20, 8, 60, 0.92); border: 1px solid var(--panel-line); border-radius: 16px; padding: 10px 16px; font-weight: 600; font-size: 1rem; line-height: 1.3; transition: opacity 0.35s, transform 0.35s; pointer-events: none; }
+  .toast.off { opacity: 0; transform: translate(-50%, -10px); }
+  @media (prefers-reduced-motion: reduce) { .node.current, .moves.low, .hammer.on, .gift { animation: none; } .card { animation: none; } }
+</style>
+
+<canvas id="stage"></canvas>
+<div class="ui">
+  <section id="home">
+    <div class="brand">
+      <h1>Puzzle Trio</h1>
+      <p>Three new puzzle games, ten levels each. Play all three, then keep the one you can't put down.</p>
+    </div>
+    <div class="stats"><span class="pill" id="h-streak">0 win streak</span><span class="pill" id="h-hammers">1 hammer</span><span class="pill" id="h-stars">0 stars</span></div>
+    <div class="cards" id="cards"></div>
+    <p class="foot">Prototype for play-testing. Art is drawn by code; final art comes later.</p>
+  </section>
+
+  <section id="map" hidden>
+    <div class="bar"><button class="round" id="map-back" aria-label="Back to the three games">‹</button><h2 id="map-title">Charge</h2><span class="pill" id="map-stars">0/30</span></div>
+    <div class="chest"><span>Chest</span><div class="track"><div class="fill" id="chest-fill"></div></div><span id="chest-n">0/9 ★</span></div>
+    <div class="path" id="path"><svg id="path-svg"></svg><div class="nodes" id="nodes"></div></div>
+  </section>
+
+  <section id="play" hidden>
+    <div class="hud">
+      <button class="round" id="quit" aria-label="Leave the level">×</button>
+      <div class="moves" id="moves-box"><b id="moves">0</b><span>moves</span></div>
+      <div class="goals" id="goals"></div>
+      <span class="level-tag" id="level-tag">Level 1</span>
+    </div>
+    <div id="board"></div>
+    <div class="playfoot">
+      <p class="tip" id="tip"></p>
+      <button class="hammer" id="hammer" aria-label="Hammer: smash one piece without using a move">
+        <svg viewBox="0 0 32 32"><rect x="5" y="5" width="16" height="9" rx="2.5" fill="#ffcf4d" stroke="#3a1478" stroke-width="2"/><rect x="12" y="13" width="4.5" height="15" rx="2" fill="#c98a4b" stroke="#3a1478" stroke-width="2"/></svg>
+        <span id="hammer-n">1</span>
+      </button>
+    </div>
+  </section>
+
+  <div class="modal" id="modal" hidden><div class="card" id="card"></div></div>
+  <p class="toast off" id="toast" role="status"></p>
+</div>
+<!--SCRIPTS-->

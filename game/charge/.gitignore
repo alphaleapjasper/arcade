@@ -1,0 +1,5 @@
+.godot/
+build/
+*.translation
+export_credentials.cfg
+tests/shots/

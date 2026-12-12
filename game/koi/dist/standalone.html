@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box}html{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Koi Ripple</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+  /* Layout: one full-bleed pond seen from above; score top-left, stream top-centre, tools top-right, ladder of kinds along the bottom. */
+  :root {
+    --bank: #cfd5c3; --bank-2: #b2bca2; --ghost: #98a48a;
+    --shallow: #a4d6c7; --water-1: #2c838e; --water-2: #55aaa6;
+    --ink: #16312e; --ink-soft: #4c635c; --card: #f5f6ec; --line: #c3ccb6;
+    --accent: #d7462a; --warn: #e23a2a; --ripple: #f6fffc;
+    --pad: #5e9c56; --pad-2: #3d7740;
+    --display: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+    --text: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", ui-rounded, system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bank: #18221f; --bank-2: #23302b; --ghost: #36463f;
+      --shallow: #2a6770; --water-1: #0c2c3a; --water-2: #1c5463;
+      --ink: #eaf2e6; --ink-soft: #a9bcb1; --card: #1d2927; --line: #33443e;
+      --accent: #ffb45a; --warn: #ff6b55; --ripple: #d6f5ff;
+      --pad: #2e6944; --pad-2: #1d4631;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bank: #18221f; --bank-2: #23302b; --ghost: #36463f;
+    --shallow: #2a6770; --water-1: #0c2c3a; --water-2: #1c5463;
+    --ink: #eaf2e6; --ink-soft: #a9bcb1; --card: #1d2927; --line: #33443e;
+    --accent: #ffb45a; --warn: #ff6b55; --ripple: #d6f5ff;
+    --pad: #2e6944; --pad-2: #1d4631;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { background: var(--bank); color: var(--ink); font-family: var(--text); overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #pond { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+
+  .app { position: relative; height: 100%; pointer-events: none; display: flex; flex-direction: column;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px 0; }
+  .hud { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .score { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  #score { font-family: var(--display); font-weight: 800; font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; transition: transform 0.18s ease-out; transform-origin: left center; }
+  #score.bump { transform: scale(1.14); }
+  .sub { font-size: 0.78rem; font-weight: 500; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .tools { display: flex; gap: 6px; }
+  button { font: inherit; color: inherit; pointer-events: auto; cursor: pointer; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; padding: 0; }
+  .icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 11px; font-size: 0.78rem; font-weight: 700; margin-top: 4px; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .hint, .toast { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 48px); text-align: center; text-wrap: balance;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; font-weight: 700; font-size: 0.92rem; line-height: 1.35; transition: opacity 0.4s; }
+  .hint { bottom: 86px; }
+  .toast { top: 108px; font-family: var(--display); font-size: 1.05rem; }
+  .fade { opacity: 0; }
+
+  .end { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: auto; background: color-mix(in srgb, var(--bank) 55%, transparent);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .card { width: min(340px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px 22px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .card h2 { font-family: var(--display); font-weight: 800; font-size: 1.45rem; margin: 0; text-wrap: balance; }
+  .card .big { font-family: var(--display); font-weight: 800; font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .card canvas { width: 150px; height: 64px; }
+  .card p { margin: 0; line-height: 1.4; }
+  .stats { display: flex; gap: 18px; font-size: 0.86rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .stats b { color: var(--ink); font-weight: 700; }
+  .go { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: 12px 30px; font-weight: 700; font-size: 1.05rem; margin-top: 4px; }
+  :root[data-theme="dark"] .go { color: #1a1408; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .go { color: #1a1408; } }
+  @media (prefers-reduced-motion: reduce) { #score, .hint, .toast { transition: none; } }
+</style>
+
+<canvas id="pond" aria-label="Koi pond. Tap the water to drop food."></canvas>
+<div class="app" id="app">
+  <header class="hud">
+    <div class="score">
+      <span id="score" aria-live="polite">0</span>
+      <span class="sub" id="best">Best 0</span>
+      <button class="chip" id="mode" type="button">Daily pond</button>
+    </div>
+    <div class="tools">
+      <button class="icon" id="sound" type="button" aria-label="Turn sound off">
+        <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path id="waves" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+      </button>
+      <button class="icon" id="again" type="button" aria-label="Start a new pond">
+        <svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7"/><path d="M19.8 3.8v4.6h-4.6"/></svg>
+      </button>
+    </div>
+  </header>
+  <p class="hint" id="hint">Tap the water between two fish that look alike</p>
+  <p class="toast fade" id="toast" role="status"></p>
+  <section class="end" id="end" hidden>
+    <div class="card">
+      <h2 id="end-title">The pond is full</h2>
+      <div class="big" id="end-score">0</div>
+      <canvas id="end-fish" width="300" height="128"></canvas>
+      <p id="end-kind">You raised a Kohaku</p>
+      <div class="stats"><span>Best <b id="end-best">0</b></span><span>Taps <b id="end-taps">0</b></span><span>Longest chain <b id="end-chain">0</b></span></div>
+      <button class="go" id="end-again" type="button">New pond</button>
+    </div>
+  </section>
+</div>
+<script>
+// Koi: deterministic rule engine. No rendering, no timers, no Math.random.
+// Runs unchanged in the browser (window.Koi) and in Node (require).
+// World units: pond centre is (0,0), x right, y down. The stream enters at the top.
+'use strict';
+(function (root) {
+  const DT = 1 / 60;
+
+  const DEFAULTS = {
+    // Pond: a rounded box. "shallow" is the pale rim a fish must not be stuck on.
+    hx: 46, hy: 78, rc: 34, shallow: 5,
+    // Fish
+    tiers: 11, r1: 4.7, growth: 1.17,
+    v1: 46, vDrop: 0.055, accel: 170, drag: 10,
+    // Resting fish keep personal space (space x body radius); the shallows push back more gently.
+    space: 1.5, spaceK: 80, wallK: 50,
+    // Below this speed a fish counts as still; when all are still the turn is over.
+    stillSpeed: 2,
+    // How fast a new fish comes out of the stream; with the drag above it glides about 14 units in.
+    enterSpeed: 140,
+    // Lure: the ripple spreads until it has touched lureCount fish; those fish come.
+    lureCount: 2, lureR: 400, rippleSpeed: 95, minLure: 0.35, pelletLife: 3.5,
+    // Loss: seconds of moving water a fish may spend squeezed onto the shallows
+    beachFrac: 0.5, beachLimit: 3.0,
+    // Spawn: weight per tier, and the highest tier the player must have made to unlock it
+    spawnWeights: [40, 30, 16, 9, 5],
+    unlockAt: [0, 0, 4, 6, 8],
+    // Bounded help when the pond is crowded
+    helpCrowd: 0.18, helpChance: 0.3, helpMaxTier: 4,
+    // Opening: first fish in the stream, and the fish already in the pond
+    script: [1, 1, 2, 1, 1, 2],
+    opening: [[1, 0, -56], [2, -14, 6], [2, 14, 6], [1, -8, 40], [1, 9, 44]],
+    mergeDelay: 0.12,
+    // A fusion makes its own small ripple: a same-kind fish within chainGap of the new fish joins it.
+    chainGap: 10, chainTime: 2.0,
+    dragonBonus: 200,
+  };
+
+  function mulberry(s) {
+    // s is an object holding the 32-bit state, so it clones with the game.
+    s.rng = (s.rng + 0x6D2B79F5) | 0;
+    let t = s.rng;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  function radius(cfg, tier) { return cfg.r1 * Math.pow(cfg.growth, tier - 1); }
+  function speed(cfg, tier) { return cfg.v1 * (1 - cfg.vDrop * (tier - 1)); }
+  function tri(k) { return (k * (k + 1)) / 2; }
+
+  // Signed distance to the bank: negative inside the pond.
+  function sd(cfg, x, y) {
+    const qx = Math.abs(x) - (cfg.hx - cfg.rc), qy = Math.abs(y) - (cfg.hy - cfg.rc);
+    const ax = qx > 0 ? qx : 0, ay = qy > 0 ? qy : 0;
+    return Math.sqrt(ax * ax + ay * ay) + Math.min(Math.max(qx, qy), 0) - cfg.rc;
+  }
+  // Outward normal of the bank at (x,y), written into out[0], out[1].
+  function normal(cfg, x, y, out) {
+    const qx = Math.abs(x) - (cfg.hx - cfg.rc), qy = Math.abs(y) - (cfg.hy - cfg.rc);
+    const sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1;
+    if (qx > 0 && qy > 0) {
+      const l = Math.sqrt(qx * qx + qy * qy) || 1;
+      out[0] = (sx * qx) / l; out[1] = (sy * qy) / l;
+    } else if (qx > qy) { out[0] = sx; out[1] = 0; } else { out[0] = 0; out[1] = sy; }
+  }
+
+  function deepArea(cfg) {
+    const s = cfg.shallow, rc = cfg.rc - s;
+    return 4 * (cfg.hx - s) * (cfg.hy - s) - (4 - Math.PI) * rc * rc;
+  }
+
+  function crowd(g) {
+    let a = 0;
+    for (const f of g.fish) a += Math.PI * f.r * f.r;
+    return a / g.deep;
+  }
+
+  function addFish(g, tier, x, y, vx, vy) {
+    const f = {
+      id: ++g.nextId, tier, r: radius(g.cfg, tier), x, y, vx: vx || 0, vy: vy || 0,
+      target: 0, mate: 0, mateT: 0, beach: 0, entering: 0, born: 0,
+    };
+    g.fish.push(f);
+    if (tier > g.maxTier) g.maxTier = tier;
+    return f;
+  }
+
+  function drawSpawn(g) {
+    const cfg = g.cfg;
+    if (g.drawn < cfg.script.length) return cfg.script[g.drawn++];
+    g.drawn++;
+    const open = [];
+    for (let t = 1; t <= cfg.spawnWeights.length; t++) if (g.maxTier >= cfg.unlockAt[t - 1]) open.push(t);
+    // Bounded help: when crowded, sometimes send a partner for a small fish that has none.
+    const roll = mulberry(g), pick = mulberry(g), help = mulberry(g);
+    if (crowd(g) > cfg.helpCrowd && help < cfg.helpChance) {
+      const count = {};
+      for (const f of g.fish) count[f.tier] = (count[f.tier] || 0) + 1;
+      for (const t of g.queue) count[t] = (count[t] || 0) + 1;
+      const lonely = open.filter((t) => t <= cfg.helpMaxTier && count[t] === 1);
+      if (lonely.length) return lonely[Math.floor(pick * lonely.length)];
+    }
+    let total = 0;
+    for (const t of open) total += cfg.spawnWeights[t - 1];
+    let x = roll * total;
+    for (const t of open) { x -= cfg.spawnWeights[t - 1]; if (x < 0) return t; }
+    return open[open.length - 1];
+  }
+
+  function create(seed, overrides) {
+    const cfg = Object.assign({}, DEFAULTS, overrides || {});
+    const g = {
+      cfg, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9E3779B9, time: 0,
+      fish: [], pellets: [], queue: [], events: [],
+      nextId: 0, drawn: 0, turn: 0, score: 0, chain: 0, bestChain: 0,
+      maxTier: 0, merges: 0, dragons: 0, firstMergeTurn: -1,
+      settled: true, over: false, deep: deepArea(cfg),
+    };
+    for (const [tier, x, y] of cfg.opening) addFish(g, tier, x, y);
+    g.queue.push(drawSpawn(g), drawSpawn(g));
+    return g;
+  }
+
+  function clone(g) {
+    const c = Object.assign({}, g);
+    c.fish = g.fish.map((f) => Object.assign({}, f));
+    c.pellets = g.pellets.map((p) => Object.assign({}, p));
+    c.queue = g.queue.slice();
+    c.events = [];
+    return c;
+  }
+
+  // Move a point into deep water if it was tapped on the bank.
+  const _n = [0, 0];
+  function clampToPond(cfg, x, y, margin) {
+    for (let i = 0; i < 4; i++) {
+      const d = sd(cfg, x, y) + margin;
+      if (d <= 0) break;
+      normal(cfg, x, y, _n);
+      x -= _n[0] * (d + 0.01); y -= _n[1] * (d + 0.01);
+    }
+    return [x, y];
+  }
+
+  // One turn: a pellet lands and one new fish enters from the stream.
+  function tap(g, x, y) {
+    if (g.over) return false;
+    const cfg = g.cfg;
+    const p = clampToPond(cfg, x, y, cfg.shallow);
+    g.turn++;
+    g.chain = 0;
+    g.pellets.push({ id: ++g.nextId, x: p[0], y: p[1], age: 0, called: 0, reach: 0 });
+    g.events.push({ type: 'pellet', x: p[0], y: p[1] });
+
+    const tier = g.queue.shift();
+    g.queue.push(drawSpawn(g));
+    const r = radius(cfg, tier);
+    const sx = (mulberry(g) - 0.5) * 8, a = (mulberry(g) - 0.5) * 0.5;
+    const f = addFish(g, tier, sx, -cfg.hy + r + 0.5, Math.sin(a) * cfg.enterSpeed, Math.cos(a) * cfg.enterSpeed);
+    f.entering = 1.2;
+    g.events.push({ type: 'spawn', id: f.id, tier });
+    g.settled = false;
+    return true;
+  }
+
+  function step(g) {
+    if (g.over || g.settled) return;
+    const cfg = g.cfg, fish = g.fish, pellets = g.pellets;
+    g.time += DT;
+
+    for (let i = pellets.length - 1; i >= 0; i--) {
+      const p = pellets[i];
+      p.age += DT;
+      if (p.age > cfg.pelletLife) { pellets.splice(i, 1); g.events.push({ type: 'sink', x: p.x, y: p.y }); }
+    }
+
+    // The ripple of each pellet spreads and calls the first fish it touches.
+    for (const p of pellets) {
+      if (cfg.lureCount && p.called >= cfg.lureCount) continue;
+      p.reach = Math.min(cfg.lureR, p.age * cfg.rippleSpeed);
+      for (;;) {
+        let next = null, best = Infinity;
+        for (const f of fish) {
+          if (f.target) continue;
+          const dx = p.x - f.x, dy = p.y - f.y, d = Math.sqrt(dx * dx + dy * dy) - f.r;
+          if (d <= p.reach && d < best) { best = d; next = f; }
+        }
+        if (!next) break;
+        next.target = p.id;
+        p.called++;
+        g.events.push({ type: 'notice', id: next.id });
+        if (cfg.lureCount && p.called >= cfg.lureCount) { p.reach = Math.max(0, best); break; }
+      }
+    }
+
+    // Personal space: resting fish drift apart, so fish only touch when they are called together.
+    for (let i = 0; i < fish.length; i++) {
+      const a = fish[i];
+      if (a.target || a.mate) continue;
+      for (let j = i + 1; j < fish.length; j++) {
+        const b = fish[j];
+        if (b.target || b.mate) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, rr = (a.r + b.r) * cfg.space;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= rr * rr) continue;
+        const d = Math.sqrt(d2) || 0.001, nx = dx / d, ny = dy / d;
+        const push = cfg.spaceK * (rr - d) * DT;
+        const ma = a.r * a.r, mb = b.r * b.r, sum = ma + mb;
+        a.vx -= nx * push * (mb / sum); a.vy -= ny * push * (mb / sum);
+        b.vx += nx * push * (ma / sum); b.vy += ny * push * (ma / sum);
+      }
+    }
+    for (const f of fish) {
+      const pen = sd(cfg, f.x, f.y) + f.r + cfg.shallow;
+      if (pen <= 0) continue;
+      normal(cfg, f.x, f.y, _n);
+      f.vx -= _n[0] * cfg.wallK * pen * DT; f.vy -= _n[1] * cfg.wallK * pen * DT;
+    }
+
+    // Steering
+    for (const f of fish) {
+      if (f.born > 0) f.born -= DT;
+      if (f.entering > 0) f.entering -= DT;
+      let tp = null;
+      if (f.target) { for (const p of pellets) if (p.id === f.target) { tp = p; break; } if (!tp) f.target = 0; }
+      if (f.mate) {
+        f.mateT -= DT;
+        let m = null;
+        if (f.mateT > 0) for (const o of fish) if (o.id === f.mate) { m = o; break; }
+        if (m) tp = m; else f.mate = 0;
+      }
+      if (tp) {
+        const dx = tp.x - f.x, dy = tp.y - f.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const v = speed(cfg, f.tier);
+        let ax = (dx / d) * v - f.vx, ay = (dy / d) * v - f.vy;
+        const al = Math.sqrt(ax * ax + ay * ay), max = cfg.accel * DT;
+        if (al > max) { ax *= max / al; ay *= max / al; }
+        f.vx += ax; f.vy += ay;
+      } else {
+        const k = Math.exp(-cfg.drag * DT);
+        f.vx *= k; f.vy *= k;
+      }
+      f.x += f.vx * DT; f.y += f.vy * DT;
+    }
+
+    // The first fish to reach a pellet eats it; the others give up and glide.
+    for (let i = pellets.length - 1; i >= 0; i--) {
+      const p = pellets[i];
+      if (p.age < cfg.minLure) continue;
+      let eater = null, best = Infinity;
+      for (const f of fish) {
+        const dx = p.x - f.x, dy = p.y - f.y, d = Math.sqrt(dx * dx + dy * dy) - f.r;
+        if (d <= 0.6 && d < best) { best = d; eater = f; }
+      }
+      if (eater) {
+        pellets.splice(i, 1);
+        for (const f of fish) if (f.target === p.id) f.target = 0;
+        g.events.push({ type: 'eat', id: eater.id, x: p.x, y: p.y });
+      }
+    }
+
+    // Bodies push each other apart (heavier fish move less), then the bank pushes back.
+    for (let it = 0; it < 3; it++) {
+      for (let i = 0; i < fish.length; i++) {
+        const a = fish[i];
+        for (let j = i + 1; j < fish.length; j++) {
+          const b = fish[j];
+          const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= rr * rr) continue;
+          const d = Math.sqrt(d2) || 0.001, nx = dx / d, ny = dy / d, over = rr - d;
+          const ma = a.r * a.r, mb = b.r * b.r, sum = ma + mb;
+          a.x -= nx * over * (mb / sum); a.y -= ny * over * (mb / sum);
+          b.x += nx * over * (ma / sum); b.y += ny * over * (ma / sum);
+          if (it === 0) {
+            const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            if (vn < 0) {
+              const j2 = (-vn * ma * mb) / sum;
+              a.vx -= (j2 / ma) * nx; a.vy -= (j2 / ma) * ny;
+              b.vx += (j2 / mb) * nx; b.vy += (j2 / mb) * ny;
+            }
+          }
+        }
+      }
+      for (const f of fish) {
+        const d = sd(cfg, f.x, f.y) + f.r;
+        if (d <= 0) continue;                       // the bank does not give
+        normal(cfg, f.x, f.y, _n);
+        f.x -= _n[0] * d; f.y -= _n[1] * d;
+        const vn = f.vx * _n[0] + f.vy * _n[1];
+        if (vn > 0) { f.vx -= vn * _n[0]; f.vy -= vn * _n[1]; }
+      }
+    }
+
+    // Same kinds that touch fuse into the next kind.
+    for (let i = 0; i < fish.length; i++) {
+      const a = fish[i];
+      if (a.born > 0) continue;
+      for (let j = i + 1; j < fish.length; j++) {
+        const b = fish[j];
+        if (b.tier !== a.tier || b.born > 0) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r + 0.25;
+        if (dx * dx + dy * dy > rr * rr) continue;
+        fish.splice(j, 1); fish.splice(i, 1);
+        g.chain++; g.merges++;
+        if (g.chain > g.bestChain) g.bestChain = g.chain;
+        if (g.firstMergeTurn < 0) g.firstMergeTurn = g.turn;
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        if (a.tier >= cfg.tiers) {
+          g.dragons++;
+          g.score += cfg.dragonBonus * g.chain;
+          g.events.push({ type: 'dragon', x: mx, y: my, chain: g.chain });
+        } else {
+          const n = addFish(g, a.tier + 1, mx, my, (a.vx + b.vx) / 2, (a.vy + b.vy) / 2);
+          n.target = a.target || b.target;
+          n.born = cfg.mergeDelay;
+          n.beach = Math.min(a.beach, b.beach);
+          let mate = null, gap = cfg.chainGap;
+          for (const o of fish) {
+            if (o === n || o.tier !== n.tier) continue;
+            const d = Math.sqrt((o.x - mx) * (o.x - mx) + (o.y - my) * (o.y - my)) - o.r - n.r;
+            if (d <= gap) { gap = d; mate = o; }
+          }
+          if (mate) {
+            n.mate = mate.id; mate.mate = n.id; n.mateT = mate.mateT = cfg.chainTime;
+            g.events.push({ type: 'chaincall', id: n.id, mate: mate.id });
+          }
+          g.score += tri(n.tier) * g.chain;
+          g.events.push({ type: 'merge', id: n.id, from: [a.id, b.id], x: mx, y: my, tier: n.tier, chain: g.chain });
+        }
+        i--;
+        break;
+      }
+    }
+
+    // Loss: a fish squeezed onto the shallows for too long, counted only while the water moves.
+    let moving = pellets.length > 0;
+    for (const f of fish) {
+      if (f.entering > 0 || f.born > 0 || f.mate) { moving = true; }
+      if (f.vx * f.vx + f.vy * f.vy > cfg.stillSpeed * cfg.stillSpeed) moving = true;
+      if (f.entering > 0) continue;
+      const pen = sd(cfg, f.x, f.y) + f.r + cfg.shallow;
+      if (pen > cfg.beachFrac * cfg.shallow) {
+        if (f.beach === 0) g.events.push({ type: 'beach', id: f.id });
+        f.beach += DT;
+        if (f.beach >= cfg.beachLimit) {
+          g.over = true;
+          g.events.push({ type: 'over', id: f.id });
+          return;
+        }
+      } else if (f.beach > 0) {
+        f.beach = Math.max(0, f.beach - 2 * DT);
+      }
+    }
+    if (!moving) { g.settled = true; g.events.push({ type: 'settle' }); }
+  }
+
+  // Run the water until it is still (or the game ends). Returns steps taken.
+  function settle(g, maxSeconds) {
+    const max = Math.round((maxSeconds || 8) / DT);
+    let n = 0;
+    while (!g.settled && !g.over && n < max) { step(g); n++; }
+    return n;
+  }
+
+  const Koi = { DT, DEFAULTS, create, clone, tap, step, settle, crowd, radius, speed, sd, normal, clampToPond, tri };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Koi;
+  else root.Koi = Koi;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// Koi: drawing. Reads the game state, never changes it.
+'use strict';
+(function (root) {
+  const Koi = root.Koi;
+
+  // The eleven kinds, small to large. Names are real goldfish and koi varieties.
+  const KINDS = [
+    { name: 'Fry', base: '#a7b39a', fin: '#c9d2bd' },
+    { name: 'Medaka', base: '#f3cf7a', fin: '#f8e3ad' },
+    { name: 'Wakin', base: '#ef6a2f', fin: '#f79a63' },
+    { name: 'Comet', base: '#fbf5ea', fin: '#f6b08f', marks: [['#e2452a', 2, 0.115]], tail: 1.5 },
+    { name: 'Shubunkin', base: '#93b4cd', fin: '#c4d7e5', marks: [['#ee7a3a', 3, 0.075], ['#26262b', 8, 0.032]] },
+    { name: 'Kohaku', base: '#fdf9f1', fin: '#fbe9dc', marks: [['#e0402a', 3, 0.1]] },
+    { name: 'Sanke', base: '#fdf9f1', fin: '#f4ece2', marks: [['#e0402a', 2, 0.105], ['#1d1d22', 5, 0.04]] },
+    { name: 'Showa', base: '#222127', fin: '#4a4850', marks: [['#e0402a', 2, 0.11], ['#fbf7ef', 3, 0.07]] },
+    { name: 'Asagi', base: '#6585a6', fin: '#e8805f', net: '#3f5b7a', sides: '#de5a3a' },
+    { name: 'Tancho', base: '#fffcf5', fin: '#f6efe6', crown: '#e23a26' },
+    { name: 'Ogon', base: '#f2bd3d', fin: '#f9db85', shine: '#fff3c4' },
+  ];
+
+  // Body half-width along the spine, nose (0) to tail root (1), as a share of the widest point.
+  const PROFILE = [0.5, 0.86, 1, 0.96, 0.82, 0.62, 0.4, 0.22, 0.13];
+  const N = PROFILE.length - 1;
+
+  function hash(n) { let t = (n * 0x9E3779B1) >>> 0; t ^= t >>> 15; t = Math.imul(t, 0x85EBCA6B); t ^= t >>> 13; return (t >>> 0) / 4294967296; }
+
+  // Draws one fish, nose toward +x, centred on the origin. len is its full body length in pixels.
+  function drawFish(ctx, tier, len, phase, sway, seed, opts) {
+    const k = KINDS[tier - 1], o = opts || {};
+    const W = len * 0.25, body = len * 0.78, x0 = len * 0.44;
+    const sx = [], sy = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      sx.push(x0 - u * body);
+      sy.push(Math.sin(phase - u * 3.4) * sway * len * Math.pow(u, 1.6));
+    }
+    const path = new Path2D();
+    path.moveTo(sx[0] + W * 0.42, sy[0]);
+    for (let i = 0; i <= N; i++) {
+      const w = PROFILE[i] * W;
+      if (i === 0) path.quadraticCurveTo(sx[0] + W * 0.36, sy[0] - w, sx[0], sy[0] - w);
+      else path.quadraticCurveTo(sx[i - 1], sy[i - 1] - PROFILE[i - 1] * W, (sx[i - 1] + sx[i]) / 2, (sy[i - 1] + sy[i]) / 2 - (PROFILE[i - 1] + PROFILE[i]) * W / 2);
+    }
+    path.lineTo(sx[N], sy[N] - PROFILE[N] * W);
+    path.lineTo(sx[N], sy[N] + PROFILE[N] * W);
+    for (let i = N; i >= 1; i--) {
+      path.quadraticCurveTo(sx[i], sy[i] + PROFILE[i] * W, (sx[i - 1] + sx[i]) / 2, (sy[i - 1] + sy[i]) / 2 + (PROFILE[i - 1] + PROFILE[i]) * W / 2);
+    }
+    path.quadraticCurveTo(sx[0] + W * 0.36, sy[0] + PROFILE[0] * W, sx[0] + W * 0.42, sy[0]);
+    path.closePath();
+
+    // Tail fin: two soft lobes that trail the last spine point.
+    const tl = len * 0.2 * (k.tail || 1), ta = Math.sin(phase - 3.9) * sway * 5;
+    const tail = new Path2D();
+    for (const side of [-1, 1]) {
+      const a = Math.PI + ta + side * 0.42;
+      tail.moveTo(sx[N], sy[N]);
+      tail.quadraticCurveTo(sx[N] + Math.cos(a - side * 0.5) * tl * 0.7, sy[N] + Math.sin(a - side * 0.5) * tl * 0.7, sx[N] + Math.cos(a) * tl, sy[N] + Math.sin(a) * tl);
+      tail.quadraticCurveTo(sx[N] + Math.cos(a + side * 0.75) * tl * 0.55, sy[N] + Math.sin(a + side * 0.75) * tl * 0.55, sx[N], sy[N]);
+    }
+
+    if (o.silhouette) {
+      ctx.fillStyle = o.silhouette;
+      ctx.fill(tail); ctx.fill(path);
+      return;
+    }
+
+    // Fins sit under the body.
+    ctx.fillStyle = k.fin;
+    ctx.globalAlpha = (o.alpha || 1) * 0.72;
+    ctx.fill(tail);
+    const fx = sx[2], fy = sy[2], fl = len * 0.17, flap = Math.sin(phase * 0.8) * 0.18;
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(fx, fy + side * W * 0.86);
+      ctx.rotate(side * (0.95 + flap));
+      ctx.beginPath(); ctx.ellipse(-fl * 0.45, 0, fl * 0.62, fl * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = o.alpha || 1;
+
+    ctx.fillStyle = k.base;
+    ctx.fill(path);
+
+    // Markings, clipped to the body. Their places come from the fish's own seed.
+    ctx.save();
+    ctx.clip(path);
+    const at = (u, v) => { const f = Math.min(N - 0.001, u * N), i = Math.floor(f), t = f - i; return [sx[i] + (sx[i + 1] - sx[i]) * t, sy[i] + (sy[i + 1] - sy[i]) * t + v * W]; };
+    if (k.sides) { ctx.fillStyle = k.sides; for (const s of [-1, 1]) for (let i = 1; i < N - 1; i++) { const p = at(i / N, s * 0.95); ctx.beginPath(); ctx.arc(p[0], p[1], W * 0.42, 0, 6.3); ctx.fill(); } }
+    if (k.net) {
+      ctx.strokeStyle = k.net; ctx.lineWidth = Math.max(0.6, len * 0.012);
+      for (let i = 2; i < N * 2 - 3; i++) for (const v of [-0.34, 0, 0.34]) { const p = at(i / (N * 2), v + (i % 2) * 0.17 - 0.08); ctx.beginPath(); ctx.arc(p[0], p[1], W * 0.17, 0.9, 5.4); ctx.stroke(); }
+    }
+    let n = 0;
+    for (const [color, count, size] of k.marks || []) {
+      ctx.fillStyle = color;
+      for (let i = 0; i < count; i++, n++) {
+        const u = 0.1 + 0.72 * ((i + hash(seed * 7 + n)) / count), v = (hash(seed * 13 + n) - 0.5) * 1.2;
+        const p = at(u, v), r = len * size * (0.75 + hash(seed * 17 + n) * 0.5);
+        ctx.beginPath(); ctx.ellipse(p[0], p[1], r * 1.25, r, hash(seed + n) * 3, 0, 6.3); ctx.fill();
+      }
+    }
+    if (k.crown) { const p = at(0.1, 0); ctx.fillStyle = k.crown; ctx.beginPath(); ctx.arc(p[0], p[1], W * 0.5, 0, 6.3); ctx.fill(); }
+    if (k.shine) { const g = ctx.createLinearGradient(0, -W, 0, W); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, k.shine); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.globalAlpha = 0.55 * (o.alpha || 1); ctx.fillStyle = g; ctx.fillRect(-len, -W * 0.4, len * 2, W * 0.8); ctx.globalAlpha = o.alpha || 1; }
+    // A darker back gives the body some roundness.
+    ctx.strokeStyle = 'rgba(20,30,40,0.16)'; ctx.lineWidth = W * 0.3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx[2], sy[2]); for (let i = 3; i <= N - 1; i++) ctx.lineTo(sx[i], sy[i]); ctx.stroke();
+    ctx.restore();
+
+    if (len > 16) {
+      ctx.fillStyle = tier === 8 ? '#f4efe6' : '#16181c';
+      const e = at(0.045, 0), er = Math.max(0.9, len * 0.022);
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(e[0], e[1] + s * W * 0.5, er, 0, 6.3); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function Renderer(canvas) {
+    const ctx = canvas.getContext('2d');
+    const R = { view: { s: 1, ox: 0, oy: 0, w: 0, h: 0, top: 0, bottom: 0 }, fx: [], looks: new Map(), colors: {}, time: 0, calm: false };
+    let caustic = null, bank = null;
+
+    R.readTheme = () => {
+      const cs = getComputedStyle(document.documentElement);
+      for (const n of ['bank', 'bank-2', 'shallow', 'water-1', 'water-2', 'ink', 'accent', 'warn', 'ripple', 'pad', 'pad-2', 'ghost']) R.colors[n] = cs.getPropertyValue('--' + n).trim();
+      bank = null;
+    };
+
+    // box: the safe area for the pond in CSS pixels {left, top, width, height}; hud/ladder are reserved heights.
+    R.resize = (box, hud, ladder) => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1), w = window.innerWidth, h = window.innerHeight;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+      const cfg = Koi.DEFAULTS;
+      const s = Math.min((box.width - 12) / (2 * cfg.hx), (box.height - hud - ladder - 10) / (2 * cfg.hy));
+      R.view = { s, dpr, w, h, ox: box.left + box.width / 2, oy: box.top + hud + (box.height - hud - ladder) / 2, ladderY: box.top + box.height - ladder / 2, box };
+      bank = null;
+    };
+
+    R.toWorld = (px, py) => [(px - R.view.ox) / R.view.s, (py - R.view.oy) / R.view.s];
+
+    function pondPath(cfg, inset) {
+      const v = R.view, p = new Path2D();
+      const hx = (cfg.hx - inset) * v.s, hy = (cfg.hy - inset) * v.s, rc = Math.max(0, cfg.rc - inset) * v.s;
+      p.roundRect(v.ox - hx, v.oy - hy, hx * 2, hy * 2, rc);
+      return p;
+    }
+
+    function makeBank() {
+      const v = R.view, c = document.createElement('canvas');
+      c.width = canvas.width; c.height = canvas.height;
+      const x = c.getContext('2d');
+      x.scale(v.dpr, v.dpr);
+      x.fillStyle = R.colors.bank; x.fillRect(0, 0, v.w, v.h);
+      // Moss and pebbles: a few hundred soft specks, denser near the water.
+      for (let i = 0; i < 900; i++) {
+        const px = hash(i * 3 + 1) * v.w, py = hash(i * 3 + 2) * v.h, r = 0.6 + hash(i * 3 + 3) * 2.4;
+        x.globalAlpha = 0.1 + hash(i) * 0.25;
+        x.fillStyle = i % 3 ? R.colors['bank-2'] : R.colors.ghost;
+        x.beginPath(); x.ellipse(px, py, r * 1.4, r, hash(i * 5) * 3, 0, 6.3); x.fill();
+      }
+      x.globalAlpha = 1;
+      return c;
+    }
+
+    function makeCaustic() {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d');
+      x.strokeStyle = '#fff'; x.lineCap = 'round'; x.filter = 'blur(1.5px)';
+      for (let i = 0; i < 46; i++) {
+        const px = hash(i * 11) * 256, py = hash(i * 11 + 1) * 256, a = hash(i * 11 + 2) * 6.3, l = 18 + hash(i * 11 + 3) * 34;
+        x.lineWidth = 1 + hash(i * 11 + 4) * 2.2; x.globalAlpha = 0.25 + hash(i * 11 + 5) * 0.5;
+        for (const [dx, dy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) {
+          x.beginPath(); x.moveTo(px + dx, py + dy);
+          x.quadraticCurveTo(px + dx + Math.cos(a + 0.8) * l * 0.6, py + dy + Math.sin(a + 0.8) * l * 0.6, px + dx + Math.cos(a) * l, py + dy + Math.sin(a) * l);
+          x.stroke();
+        }
+      }
+      return c;
+    }
+
+    R.burst = (x, y, color, n, speed) => {
+      for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + hash(i + x) * 0.6, v = speed * (0.5 + hash(i * 3 + y)); R.fx.push({ kind: 'dot', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: 0.5 + hash(i) * 0.4, color }); }
+    };
+    R.ring = (x, y, r0, r1, life, color, width) => R.fx.push({ kind: 'ring', x, y, r0, r1, t: 0, life, color, width: width || 1.5 });
+    R.label = (x, y, text) => R.fx.push({ kind: 'text', x, y, text, t: 0, life: 1.1 });
+    R.dragon = (x, y) => R.fx.push({ kind: 'dragon', x, y, t: 0, life: 2.4 });
+
+    R.draw = (g, dt, ui) => {
+      const v = R.view, cfg = g.cfg, C = R.colors;
+      R.time += dt;
+      const t = R.time;
+      ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+      if (!bank) bank = makeBank();
+      if (!caustic) caustic = makeCaustic();
+      ctx.drawImage(bank, 0, 0, v.w, v.h);
+
+      // Stream: a channel from the top of the screen into the pond.
+      const chan = 10 * v.s, top = v.oy - cfg.hy * v.s;
+      const pond = pondPath(cfg, 0), water = new Path2D(pond);
+      water.rect(v.ox - chan, -2, chan * 2, top + cfg.rc * v.s * 0.5 + 2);
+
+      // Soft dark edge where the bank meets the water.
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = C.shallow; ctx.fill(water);
+      ctx.restore();
+
+      ctx.save();
+      ctx.clip(water);
+      const grad = ctx.createRadialGradient(v.ox, v.oy + cfg.hy * v.s * 0.15, 10, v.ox, v.oy, cfg.hy * v.s * 1.05);
+      grad.addColorStop(0, C['water-2']); grad.addColorStop(1, C['water-1']);
+      ctx.fillStyle = grad; ctx.fill(pondPath(cfg, cfg.shallow * 0.9));
+      // Feather the step between shallow and deep water.
+      ctx.strokeStyle = C.shallow; ctx.globalAlpha = 0.35; ctx.lineWidth = cfg.shallow * v.s * 1.1; ctx.stroke(pondPath(cfg, cfg.shallow * 0.9));
+      ctx.globalAlpha = 0.2; ctx.lineWidth = cfg.shallow * v.s * 2.4; ctx.stroke(pondPath(cfg, cfg.shallow * 0.9));
+      ctx.globalAlpha = 1;
+
+      // Caustic light, two layers drifting against each other.
+      if (!R.calm || !R._c) { R._c = [(t * 7) % 256, (t * 4) % 256]; }
+      ctx.globalCompositeOperation = 'soft-light';
+      for (const [k, sc, al] of [[0, 1.5, 0.36], [1, 2.3, 0.26]]) {
+        ctx.globalAlpha = al;
+        const off = R._c[k] * (k ? -1 : 1);
+        ctx.save(); ctx.scale(sc, sc);
+        ctx.fillStyle = ctx.createPattern(caustic, 'repeat');
+        ctx.translate(off, off * 0.6);
+        ctx.fillRect(-off - 300, -off * 0.6 - 300, v.w / sc + 600, v.h / sc + 600);
+        ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+
+      // Current lines in the stream.
+      ctx.strokeStyle = C.ripple; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const x = v.ox + (hash(i * 9) - 0.5) * chan * 1.5, y = ((hash(i * 9 + 1) * 300 + t * (R.calm ? 0 : 26 + i * 3)) % (top + 40)) - 20;
+        ctx.globalAlpha = 0.22; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 10 + hash(i) * 8); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // The next two fish wait in the stream, nose down.
+      const q = g.queue;
+      for (let i = 1; i >= 0; i--) {
+        if (q[i] == null) continue;
+        const len = Koi.radius(cfg, q[i]) * 2.45 * v.s, y = top - (i === 0 ? len * 0.5 + 2 : len * 0.5 + Koi.radius(cfg, q[0]) * 2.45 * v.s + 8);
+        ctx.save(); ctx.translate(v.ox + Math.sin(t * 1.3 + i) * 1.5, y + (ui.nudge || 0) * (i ? 0.5 : 1)); ctx.rotate(Math.PI / 2);
+        drawFish(ctx, q[i], len, t * 5 + i * 2, 0.05, 900 + g.drawn - 1 + i, { alpha: i ? 0.7 : 1 });
+        ctx.restore();
+      }
+
+      // Fish, largest first so small ones stay visible.
+      const order = g.fish.slice().sort((a, b) => b.r - a.r);
+      const seen = new Set();
+      for (const f of order) {
+        seen.add(f.id);
+        let L = R.looks.get(f.id);
+        if (!L) { L = { ang: f.entering > 0 ? Math.PI / 2 : hash(f.id) * 6.283, phase: hash(f.id * 3) * 6, pop: f.born > 0 ? 1 : 0 }; R.looks.set(f.id, L); }
+        const sp = Math.hypot(f.vx, f.vy);
+        if (sp > 2.5) { let d = Math.atan2(f.vy, f.vx) - L.ang; d = Math.atan2(Math.sin(d), Math.cos(d)); L.ang += d * Math.min(1, dt * 9); }
+        L.phase += dt * (R.calm ? 1.2 : 2.2 + sp * 0.32);
+        L.pop = Math.max(0, L.pop - dt * 3.2);
+        L.sway = 0.035 + Math.min(0.07, sp * 0.0022);
+      }
+      for (const id of R.looks.keys()) if (!seen.has(id)) R.looks.delete(id);
+
+      for (const f of order) {
+        const L = R.looks.get(f.id), x = v.ox + f.x * v.s, y = v.oy + f.y * v.s, len = f.r * 2.45 * v.s * (1 + L.pop * 0.22);
+        ctx.save(); ctx.translate(x + len * 0.07, y + len * 0.11); ctx.rotate(L.ang);
+        drawFish(ctx, f.tier, len, L.phase, L.sway, f.id, { silhouette: 'rgba(8,24,30,0.2)' });
+        ctx.restore();
+      }
+      for (const f of order) {
+        const L = R.looks.get(f.id), x = v.ox + f.x * v.s, y = v.oy + f.y * v.s, len = f.r * 2.45 * v.s * (1 + L.pop * 0.22);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(L.ang);
+        drawFish(ctx, f.tier, len, L.phase, L.sway, f.id);
+        ctx.restore();
+        if (f.beach > 0) {
+          const left = 1 - f.beach / cfg.beachLimit;
+          ctx.strokeStyle = C.warn; ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
+          ctx.beginPath(); ctx.arc(x, y, f.r * v.s + 4, -Math.PI / 2, -Math.PI / 2 + left * 6.283); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Lily pads float above the fish, tucked against the bank.
+      for (const [px, py, pr, a] of [[-cfg.hx + 7, cfg.hy - 30, 6.5, 0.6], [cfg.hx - 6, 22, 5, 3.6], [cfg.hx - 13, cfg.hy - 17, 4, 2]]) {
+        const x = v.ox + px * v.s, y = v.oy + py * v.s, r = pr * v.s, bob = R.calm ? 0 : Math.sin(t * 0.7 + px) * 0.05;
+        ctx.fillStyle = 'rgba(8,24,30,0.2)'; ctx.beginPath(); ctx.arc(x + 3, y + 5, r, 0, 6.3); ctx.fill();
+        ctx.fillStyle = C.pad; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, a + bob + 0.25, a + bob + 6.03); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = C['pad-2']; ctx.lineWidth = 1; ctx.globalAlpha = 0.7;
+        for (let i = 0; i < 7; i++) { const b = a + bob + 0.7 + i * 0.78; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * r * 0.86, y + Math.sin(b) * r * 0.86); ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      }
+
+      // Pellets and their ripples.
+      for (const p of g.pellets) {
+        const x = v.ox + p.x * v.s, y = v.oy + p.y * v.s;
+        const done = cfg.lureCount && p.called >= cfg.lureCount, r = (done ? p.reach : Math.min(p.age * cfg.rippleSpeed, 220)) * v.s;
+        ctx.strokeStyle = C.ripple; ctx.lineWidth = 2;
+        ctx.globalAlpha = done ? Math.max(0, 0.55 - (p.age * cfg.rippleSpeed - p.reach) * 0.012) : 0.55;
+        ctx.beginPath(); ctx.arc(x, y, Math.max(1, r), 0, 6.3); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#7a4a22'; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#d99a4e'; ctx.beginPath(); ctx.arc(x - 0.8, y - 0.9, 1.5, 0, 6.3); ctx.fill();
+      }
+
+      // Hint ring for the very first tap.
+      if (ui.hint) {
+        const x = v.ox + ui.hint[0] * v.s, y = v.oy + ui.hint[1] * v.s, k = (t * 0.8) % 1;
+        ctx.strokeStyle = C.ripple; ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.9 * (1 - k); ctx.beginPath(); ctx.arc(x, y, 6 + k * 26, 0, 6.3); ctx.stroke();
+        ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+
+      // Effects
+      for (let i = R.fx.length - 1; i >= 0; i--) {
+        const e = R.fx[i]; e.t += dt;
+        const k = e.t / e.life;
+        if (k >= 1) { R.fx.splice(i, 1); continue; }
+        const x = v.ox + e.x * v.s, y = v.oy + e.y * v.s;
+        if (e.kind === 'ring') {
+          ctx.strokeStyle = e.color; ctx.lineWidth = e.width; ctx.globalAlpha = (1 - k) * 0.8;
+          ctx.beginPath(); ctx.arc(x, y, (e.r0 + (e.r1 - e.r0) * (1 - (1 - k) * (1 - k))) * v.s, 0, 6.3); ctx.stroke();
+        } else if (e.kind === 'dot') {
+          e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= 0.94; e.vy *= 0.94;
+          ctx.fillStyle = e.color; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(x, y, 2.4 * (1 - k * 0.5), 0, 6.3); ctx.fill();
+        } else if (e.kind === 'text') {
+          ctx.globalAlpha = k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85;
+          ctx.font = '700 ' + Math.round(15 + Math.min(10, e.text.length)) + 'px "Shippori Mincho", "Hiragino Mincho ProN", Georgia, serif';
+          ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(8,30,36,0.55)'; ctx.fillStyle = '#fffdf6';
+          ctx.strokeText(e.text, x, y - 14 - k * 22); ctx.fillText(e.text, x, y - 14 - k * 22);
+        } else if (e.kind === 'dragon') {
+          // A golden ribbon climbs from the fusion point up the stream.
+          const head = Math.min(1, k * 1.5);
+          ctx.strokeStyle = '#f6c544'; ctx.lineCap = 'round'; ctx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1;
+          ctx.shadowColor = '#ffe9a6'; ctx.shadowBlur = 18;
+          ctx.beginPath();
+          for (let j = 0; j <= 40; j++) {
+            const u = head - j * 0.012; if (u < 0) break;
+            const yy = y + (-30 - y) * u, xx = x + (v.ox - x) * u + Math.sin(u * 16 + t * 6) * 22 * (1 - u * 0.6);
+            ctx.lineWidth = Math.max(1, 12 - j * 0.28);
+            if (j === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+          }
+          ctx.stroke(); ctx.shadowBlur = 0;
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+
+      // The rim glows when a fish is stuck on the shallows.
+      let worst = 0;
+      for (const f of g.fish) if (f.beach > worst) worst = f.beach;
+      if (worst > 0) {
+        ctx.strokeStyle = C.warn; ctx.lineWidth = 5;
+        ctx.globalAlpha = Math.min(0.85, 0.25 + (worst / cfg.beachLimit) * 0.6) * (0.75 + 0.25 * Math.sin(t * 9));
+        ctx.stroke(pond); ctx.globalAlpha = 1;
+      }
+
+      // The ladder of kinds along the bottom: found ones in colour, the rest as shadows.
+      const span = Math.min(v.box.width - 28, 2 * cfg.hx * v.s), step = span / 11, y = v.ladderY;
+      for (let i = 1; i <= 11; i++) {
+        const x = v.ox - span / 2 + step * (i - 0.5), len = Math.min(step * 0.92, 13 + i * 1.5);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(-0.35);
+        if (i <= ui.found) drawFish(ctx, i, len, 1.2, 0.03, i * 31);
+        else drawFish(ctx, i, len, 1.2, 0.03, i, { silhouette: C.ghost });
+        ctx.restore();
+        if (i === ui.found + 1) { ctx.fillStyle = C.ink; ctx.globalAlpha = 0.55; ctx.font = '700 11px "Zen Maru Gothic", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('?', x, y + 4); ctx.globalAlpha = 1; }
+      }
+    };
+
+    return R;
+  }
+
+  root.KoiRender = { Renderer, KINDS, drawFish };
+})(window);
+
+</script>
+<script>
+// Koi: sound, made in the browser with no audio files. Starts on the first tap.
+'use strict';
+(function (root) {
+  const SCALE = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3];          // major pentatonic
+  const S = { on: true, ctx: null, out: null };
+
+  S.start = () => {
+    if (S.ctx || !S.on) { if (S.ctx && S.ctx.state === 'suspended') S.ctx.resume(); return; }
+    const AC = root.AudioContext || root.webkitAudioContext;
+    if (!AC) return;
+    try {
+      S.ctx = new AC();
+      S.out = S.ctx.createGain(); S.out.gain.value = 0.5; S.out.connect(S.ctx.destination);
+      // A quiet bed of water: filtered noise.
+      const len = S.ctx.sampleRate * 2, buf = S.ctx.createBuffer(1, len, S.ctx.sampleRate), d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) { last = (last + (Math.random() * 2 - 1) * 0.04) * 0.985; d[i] = last * 3; }
+      const src = S.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lp = S.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+      const g = S.ctx.createGain(); g.gain.value = 0.06;
+      src.connect(lp); lp.connect(g); g.connect(S.out); src.start();
+    } catch (e) { S.ctx = null; }
+  };
+
+  function tone(freq, when, dur, vol, type, glide) {
+    if (!S.ctx || !S.on) return;
+    const t = S.ctx.currentTime + when, o = S.ctx.createOscillator(), g = S.ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    if (glide) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(S.out); o.start(t); o.stop(t + dur + 0.05);
+  }
+  const note = (i) => 196 * SCALE[((i % 5) + 5) % 5] * Math.pow(2, Math.floor(i / 5));
+
+  S.plip = () => tone(900, 0, 0.12, 0.12, 'sine', 0.45);
+  S.gulp = () => tone(260, 0, 0.1, 0.08, 'triangle', 1.7);
+  // Each fusion rings a note; bigger kinds and longer chains climb the scale.
+  S.chime = (tier, chain) => {
+    const i = tier - 1 + (chain - 1) * 2;
+    tone(note(i), 0, 0.9, 0.2, 'sine');
+    tone(note(i) * 2, 0.01, 0.5, 0.06, 'triangle');
+    tone(note(i + 2), 0.07, 0.7, 0.09, 'sine');
+  };
+  S.dragon = () => { for (let i = 0; i < 9; i++) tone(note(5 + i), i * 0.09, 1.2, 0.16, 'sine'); };
+  S.warn = () => tone(180, 0, 0.25, 0.07, 'triangle', 0.8);
+  S.over = () => { [7, 5, 3, 0].forEach((n, i) => tone(note(n), i * 0.16, 0.9, 0.14, 'sine')); };
+  S.set = (on) => { S.on = on; if (S.out) S.out.gain.value = on ? 0.5 : 0; if (on) S.start(); };
+
+  root.KoiSound = S;
+})(window);
+
+</script>
+<script>
+// Koi: input, screen text, saved scores, and the frame loop.
+'use strict';
+(function () {
+  const Koi = window.Koi, Sound = window.KoiSound, { Renderer, KINDS, drawFish } = window.KoiRender;
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('pond'), R = Renderer(canvas);
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('koi.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('koi.' + k, JSON.stringify(v)); } catch (e) { /* private window: play on without saving */ } },
+  };
+
+  const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+  const todayLabel = () => new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+
+  let g = null, mode = store.get('mode', 'daily'), found = store.get('found', 0);
+  const ui = { found, hint: null, nudge: 0 };
+  let shownScore = -1, warned = false, armed = null, armTimer = 0, toastTimer = 0, endTimer = 0, last = 0, acc = 0;
+
+  const bestKey = () => (mode === 'daily' ? 'best.daily.' + today() : 'best.free');
+
+  function newGame(saved) {
+    clearTimeout(endTimer);
+    if (saved) g = saved;
+    else g = Koi.create(mode === 'daily' ? today() : (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0);
+    R.looks.clear(); R.fx.length = 0;
+    $('end').hidden = true;
+    shownScore = -1;
+    $('mode').textContent = mode === 'daily' ? 'Daily pond · ' + todayLabel() : 'Free pond';
+    $('best').textContent = (mode === 'daily' ? 'Today ' : 'Best ') + store.get(bestKey(), 0);
+    setHint();
+  }
+
+  function setHint() {
+    const el = $('hint');
+    let text = '';
+    ui.hint = null;
+    if (g.turn === 0) {
+      text = 'Tap the water between two fish that look alike';
+      const pair = g.fish.filter((f) => f.tier === 2);
+      if (pair.length === 2) ui.hint = [(pair[0].x + pair[1].x) / 2, (pair[0].y + pair[1].y) / 2];
+    } else if (g.turn <= 3) text = 'Each tap lets one more fish in from the stream';
+    else if (g.turn <= 7) text = 'The ripple calls the two nearest fish';
+    else if (g.turn <= 10) text = 'Keep the pond from filling up';
+    if (text) el.textContent = text;
+    el.classList.toggle('fade', !text || g.over);
+  }
+
+  function toast(text, ms) {
+    const el = $('toast');
+    el.textContent = text; el.classList.remove('fade');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('fade'), ms || 1800);
+  }
+
+  function events() {
+    for (const e of g.events) {
+      if (e.type === 'pellet') { Sound.plip(); R.ring(e.x, e.y, 0.5, 7, 0.7, R.colors.ripple, 1.5); R.ring(e.x, e.y, 0.5, 4, 0.45, R.colors.ripple, 1); }
+      else if (e.type === 'eat') { Sound.gulp(); R.burst(e.x, e.y, R.colors.ripple, 5, 14); }
+      else if (e.type === 'merge') {
+        Sound.chime(e.tier, e.chain);
+        R.ring(e.x, e.y, 2, Koi.radius(g.cfg, e.tier) + g.cfg.chainGap, 0.6, R.colors.ripple, 2.5);
+        R.burst(e.x, e.y, KINDS[e.tier - 1].base, 10, 30);
+        R.label(e.x, e.y, '+' + Koi.tri(e.tier) * e.chain + (e.chain > 1 ? '  ×' + e.chain : ''));
+        if (e.tier > found) { found = ui.found = e.tier; store.set('found', found); toast('New kind: ' + KINDS[e.tier - 1].name, 2200); }
+      } else if (e.type === 'dragon') {
+        Sound.dragon(); R.dragon(e.x, e.y); R.burst(e.x, e.y, '#f6c544', 22, 60);
+        R.label(e.x, e.y, '+' + g.cfg.dragonBonus * e.chain); toast('A dragon rises from the pond', 3200);
+      } else if (e.type === 'over') { Sound.over(); endTimer = setTimeout(showEnd, 1100); }
+    }
+    g.events.length = 0;
+  }
+
+  function showEnd() {
+    const best = Math.max(store.get(bestKey(), 0), g.score);
+    store.set(bestKey(), best);
+    $('end-score').textContent = g.score;
+    $('end-best').textContent = best;
+    $('end-taps').textContent = g.turn;
+    $('end-chain').textContent = g.bestChain;
+    $('end-title').textContent = g.score >= best && g.score > 0 ? 'Your best pond yet' : 'The pond is full';
+    const k = KINDS[Math.max(1, g.maxTier) - 1];
+    $('end-kind').textContent = (g.dragons ? 'You raised ' + g.dragons + (g.dragons > 1 ? ' dragons' : ' dragon') + ' and ' : 'You raised ') + (/^[AEIOU]/.test(k.name) ? 'an ' : 'a ') + k.name;
+    const c = $('end-fish'), x = c.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+    x.translate(c.width / 2, c.height / 2); x.rotate(-0.12);
+    drawFish(x, Math.max(1, g.maxTier), 230, 1.4, 0.05, 77);
+    $('best').textContent = (mode === 'daily' ? 'Today ' : 'Best ') + best;
+    $('end').hidden = false;
+    $('end-again').focus({ preventScroll: true });
+  }
+
+  // Restart and mode change ask for a second press when a game is under way (the viewer has no confirm dialog).
+  function guarded(name, message, action) {
+    if (g.turn === 0 || g.over || armed === name) { armed = null; clearTimeout(armTimer); action(); return; }
+    armed = name; toast(message, 2600);
+    clearTimeout(armTimer); armTimer = setTimeout(() => { armed = null; }, 2600);
+  }
+
+  function layout() {
+    const b = $('app').getBoundingClientRect();
+    R.resize({ left: b.left, top: b.top, width: b.width, height: b.height }, 104, 52);
+    const pondBottom = R.view.oy + Koi.DEFAULTS.hy * R.view.s;
+    $('hint').style.bottom = Math.max(60, b.bottom - pondBottom + 14) + 'px';
+  }
+
+  canvas.addEventListener('pointerdown', (ev) => {
+    if (!$('end').hidden || g.over) return;
+    const p = R.toWorld(ev.clientX, ev.clientY);
+    if (Koi.sd(g.cfg, p[0], p[1]) > 3) return;          // taps on the bank do nothing
+    ev.preventDefault();
+    Sound.start();
+    Koi.tap(g, p[0], p[1]);
+    ui.nudge = 10;
+    events(); setHint();
+  });
+
+  $('again').addEventListener('click', () => guarded('again', 'Press again to start a new pond', () => newGame()));
+  $('end-again').addEventListener('click', () => newGame());
+  $('mode').addEventListener('click', () => guarded('mode', 'Press again to switch ponds', () => {
+    mode = mode === 'daily' ? 'free' : 'daily'; store.set('mode', mode); newGame();
+    toast(mode === 'daily' ? 'Daily pond: the same fish for everyone today' : 'Free pond: a new stream every game', 2600);
+  }));
+  $('sound').addEventListener('click', () => {
+    Sound.set(!Sound.on); store.set('sound', Sound.on);
+    $('waves').style.display = Sound.on ? '' : 'none';
+    $('sound').setAttribute('aria-label', Sound.on ? 'Turn sound off' : 'Turn sound on');
+  });
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0);
+    last = now; acc += dt;
+    let n = 0;
+    while (acc >= Koi.DT && n++ < 4) { Koi.step(g); acc -= Koi.DT; if (g.events.length) events(); }
+    if (acc > Koi.DT) acc = 0;
+    ui.nudge *= 0.86;
+    // Warn once a fish has been stuck for a moment, not for a passing brush with the rim.
+    let worst = 0;
+    for (const f of g.fish) if (f.beach > worst) worst = f.beach;
+    if (worst > 0.7 && !warned && !g.over) { warned = true; Sound.warn(); toast('A fish is stuck in the shallows. Make room!', 2000); }
+    if (worst === 0) warned = false;
+    if (g.score !== shownScore) {
+      const el = $('score');
+      el.textContent = g.score;
+      if (shownScore >= 0) { el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 180); }
+      shownScore = g.score;
+    }
+    R.draw(g, dt, ui);
+    requestAnimationFrame(frame);
+  }
+
+  function start(data) {
+    Sound.on = store.get('sound', true);
+    $('waves').style.display = Sound.on ? '' : 'none';
+    R.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    R.readTheme(); layout();
+    newGame(data && data.g && data.mode === mode ? data.g : null);
+    if (g.over) showEnd();
+    window.addEventListener('resize', layout);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', R.readTheme);
+    new MutationObserver(R.readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+    requestAnimationFrame(frame);
+  }
+
+  // Keep the game in progress when the page is updated under an open viewer.
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => ({ g: Object.assign({}, g, { events: [] }), mode }));
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+  window.__koi = { get game() { return g; }, render: R };
+})();
+
+</script>
+
+</body>
+</html>
