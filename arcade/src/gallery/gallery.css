@@ -68,3 +68,10 @@ main a, main button, main .card { pointer-events: auto; }
 body.leaving .fade { opacity: 1; }
 body.leaving .labels, body.leaving .hero, body.leaving .sound { opacity: 0; transition: opacity .3s; }
 .loader { background: #07041a; }
+/* A still of the hall shows at once; the live canvas fades in over it when ready. */
+.poster { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #07041a url(/gallery/poster-wide.webp) center / cover no-repeat; transition: opacity .8s; }
+@media (orientation: portrait) { .poster { background-image: url(/gallery/poster-tall.webp); } }
+body.gallery canvas.stage { opacity: 0; transition: opacity .8s; }
+body.hall-on canvas.stage { opacity: 1; }
+body.hall-on .poster { opacity: 0; pointer-events: none; }
+body.no-hall .poster { opacity: .55; }

@@ -6,6 +6,7 @@ import {
   NoiseEffect, SMAAEffect, BlendFunction, ToneMappingEffect, ToneMappingMode, KernelSize,
 } from 'postprocessing';
 import { quality } from './quality.js';
+import { recordDraw } from './perf.js';
 
 export function makeRenderer(canvas, { alpha = false } = {}) {
   const renderer = new THREE.WebGLRenderer({
@@ -14,6 +15,7 @@ export function makeRenderer(canvas, { alpha = false } = {}) {
   renderer.setPixelRatio(quality.pixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping;   // tone mapping happens in the effect chain
+  renderer.info.autoReset = false;               // counted per frame in render() below
   return renderer;
 }
 
@@ -77,7 +79,11 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
       renderer.setSize(w, h, false);
       composer.setSize(w, h, false);
     },
-    render(dt) { composer.render(dt); },
+    render(dt) {
+      composer.render(dt);
+      recordDraw(renderer.info);
+      renderer.info.reset();
+    },
   };
   api.setChroma(0);
   api.applyTier(quality.tier);

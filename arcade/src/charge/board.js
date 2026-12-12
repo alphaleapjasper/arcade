@@ -2,8 +2,9 @@
 // view (input, the step-by-step chain animation, falls, sparks, smog and hints; port of
 // board_view.gd). All rules live in the shared rules file; this only shows what a move did.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Core, PIECES } from './levels.js';
-import { ORB_R, geo, col, lighten, darken, tileMaterial } from './look.js';
+import { ORB_R, geo, col, lighten, darken, tileMaterial, sharedMat } from './look.js';
 import { Piece } from './piece.js';
 import { Sfx, Haptics } from './sound.js';
 
@@ -48,6 +49,7 @@ export class Board {
     this.body();
     this.pieces = new THREE.Group();
     this.root.add(this.pieces);
+    this.pools = new Map();       // "geometry|material" -> InstancedMesh (symbols and charge dots)
     this.makeShards();
     this.makeFlats();
     this.sync(true);
@@ -84,17 +86,30 @@ export class Board {
     this.mats = [light, dark, slab, frame];
     const body = new THREE.Group();
     this.root.add(body);
+    // The board never changes during a level, so every tile, slab and rail is merged into one
+    // mesh per material: a handful of draw calls instead of a few hundred.
+    const parts = { light: [], dark: [], slab: [], frame: [] };
+    const m4 = (x, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
     for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
       if (!this.inside(x, y)) continue;
-      const t = new THREE.Mesh(geo('tile'), (x + y) % 2 === 0 ? light : dark);
-      t.position.set(x + this.ox, 0, y + this.oz);
-      t.receiveShadow = this.shadows;
-      body.add(t);
-      const s = new THREE.Mesh(geo('slab'), slab);
-      s.position.copy(t.position);
-      body.add(s);
+      const m = m4(x + this.ox, y + this.oz);
+      parts[(x + y) % 2 === 0 ? 'light' : 'dark'].push(['tile', m]);
+      parts.slab.push(['slab', m]);
     }
-    this.frame(body, frame);
+    this.frame(parts.frame, m4);
+    this.bodyGeos = [];
+    const put = (list, mat, receive) => {
+      for (const geom of mergeParts(list)) {
+        this.bodyGeos.push(geom);
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.receiveShadow = receive;
+        body.add(mesh);
+      }
+    };
+    put(parts.light, light, this.shadows);
+    put(parts.dark, dark, this.shadows);
+    put(parts.slab, slab, false);
+    put(parts.frame, frame, this.shadows);
     // A soft shadow under the whole board, so it sits over the backdrop instead of floating flat.
     const half = new THREE.Vector2(g.w + 2, g.h + 2).multiplyScalar(0.5);
     const shMat = new THREE.ShaderMaterial({
@@ -113,31 +128,23 @@ export class Board {
   }
 
   // A rounded rail along every outside edge (holes too), bent round outside corners.
-  frame(body, mat) {
+  frame(list, m4) {
     const g = this.g, corners = new Set();
     for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
       if (!this.inside(x, y)) continue;
       for (let d = 0; d < 4; d++) {
         const dx = Core.DX[d], dy = Core.DY[d];
         if (this.inside(x + dx, y + dy)) continue;
-        const mid = new THREE.Vector3(x + this.ox + dx * 0.5, 0, y + this.oz + dy * 0.5);
-        const e = new THREE.Mesh(geo('frame_edge'), mat);
-        e.position.copy(mid);
-        e.rotation.y = Math.atan2(-dx, -dy);
-        e.castShadow = false;
-        e.receiveShadow = this.shadows;
-        body.add(e);
+        const mx = x + this.ox + dx * 0.5, mz = y + this.oz + dy * 0.5;
+        list.push(['frame_edge', m4(mx, mz, Math.atan2(-dx, -dy))]);
         for (const sgn of [-1, 1]) {
           const tx = -dy * sgn, ty = dx * sgn;
           if (this.inside(x + tx, y + ty)) continue;
-          const v = mid.clone().add(new THREE.Vector3(tx * 0.5, 0, ty * 0.5));
-          const key = `${v.x.toFixed(2)},${v.z.toFixed(2)}`;
+          const vx = mx + tx * 0.5, vz = mz + ty * 0.5;
+          const key = `${vx.toFixed(2)},${vz.toFixed(2)}`;
           if (corners.has(key)) continue;
           corners.add(key);
-          const c = new THREE.Mesh(geo('frame_corner'), mat);
-          c.position.copy(v);
-          c.rotation.y = cornerRot([dx, dy], [tx, ty]);
-          body.add(c);
+          list.push(['frame_corner', m4(vx, vz, cornerRot([dx, dy], [tx, ty]))]);
         }
       }
     }
@@ -576,6 +583,11 @@ export class Board {
       if (it.dead) { this.pieces.remove(it.root); it.dispose(); this.flying.splice(k, 1); }
     }
     this.updateFx(dt);
+    this.drawInstances();
+    // Settled = nothing moves but idle wobble; the page then refreshes the shadow map rarely.
+    let calm = !this.busy() && this.flying.length === 0;
+    if (calm) for (const it of this.items.values()) if (it.land > 0 || it.bounce > 0 || it.wiggle > 0 || it.grow < 1) { calm = false; break; }
+    this.settled = calm;
     this.shake = Math.max(0, this.shake - dt * 40);
     // Shake amounts are in the Godot build's units (a 1080-wide screen); scale to this one.
     const k = this.shake * Math.min(1, (this.W || 400) / 1080) * 1.2;
@@ -592,7 +604,54 @@ export class Board {
     }
   }
 
+  // Every piece's symbol and charge dots are placeholders; draw them all as a few instanced meshes.
+  drawInstances() {
+    this.root.updateMatrixWorld(true);
+    const inv = this._inv || (this._inv = new THREE.Matrix4());
+    const m = this._m || (this._m = new THREE.Matrix4());
+    inv.copy(this.root.matrixWorld).invert();
+    const used = new Map();
+    const each = (it) => {
+      if (!it.root.visible || !it.marks) return;
+      for (const mk of it.marks) {
+        const key = mk.userData.geo + '|' + mk.userData.mat;
+        let pool = this.pools.get(key);
+        let n = used.get(key) || 0;
+        if (!pool || n >= pool.count0) pool = this.growPool(key, n + 32);
+        m.multiplyMatrices(inv, mk.matrixWorld);
+        pool.setMatrixAt(n, m);
+        used.set(key, n + 1);
+      }
+    };
+    for (const it of this.items.values()) each(it);
+    for (const it of this.flying) each(it);
+    for (const [key, pool] of this.pools) {
+      pool.count = used.get(key) || 0;
+      pool.visible = pool.count > 0;
+      pool.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  growPool(key, need) {
+    const old = this.pools.get(key);
+    const cap = Math.max(need, old ? old.count0 * 2 : 64);
+    const [g, mat] = key.split('|');
+    const pool = new THREE.InstancedMesh(geo(g), sharedMat(mat), cap);
+    pool.count0 = cap;
+    pool.frustumCulled = false;
+    pool.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (old) {
+      pool.instanceMatrix.array.set(old.instanceMatrix.array);
+      this.root.remove(old); old.dispose();
+    }
+    this.pools.set(key, pool);
+    this.root.add(pool);
+    return pool;
+  }
+
   dispose() {
+    for (const pool of this.pools.values()) pool.dispose();
+    for (const geom of this.bodyGeos || []) geom.dispose();
     for (const it of this.items.values()) it.dispose();
     for (const it of this.flying || []) it.dispose();
     for (const f of this.flats) f.mesh.material.dispose();
@@ -614,4 +673,18 @@ function cornerRot(a, b) {
     if ((eq(px, a) && eq(pz, b)) || (eq(px, b) && eq(pz, a))) return th;
   }
   return 0;
+}
+
+// Merge [geometryName, matrix] pairs into as few geometries as their attributes allow.
+function mergeParts(list) {
+  if (!list.length) return [];
+  const byName = new Map();
+  for (const [name, m] of list) {
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name).push(geo(name).clone().applyMatrix4(m));
+  }
+  const groups = [...byName.values()];
+  const all = mergeGeometries(groups.flat());
+  if (all) { groups.flat().forEach((x) => x.dispose()); return [all]; }
+  return groups.map((gs) => { const one = mergeGeometries(gs); gs.forEach((x) => x.dispose()); return one; });
 }

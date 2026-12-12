@@ -32,6 +32,8 @@ const canvas = $('#stage');
 const renderer = makeRenderer(canvas);
 renderer.shadowMap.enabled = quality.tier >= 1;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;   // redrawn only while pieces move (see frame())
+let shadowTick = 0;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
 const post = makeComposer(renderer, scene, camera, {
@@ -568,6 +570,9 @@ function frame(now) {
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 4); post.setChroma(v < 0.02 ? 0 : v); }
   fx.update(dt);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
+  // The shadow map costs a second pass over every piece; while the board is still it changes
+  // only by idle wobble, so refresh it every 6th frame then.
+  renderer.shadowMap.needsUpdate = !board || !board.settled || (shadowTick++ % 6 === 0);
   post.render(dt);
   requestAnimationFrame(frame);
 }

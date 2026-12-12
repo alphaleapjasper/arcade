@@ -46,6 +46,16 @@ export class Piece {
   }
 
   add(parent, name, mat, pos) {
+    // Symbols and charge dots are drawn instanced by the board: here they are only placeholders.
+    if (name === 'pip' || name.startsWith('glyph')) {
+      const mk = new THREE.Object3D();
+      mk.userData.geo = name;
+      mk.userData.mat = name === 'pip' ? 'pip_off' : 'glyph';
+      if (pos) mk.position.copy(pos);
+      parent.add(mk);
+      this.marks.push(mk);
+      return mk;
+    }
     const m = new THREE.Mesh(geo(name), mat);
     if (pos) m.position.copy(pos);
     parent.add(m);
@@ -57,7 +67,7 @@ export class Piece {
       this.root.remove(this.body);
       for (const m of this.owned.splice(1)) m.dispose();   // keep the halo's material
     }
-    this.pips = []; this.ring = null; this.ice = null; this.spin = null; this.iceMat = null;
+    this.pips = []; this.marks = []; this.ring = null; this.ice = null; this.spin = null; this.iceMat = null;
     this.body = new THREE.Group();
     this.root.add(this.body);
     const d = this.data, k = d.k || 'orb';
@@ -158,6 +168,7 @@ export class Piece {
       this.root.position.y = this.awayY + 2.2 * (1 - (1 - k) * (1 - k));
       this.root.scale.setScalar(1 - 0.8 * k * k);
       this.halo.material.uniforms.uStrength.value = 1.2 * (1 - k);
+      this.halo.visible = true;
       if (k >= 1) this.dead = true;
       return;
     }
@@ -194,11 +205,13 @@ export class Piece {
     u.uFlash.value = this.flash;
     if (kind === 'orb' && (d.s | 0) !== 2) { u.uCharge.value = this.chargeShown; u.uGlow.value = glow; }
     if (this.iceMat) this.iceMat.userData.u.uFlash.value = this.flash;
-    this.halo.material.uniforms.uStrength.value = glow * 0.9 + this.flash * 0.6;
+    const strength = glow * 0.9 + this.flash * 0.6;
+    this.halo.material.uniforms.uStrength.value = strength;
+    this.halo.visible = strength > 0.004;          // most orbs are dark: skip their draw
     this.halo.scale.setScalar(1.7 * k);
     for (let i = 0; i < this.pips.length; i++) {
       const lit = Math.min(1, Math.max(0, this.chargeShown - i)) > 0.5;
-      this.pips[i].material = sharedMat(lit ? 'pip_on' : 'pip_off');
+      this.pips[i].userData.mat = lit ? 'pip_on' : 'pip_off';
     }
     if (this.ring) this.ring.rotation.set(0.5 + 0.2 * Math.sin(this.t * 1.3), this.t * 2.4, 0);
     if (this.spin) {
