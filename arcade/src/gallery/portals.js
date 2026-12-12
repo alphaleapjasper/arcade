@@ -7,6 +7,9 @@ import { Board } from '../charge/board.js';
 import { loadMeshes, zoneEnvironment } from '../charge/look.js';
 import { PALETTES } from '../charge/levels.js';
 import { setSilent } from '../charge/sound.js';
+import { World } from '../racer/world.js';
+import { LOOP as RACER_LOOP } from '../racer/sound.js';
+import { quality } from '../shared/quality.js';
 
 const noFx = new Proxy({}, { get: () => () => {} });   // Charge's 2D overlay, unused here
 
@@ -141,4 +144,25 @@ export async function chargeScene(renderer) {
   return api;
 }
 
-export const SCENES = { pulse: pulseScene, charge: chargeScene };
+/** Skyline Rush: the real race world, driven by its autopilot, restarting every 2.4 km. */
+export async function racerScene(renderer) {
+  const world = new World(renderer, { tier: Math.min(quality.tier, 1), autopilot: true, preview: true, skin: 0 });
+  world.start();
+  const music = new MusicPlayer(audio, 0.8);
+  music.level = 0.5;
+  return {
+    scene: world.scene, camera: world.camera,
+    resize(w, h) { world.resize(w, h); },
+    update(dt) {
+      world.update(dt, {});
+      if (world.s > 2400) { world.reset((Math.random() * 2 ** 31) | 0); world.start(); }
+    },
+    playMusic(on) {
+      if (!audio.ctx) return;
+      if (on) { music.setEnabled(true); music.play('skyline', 'racer/music/skyline.mp3', null, RACER_LOOP.end, RACER_LOOP.start); }
+      else music.stop();
+    },
+  };
+}
+
+export const SCENES = { pulse: pulseScene, charge: chargeScene, racer: racerScene };

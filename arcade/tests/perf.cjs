@@ -37,7 +37,7 @@ const scenarios = {
   },
   racer: {
     url: 'racer/?autopilot&seed=7',
-    ready: () => window.racer && window.racer.state().screen === 'play' && window.racer.state().dist > 50,
+    ready: () => window.racer && window.racer.state().state === 'play' && window.racer.state().dist > 50,
   },
 };
 

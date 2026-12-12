@@ -77,19 +77,19 @@ const dust = (() => {
 
 // floor: a fading neon grid with pools of light under the portals
 const floorU = {
-  uTime: TIME, uP: { value: [new THREE.Vector3(), new THREE.Vector3()] },
-  uC: { value: [new THREE.Color(), new THREE.Color()] }, uK: { value: [0, 0] },
+  uTime: TIME, uP: { value: GAMES.map(() => new THREE.Vector3()) },
+  uC: { value: GAMES.map(() => new THREE.Color()) }, uK: { value: GAMES.map(() => 0) },
 };
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), new THREE.ShaderMaterial({
   uniforms: floorU,
   vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: `uniform float uTime; uniform vec3 uP[2]; uniform vec3 uC[2]; uniform float uK[2]; varying vec3 vW;
+  fragmentShader: `uniform float uTime; uniform vec3 uP[${GAMES.length}]; uniform vec3 uC[${GAMES.length}]; uniform float uK[${GAMES.length}]; varying vec3 vW;
     void main(){
       vec2 g = abs(fract(vW.xz * 0.5) - 0.5) / fwidth(vW.xz * 0.5);
       float line = 1.0 - min(min(g.x, g.y), 1.0);
       float fade = exp(-length(vW.xz - vec2(0.0, 2.0)) * 0.09);
       vec3 c = vec3(0.012, 0.006, 0.03) + vec3(0.35, 0.18, 0.9) * line * fade * 0.55;
-      for (int i = 0; i < 2; i++) {
+      for (int i = 0; i < ${GAMES.length}; i++) {
         vec2 d = (vW.xz - uP[i].xz) * vec2(0.55, 0.8);
         float pool = exp(-dot(d, d) * 0.9) * uK[i];
         c += uC[i] * pool * (0.6 + line * 1.4);
@@ -198,7 +198,8 @@ function layout() {
   camera.fov = portrait ? 50 : 40;
   camera.updateProjectionMatrix();
   const n = portals.length;
-  const pw = portrait ? 3.3 : 3.1, ph = portrait ? 3.35 : 4.3, gap = portrait ? 0.75 : 0.9;
+  // in portrait the portals stack, so with more of them each one gets shorter (and so wider on screen)
+  const pw = portrait ? 3.3 : 3.1, ph = portrait ? (n > 2 ? 2.7 : 3.35) : 4.3, gap = portrait ? (n > 2 ? 0.5 : 0.75) : 0.9;
   portals.forEach((p, k) => {
     p.w = pw; p.h = ph;
     if (portrait) p.group.position.set(0, 0.45 + ph / 2 + (n - 1 - k) * (ph + gap), 0);

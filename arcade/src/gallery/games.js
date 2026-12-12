@@ -21,4 +21,14 @@ export const GAMES = [
     controls: 'Tap or click an orb',
     colors: ['#ffcf4d', '#ff4d6d'],
   },
+  {
+    id: 'racer',
+    title: 'Skyline Rush',
+    kind: 'Racing',
+    href: 'racer/',
+    tagline: 'Fly a hover-car through a neon city at full speed.',
+    about: 'An endless elevated highway that gets faster as you go. Weave past barriers and traffic pods, hit ramps to clear gaps, grab energy cells and boost through anything. Near misses build your multiplier; missions unlock six car skins across five city zones.',
+    controls: 'Drag or arrows to steer · tap or Space to boost',
+    colors: ['#29e7ff', '#ff3df2'],
+  },
 ];

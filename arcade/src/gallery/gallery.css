@@ -47,6 +47,26 @@ main a, main button, main .card { pointer-events: auto; }
 .sound.off .mute { display: block; }
 .sound.off .wave { display: none; }
 
+.install { position: fixed; z-index: 5; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); }
+.install button {
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px 0 12px; border-radius: 999px; color: #fff; font: 700 15px/1 inherit; font-family: inherit; cursor: pointer;
+  background: rgba(10, 6, 30, .55); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.install svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.install p {
+  margin: 8px 0 0; max-width: 260px; padding: 10px 14px; border-radius: 16px; font-weight: 600; font-size: 14px; line-height: 1.45; color: #e9e2ff;
+  background: rgba(20, 12, 48, .92); border: 1px solid rgba(255,255,255,.14);
+}
+.install p svg { width: 16px; height: 16px; vertical-align: -3px; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
+.card-actions .play { margin-top: 0; }
+.offline {
+  padding: .55em 1.1em; border-radius: 999px; font: 700 14px/1 inherit; font-family: inherit; color: #e9e2ff; cursor: pointer;
+  background: transparent; border: 1.5px solid color-mix(in srgb, var(--a) 60%, transparent);
+}
+.offline:hover:not(:disabled) { background: color-mix(in srgb, var(--a) 18%, transparent); }
+.offline:disabled { cursor: default; opacity: .85; }
+.offline.done { border-color: transparent; color: var(--a); padding-left: .2em; }
 .games { position: relative; padding: 80px 20px 40px; background: linear-gradient(rgba(7,4,26,0), rgba(7,4,26,.92) 90px); }
 .games > h2 { margin: 0 auto 22px; max-width: 980px; font-size: 30px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; max-width: 980px; margin: 0 auto; }
@@ -66,7 +86,7 @@ main a, main button, main .card { pointer-events: auto; }
 
 .fade { position: fixed; inset: 0; z-index: 20; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s .55s; }
 body.leaving .fade { opacity: 1; }
-body.leaving .labels, body.leaving .hero, body.leaving .sound { opacity: 0; transition: opacity .3s; }
+body.leaving .labels, body.leaving .hero, body.leaving .sound, body.leaving .install { opacity: 0; transition: opacity .3s; }
 .loader { background: #07041a; }
 /* A still of the hall shows at once; the live canvas fades in over it when ready. */
 .poster { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #07041a url(/gallery/poster-wide.webp) center / cover no-repeat; transition: opacity .8s; }
