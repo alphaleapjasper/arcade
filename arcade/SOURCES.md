@@ -30,9 +30,31 @@ Prompts, word for word:
 
 `public/pulse/sfx/` (click, whoosh, fever, miss, stamp, fanfare): ElevenLabs Sound Effects, flow `a3jWEMMf8VoLngka5D3J`. The note-hit tick is synthesised in the browser with Web Audio.
 
+## Skyline Rush music and sound effects
+
+Music: `public/racer/music/skyline.mp3`, ElevenLabs Music (flow `lVAswKpUWNyc8V01TWxi`, generation `0xC7jVG9vOZe9nIZPXFd`), one take. It measures 143.55 BPM; the game loops bars 8 to 64. Prompt, word for word:
+
+> Instrumental driving darksynth / outrun at a steady 140 BPM in 4/4: relentless punchy kick, huge gated snare on 2 and 4, fast sixteenth-note pulsing analog bass, aggressive detuned saw lead hook, soaring arpeggios, night-highway racing energy. Clear sections: short drum intro, rising build, big high-speed main theme, short breakdown with arpeggios, bigger final theme, ending that can loop. Constant tempo throughout, loud polished modern production, no vocals.
+
+Effects: `public/racer/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D3J`), one take each:
+
+| File | Generation id | Prompt |
+|---|---|---|
+| `boost.mp3` | `OnAHOS2TSoZkyczBiJHQ` | Futuristic hover car turbo boost: punchy electric whoosh with a rising synth zap and jet roar, short, video game |
+| `crash.mp3` | `9z9x8QzwXSdcufCRmyw7` | Sci-fi hover car crash into a neon barrier: heavy metallic impact with electric shatter and glass crackle, short, video game |
+| `pickup.mp3` | `UbhwUhFNkmqqk5ywpCtT` | Bright short energy cell pickup chime, sparkling synth blip going up, video game collectible, very short |
+| `whoosh.mp3` | `IMpqp72inIiaPsyahuxy` | Fast close pass whoosh of a car zooming past at high speed, airy doppler swoosh, short, video game near miss |
+| `gameover.mp3` | `4t6DjVw6kFhhtvKCKu29` | Video game over sting: descending synthwave power-down with a soft final low hit, short, retro arcade |
+
+The countdown beeps and the engine hum are synthesised in the browser with Web Audio. Everything you see in Skyline Rush (car, road, city, effects) is drawn by code; there are no image or model files.
+
 ## Charge
 
 Art (`art/backdrops`, `art/icons`), the 3D models (`models/pieces.glb`), sounds and music, levels and rules come from this repository's Godot game in `game/charge/` and `game/cores/`; `tools/prepare-assets.mjs` copies them in at build time. See `game/charge/README.md` for where those came from.
+
+## Icons and previews
+
+The app icons (`public/icons/`) are drawn from an SVG in `tools/make-icons.cjs`. The gallery posters and link-preview images are screenshots of the games, taken by `tools/capture-posters.cjs`.
 
 ## Fonts and libraries
 

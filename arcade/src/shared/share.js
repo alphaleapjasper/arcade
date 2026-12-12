@@ -38,7 +38,7 @@ export async function shareScore(opts) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  opts.toast?.(copied ? (blob ? 'Score card saved · link copied' : 'Link copied') : (blob ? 'Score card saved' : 'Sharing is not available here'));
+  (opts.toast || note)(copied ? (blob ? 'Score card saved · link copied' : 'Link copied') : (blob ? 'Score card saved' : 'Sharing is not available here'));
   return 'fallback';
 }
 
@@ -97,4 +97,16 @@ export async function drawCard(opts, url) {
   x.font = font(600, 30);
   x.fillText(url.replace(/^https?:\/\//, '').replace(/\/$/, ''), 70, 560);
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
+}
+
+// A small message at the bottom of the screen, for pages without their own toast.
+function note(msg) {
+  const el = document.createElement('div');
+  el.textContent = msg;
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;padding:10px 18px;'
+    + 'border-radius:999px;background:#1a0f38ee;color:#fff;font:600 15px/1.2 Fredoka,system-ui,sans-serif;box-shadow:0 8px 30px #0008;white-space:nowrap;transition:opacity .4s';
+  document.body.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; }, 2400);
+  setTimeout(() => el.remove(), 2900);
 }

@@ -9,11 +9,10 @@ export const LOOP = { start: FIRST + 32 * BEAT, end: FIRST + 256 * BEAT };
 export const music = new MusicPlayer(audio, 1.0);
 music.level = 0.5;
 
+/** Resolves once the effects are in; the music (3 MB) keeps loading behind the title screen. */
 export function loadSounds() {
-  return Promise.all([
-    ...FILES.map((f) => audio.load(`sfx/${f}.mp3`)),
-    audio.load('music/skyline.mp3'),
-  ]);
+  audio.load('music/skyline.mp3').catch((err) => console.warn('music:', err));
+  return Promise.all(FILES.map((f) => audio.load(`sfx/${f}.mp3`)));
 }
 
 const prefs = { sound: true, music: true, vibrate: true };

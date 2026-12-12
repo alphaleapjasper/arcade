@@ -597,7 +597,6 @@ export class World {
 
   hit(it) {
     this.stats.hits++;
-    this.hitLog = (this.hitLog || []).concat({ s: this.s, x: this.x, v: this.v, it: { type: it.type, e: it.e, x: it.x }, lane: this.autoLane, near: this.course.items.filter((q) => Math.abs(q.e - this.s) < 40 && (q.type === 'barrier' || q.type === 'pod')).map((q) => [q.type, Math.round(q.e), q.x]) }).slice(-5);
     this.setChain(0);
     this.shake = 1;
     this.burst(this.s - 1.6, this.x, 0.6, new THREE.Color(2.4, 1.2, 0.4), 36, 12, { life: 0.6, size: 0.45, g: 16, up: 3 });

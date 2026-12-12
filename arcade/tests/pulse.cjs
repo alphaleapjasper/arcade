@@ -30,7 +30,15 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
       const ok = st.score === 1000000 && miss === 0;
       console.log(`${ok ? 'ok  ' : 'BAD '} ${s.id.padEnd(16)} ${diff.padEnd(6)} score ${st.score} max combo ${st.maxCombo} perfect ${st.counts.perfect} miss ${miss} grade ${r.grade}`);
       if (!ok) fail(`${s.id} ${diff}: not all perfect`);
-      if (s.id === songs[0].id && diff === 'easy') await page.screenshot({ path: path.join(out, 'results.png') });
+      if (s.id === songs[0].id && diff === 'easy') {
+        await page.screenshot({ path: path.join(out, 'results.png') });
+        // Share falls back to copy + download in a headless browser.
+        const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+        await page.click('#r-share');
+        const file = await dl;
+        if (!file) fail('share did not produce a score card');
+        else { await file.saveAs(path.join(out, 'score-card.png')); console.log('     score card saved'); }
+      }
     }
   }
   // Real audio: the song clock must run at the AudioContext's pace.

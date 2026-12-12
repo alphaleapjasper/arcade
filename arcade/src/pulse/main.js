@@ -16,6 +16,7 @@ import { Judge } from './judge.js';
 import { SongClock, SimClock } from './clock.js';
 import { decoderLag, beatTimes } from './chart.js';
 import '../shared/pwa.js';           // offline play and updates (built site only)
+import { shareScore } from '../shared/share.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -431,6 +432,18 @@ function finish() {
   clock.fadeOut(1.5);
 }
 $('r-retry').onclick = () => startPlay();
+$('r-share').onclick = () => {
+  const r = run && run.result;
+  if (!r) return;
+  const what = `${run.song.title} · ${diff[0].toUpperCase() + diff.slice(1)}`;
+  const badge = r.allPerfect ? ' · All Perfect' : r.fullCombo ? ' · Full Combo' : '';
+  shareScore({
+    game: 'Pulse', accent: ['#ff3df2', '#29e7ff'], canvas,
+    big: r.score.toLocaleString(),
+    line: r.failed ? what : `${what} · Grade ${r.grade} · ${(r.accuracy * 100).toFixed(2)}%${badge}`,
+    text: r.failed ? `I played ${what} in Pulse. Free in your browser:` : `I scored ${r.score.toLocaleString()} (grade ${r.grade}) on ${what} in Pulse. Free in your browser:`,
+  });
+};
 $('r-songs').onclick = () => quitToSelect();
 
 // ---------- settings ----------

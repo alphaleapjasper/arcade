@@ -73,6 +73,17 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
       await shot('7-level-2');
     }
 
+    // The win card's Share: falls back to copy + download in a headless browser.
+    await page.evaluate(() => window.chargeStart(3)); await sleep(600); await act('start'); await sleep(900);
+    await page.evaluate(() => window.chargeFinish(true)); await sleep(900);
+    await shot('8-win-card');
+    const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+    await page.click('#w-share');
+    const file = await dl;
+    if (!file) fail(`${name}: share did not produce a score card`);
+    else { await file.saveAs(path.join(out, `${name}-card.png`)); console.log(`${name}: win card shared, score card saved`); }
+    await act('map'); await sleep(500);
+
     // Later levels with every kind of obstacle: holes, ice, stones, sparks, smog.
     for (const n of [45, 100]) {
       await page.evaluate((x) => window.chargeStart(x), n);

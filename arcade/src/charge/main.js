@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { ToneMappingMode } from 'postprocessing';
 import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
+import { shareScore } from '../shared/share.js';
 import { quality } from '../shared/quality.js';
 import { Save, today } from './save.js';
 import { Sfx, Music, Haptics, loadSounds } from './sound.js';
@@ -428,10 +429,20 @@ function onFinished(win) {
     const title = stars === 3 ? 'Perfect!' : stars === 2 ? 'Great job!' : 'You did it!';
     let html = `<p class="kicker">LEVEL ${levelN} COMPLETE</p><h2>${title}</h2>${starsRow(stars)}<p>${left} move${left === 1 ? '' : 's'} to spare · best chain ${g.best}</p>`;
     if (gift) html += `<p class="gold">${gift}</p>`;
+    html += '<button type="button" class="share-link" id="w-share">Share</button>';
     const next = levelN < count();
     const after = (go) => (chests > 0 ? chestCard(chests, go) : go());
-    showCard(html, [['Map', 'ghost', 'map', () => after(showMap)],
+    const card = showCard(html, [['Map', 'ghost', 'map', () => after(showMap)],
       [next ? 'Next level' : 'All done', 'go', 'next', () => after(() => (next ? showLevelCard(levelN + 1) : showMap()))]]);
+    const n = levelN, zone = PALETTES[zoneOf(levelN)]?.name || '';
+    card.querySelector('#w-share').addEventListener('click', () => {
+      clickSound();
+      shareScore({
+        game: 'Charge', accent: ['#ffcf4d', '#ff4d6d'], canvas, toast,
+        big: `Level ${n} ${'★'.repeat(stars)}`, line: `${zone ? zone + ' · ' : ''}${left} move${left === 1 ? '' : 's'} to spare${g.best > 1 ? ` · chain of ${g.best}` : ''}`,
+        text: `I cleared level ${n} of Charge with ${stars} star${stars === 1 ? '' : 's'}. Free in your browser:`,
+      });
+    });
     return;
   }
   const need = Core.left(g);
@@ -607,6 +618,7 @@ Object.assign(window, {
     startLevel(n);
   },
   chargeTap(i) { if (board) { const p = board.cpos(i); board.tapAt(p.x, p.y); } },
+  chargeFinish(win) { if (board) { ended = true; onFinished(!!win); } },        // tests: show the end card now
 });
 
 // ------------------------------------------------------------------ boot
