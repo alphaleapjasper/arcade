@@ -86,6 +86,6 @@ Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite
 2. Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 3. Merge this work into the default branch. `.github/workflows/pages.yml` builds `arcade/` and deploys it on every push there that touches the arcade or Charge's assets. Pushes to other branches only check that it builds.
 
-The site is then at **https://alphaleapjasper.github.io/idea/**.
+The site is then at **https://alphaleapjasper.github.io/arcade/**.
 
 Sources and credits for the music, sound effects and fonts are in [SOURCES.md](SOURCES.md).
