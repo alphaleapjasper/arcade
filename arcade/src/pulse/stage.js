@@ -1,7 +1,13 @@
-// The Pulse 3D world: neon highway with four lanes, gems and hold trails, a retro sun, a beat-
-// synced grid floor, a skyline equalizer, stars, particles and shockwaves. Everything that glows is
+// The Pulse 3D world: a glossy neon highway with four lanes, glass capsule notes and hold trails,
+// barriers, speaker stacks and lighting trusses that move with the beat, a retro sun, a beat-synced
+// grid floor, LED-meter towers, stars, particles and shockwaves. Everything that glows is
 // drawn brighter than 1.0 so the bloom pass picks it up.
 import * as THREE from 'three';
+import { bakeEnvironment } from '../shared/proc/sky.js';
+import {
+  archGeometry, headGeometry, beamGeometry, beamMaterial, cabinetGeometry, coneGeometry, surroundGeometry,
+  barrierGeometry, tubeGeometry, towerMaterial, capsuleGeometry, capsuleMaterial,
+} from './props.js';
 
 export const LANES = 4;
 export const LANE_W = 1.0;
@@ -18,35 +24,48 @@ const roadVert = `
 
 const roadFrag = `
   uniform float uNow, uPeriod, uOffset, uSpeed, uBeat, uFever, uLanes[4];
-  uniform vec3 uA, uB; varying vec3 vW; varying vec2 vUv;
-  float line(float d, float w){ return smoothstep(w, 0.0, abs(d)); }
+  uniform vec3 uA, uB, uSky, uSun; varying vec3 vW; varying vec2 vUv;
+  float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float vn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y); }
+  float aline(float d, float w){ float fw = fwidth(d); return smoothstep(w + fw, max(w - fw, 0.0), abs(d)); }
   void main(){
     float x = vW.x, z = vW.z;
     float dist = clamp(-z / ${FAR.toFixed(1)}, 0.0, 1.0);
-    vec3 col = vec3(0.012, 0.01, 0.03) + mix(uA, uB, 0.5) * 0.025;
-    // lane dividers and edges
+    // dark glossy asphalt that streams toward the camera with the song
+    vec2 ap = vec2(x, z - uNow * uSpeed);
+    float grain = vn(ap * 9.0) * 0.6 + vn(ap * 31.0) * 0.4;
+    float fadeGrain = 1.0 - smoothstep(4.0, 30.0, -z);
+    vec3 col = vec3(0.018, 0.016, 0.03) * (0.75 + 0.5 * grain * fadeGrain + 0.25 * (1.0 - fadeGrain));
+    // wet reflections: the sun down the middle, the sky toward the horizon, the neon rails at the edges
+    float wob = 0.8 + 0.4 * vn(vec2(x * 3.0, (z - uNow * uSpeed) * 0.6));
+    col += uSun * exp(-x * x * 0.7) * smoothstep(0.05, 0.9, dist) * 0.32 * wob;
+    col += uSky * smoothstep(0.2, 1.0, dist) * 0.5;
+    col += uA * exp(-pow(x + ${(LANES * LANE_W / 2).toFixed(2)}, 2.0) * 9.0) * 0.18 * wob;
+    col += uB * exp(-pow(x - ${(LANES * LANE_W / 2).toFixed(2)}, 2.0) * 9.0) * 0.18 * wob;
+    // lane dividers and edges, crisp at any distance
     float lanes = 0.0;
     for (int i = 0; i <= 4; i++) {
       float lx = (float(i) - 2.0) * ${LANE_W.toFixed(2)};
-      float edge = (i == 0 || i == 4) ? 1.0 : 0.0;
-      lanes += line(x - lx, edge > 0.5 ? 0.05 : 0.018) * (edge > 0.5 ? 2.2 : 0.9);
+      bool edge = (i == 0 || i == 4);
+      lanes += aline(x - lx, edge ? 0.035 : 0.012) * (edge ? 2.0 : 0.8);
     }
     vec3 laneCol = mix(uA, uB, smoothstep(-2.0, 2.0, x));
-    col += laneCol * lanes * 1.3;
+    col += laneCol * lanes * 1.2;
     // beat lines rolling toward the camera, exactly on the song's beats
     float songT = uNow + (-z) / uSpeed;
     float ph = (songT - uOffset) / uPeriod;
-    float beatLine = line(fract(ph + 0.5) - 0.5, 0.035 / max(0.2, uPeriod * uSpeed) * 4.0);
+    float beatLine = aline((fract(ph + 0.5) - 0.5) * uPeriod * uSpeed, 0.03);
     float bar = step(0.5, 1.0 - abs(mod(floor(ph + 0.5), 4.0)));
-    col += laneCol * beatLine * (0.35 + 0.65 * bar) * (0.7 + uBeat * 0.8);
+    col += laneCol * beatLine * (0.3 + 0.7 * bar) * (0.6 + uBeat * 0.8);
     // pressed lanes light up from the hit line
     int li = int(clamp(floor(x / ${LANE_W.toFixed(2)} + 2.0), 0.0, 3.0));
     float press = uLanes[li];
-    col += laneCol * press * exp(z * 0.18) * 0.9;
-    // fever: a sweeping rainbow
+    col += laneCol * press * exp(z * 0.18) * 0.8;
+    // fever: a sweeping rainbow along the beat lines
     vec3 rb = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + ph * 0.25 + x * 0.08));
-    col += rb * uFever * (0.12 + beatLine * 0.6);
-    col *= 1.0 - dist * 0.85;
+    col += rb * uFever * (0.05 + beatLine * 0.6);
+    col *= 1.0 - dist * 0.7;
     gl_FragColor = vec4(col, 1.0);
   }`;
 
@@ -62,7 +81,7 @@ const floorFrag = `
     float ph = (uNow - uOffset) / uPeriod;
     vec3 rb = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + ph * 0.25 + vW.z * 0.01));
     c = mix(c, rb * 1.4, uFever * 0.7);
-    vec3 col = uSky * 0.35 + c * grid * fade * (0.9 + uBeat * 1.6);
+    vec3 col = uSky * 0.35 + c * grid * fade * (0.55 + uBeat * 1.2);
     float horizon = smoothstep(-160.0, -60.0, vW.z);
     gl_FragColor = vec4(mix(uSky * 0.9, col, horizon), 1.0);
   }`;
@@ -89,28 +108,6 @@ const sunFrag = `
     float glow = exp(-max(0.0, r - 1.0) * 6.0) * 0.6;
     float a = disc * bands;
     gl_FragColor = vec4(col * (a * (1.0 + uBeat * 0.5)) + uSun * glow * (0.6 + uBeat), max(a, glow));
-  }`;
-
-const gemVert = `
-  varying vec3 vN; varying vec3 vColor; varying vec3 vP; varying float vDist;
-  void main(){
-    vColor = instanceColor;
-    vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
-    vP = position; vDist = -w.z;
-    vN = normalize(mat3(modelMatrix * instanceMatrix) * normal);
-    gl_Position = projectionMatrix * viewMatrix * w;
-  }`;
-
-const gemFrag = `
-  varying vec3 vN; varying vec3 vColor; varying vec3 vP; varying float vDist;
-  void main(){
-    vec3 n = normalize(vN);
-    float top = max(0.0, n.y);
-    float rim = 1.0 - abs(n.y);
-    vec3 col = vColor * (0.35 + top * 0.55) + vec3(1.0) * pow(top, 12.0) * 0.25;
-    col += vColor * rim * 1.15;
-    float fade = 1.0 - smoothstep(${(FAR * 0.75).toFixed(1)}, ${FAR.toFixed(1)}, vDist);
-    gl_FragColor = vec4(col * fade, fade);
   }`;
 
 const trailVert = `
@@ -151,21 +148,6 @@ const particleFrag = `
     gl_FragColor = vec4(vC.rgb * a * vC.a * 2.2, a * vC.a);
   }`;
 
-function roundedGem() {
-  const w = 0.78, d = 0.3, r = 0.11;
-  const s = new THREE.Shape();
-  s.moveTo(-w / 2 + r, -d / 2);
-  s.lineTo(w / 2 - r, -d / 2); s.quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + r);
-  s.lineTo(w / 2, d / 2 - r); s.quadraticCurveTo(w / 2, d / 2, w / 2 - r, d / 2);
-  s.lineTo(-w / 2 + r, d / 2); s.quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - r);
-  s.lineTo(-w / 2, -d / 2 + r); s.quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 3, curveSegments: 6 });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, 0.08, 0);
-  g.computeVertexNormals();
-  return g;
-}
-
 export class Stage {
   constructor(renderer) {
     this.renderer = renderer;
@@ -182,6 +164,15 @@ export class Stage {
     this.shake = 0;
     this.spectrum = new Float32Array(64);
     this._build();
+    // Additive glows add colour only: letting them pile up alpha as well darkens them in post.
+    this.scene.traverse((o) => {
+      const m = o.material;
+      if (!m || m.blending !== THREE.AdditiveBlending) return;
+      Object.assign(m, {
+        blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      });
+    });
   }
 
   _uniforms() {
@@ -234,14 +225,24 @@ export class Stage {
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0, -(FAR + 40) / 2 + 26);
     S.add(road);
-    // side rails
-    this.rails = [];
+    // barriers along both edges, a neon tube on each
+    const RL = FAR + 40, RZ = -(FAR + 40) / 2 + 26;
+    this.metal = new THREE.MeshStandardMaterial({ color: 0x2a2c36, metalness: 0.85, roughness: 0.3 });
+    const walls = barrierGeometry(RL);
     for (const side of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, FAR + 40), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      rail.position.set(side * (ROAD_W / 2 + 0.03), 0.04, -(FAR + 40) / 2 + 26);
+      const w = new THREE.Mesh(walls, this.metal);
+      w.position.set(side * (ROAD_W / 2 + 0.16), 0, RZ);
+      S.add(w);
+    }
+    this.rails = [];
+    const tube = tubeGeometry(RL);
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      rail.position.set(side * (ROAD_W / 2 + 0.16), 0, RZ);
       S.add(rail);
       this.rails.push(rail);
     }
+    this._buildRig(S);
     // hit line and receptors
     this.hitLine = new THREE.Mesh(new THREE.BoxGeometry(ROAD_W, 0.03, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff }));
     this.hitLine.position.set(0, 0.03, 0);
@@ -269,8 +270,7 @@ export class Stage {
       this.receptors.push({ group: g, ring, fill, beam, flash: 0 });
     }
     // notes
-    const gemMat = new THREE.ShaderMaterial({ vertexShader: gemVert, fragmentShader: gemFrag, transparent: true });
-    this.gems = new THREE.InstancedMesh(roundedGem(), gemMat, 512);
+    this.gems = new THREE.InstancedMesh(capsuleGeometry(), capsuleMaterial(FAR), 512);
     this.gems.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(512 * 3), 3);
     this.gems.frustumCulled = false;
     this.gems.count = 0;
@@ -285,20 +285,24 @@ export class Stage {
     this.trails.frustumCulled = false;
     this.trails.count = 0;
     S.add(this.trails);
-    // skyline equalizer
+    // LED-meter towers: the skyline is the song's spectrum
     const barGeo = new THREE.BoxGeometry(1, 1, 1);
     barGeo.translate(0, 0.5, 0);
-    this.bars = new THREE.InstancedMesh(barGeo, new THREE.ShaderMaterial({
-      vertexShader: 'varying vec3 vColor; varying float vY; varying float vD; void main(){ vColor = instanceColor; vec4 w = modelMatrix * instanceMatrix * vec4(position,1.0); vY = position.y; vD = -w.z; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: 'varying vec3 vColor; varying float vY; varying float vD; void main(){ float top = smoothstep(0.96, 1.0, vY); float edge = 0.04; vec3 c = vColor * 0.06 + vColor * top * 3.0; c += vColor * 0.5 * step(0.8, fract(vY * 9.0)) * 0.25; c *= exp(-max(0.0, vD - 20.0) * 0.01); gl_FragColor = vec4(c, 1.0); }',
-    }), 64);
+    this.levels = new Float32Array(64);
+    barGeo.setAttribute('aLevel', new THREE.InstancedBufferAttribute(this.levels, 1).setUsage(THREE.DynamicDrawUsage));
+    this.bars = new THREE.InstancedMesh(barGeo, towerMaterial(), 64);
     this.bars.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3);
     this.barBase = [];
+    const m4 = new THREE.Matrix4();
     for (let i = 0; i < 64; i++) {
       const side = i % 2 ? 1 : -1, k = i >> 1;
-      const x = side * (7.5 + (k % 4) * 3.2 + Math.random() * 1.2);
-      const z = -12 - Math.floor(k / 4) * 9 - Math.random() * 3;
-      this.barBase.push({ x, z, w: 1.6 + Math.random() * 1.2, bin: 2 + ((k * 7) % 40), h: 1.5 + Math.random() * 4 });
+      const x = side * (9.5 + (k % 4) * 3.6 + Math.random() * 1.2);
+      const z = -14 - Math.floor(k / 4) * 9 - Math.random() * 3;
+      const b = { x, z, w: 1.6 + Math.random() * 1.2, bin: 2 + ((k * 7) % 40), h: 1.5 + Math.random() * 4 };
+      b.H = b.h + 3.5;
+      this.barBase.push(b);
+      m4.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(b.w, b.H, b.w));
+      this.bars.setMatrixAt(i, m4);
     }
     S.add(this.bars);
     // particles
@@ -318,11 +322,25 @@ export class Stage {
     this.particles.frustumCulled = false;
     S.add(this.particles);
     this.pNext = 0;
-    // shockwave rings
+    // shockwave rings: a soft bright edge with a faint fill, expanding and fading
     this.rings = [];
+    const ringGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     for (let i = 0; i < 12; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.36, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      m.rotation.x = -Math.PI / 2;
+      const m = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({
+        uniforms: { uT: { value: 1 }, uC: { value: new THREE.Color() } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `uniform float uT; uniform vec3 uC; varying vec2 vUv;
+          void main(){
+            float r = length(vUv * 2.0 - 1.0);
+            float R = 0.25 + 0.7 * (1.0 - pow(1.0 - uT, 2.0)), w = 0.025 + 0.06 * uT;
+            float edge = exp(-pow((r - R) / w, 2.0));
+            float fill = smoothstep(R, 0.0, r) * 0.18;
+            float a = (edge + fill) * (1.0 - uT) * smoothstep(1.0, 0.95, r);
+            gl_FragColor = vec4(uC * a * 1.6, a);
+          }`,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      m.scale.setScalar(1.25);
       m.visible = false;
       S.add(m);
       this.rings.push({ m, t: 1 });
@@ -331,11 +349,69 @@ export class Stage {
     this.emblem = new THREE.Group();
     this.emblem.position.set(0, 3.1, -7);
     S.add(this.emblem);
-    S.add(new THREE.HemisphereLight(0xbfd8ff, 0x220033, 1.2));
+    S.add(new THREE.HemisphereLight(0xbfd8ff, 0x220033, 0.8));
     const key = new THREE.PointLight(0xffffff, 60, 40);
     key.position.set(3, 7, -2);
     S.add(key);
+    this.envCache = new Map();
     this.setTheme(this.theme);
+  }
+
+  // Speaker stacks beside the road and lighting trusses over it (moving with the song).
+  _buildRig(S) {
+    const dark = new THREE.MeshStandardMaterial({ color: 0x15151c, metalness: 0.3, roughness: 0.55 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x0c0c10, metalness: 0.1, roughness: 0.7, side: THREE.DoubleSide });
+    this.rigMats = [dark, rubber];
+    // speakers: two stacks a side, 2 x 3 cabinets each
+    this.cabs = [];
+    for (const side of [-1, 1]) for (const z0 of [-9, -27]) {
+      const x0 = side * (ROAD_W / 2 + 2.6), ry = side * -0.55;
+      for (let c = 0; c < 2; c++) for (let r = 0; r < 3; r++) {
+        const local = new THREE.Vector3((c - 0.5) * 1.22, 0.56 + r * 1.02, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+        this.cabs.push({ p: new THREE.Vector3(x0 + local.x, local.y, z0 + local.z), ry, k: this.cabs.length });
+      }
+    }
+    const n = this.cabs.length, m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    this.cabMesh = new THREE.InstancedMesh(cabinetGeometry(), dark, n);
+    this.coneMesh = new THREE.InstancedMesh(coneGeometry(), rubber, n);
+    this.surMesh = new THREE.InstancedMesh(surroundGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+    this.cabs.forEach((c, i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.ry);
+      m.compose(c.p, q, one);
+      this.cabMesh.setMatrixAt(i, m); this.coneMesh.setMatrixAt(i, m); this.surMesh.setMatrixAt(i, m);
+      c.q = q.clone();
+    });
+    this.coneMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.surMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    S.add(this.cabMesh, this.coneMesh, this.surMesh);
+    // trusses
+    this.ARCHES = 4; this.ARCH_GAP = 28; this.ARCH_H = 4.6;
+    const span = ROAD_W + 1.6;
+    this.archMesh = new THREE.InstancedMesh(archGeometry(span, this.ARCH_H), this.metal, this.ARCHES);
+    this.archMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.archMesh.frustumCulled = false;
+    const H = this.ARCHES * 4;
+    this.headMesh = new THREE.InstancedMesh(headGeometry(), dark, H);
+    this.beamMesh = new THREE.InstancedMesh(beamGeometry(), beamMaterial(), H);
+    this.beamMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(H * 3), 3);
+    for (const im of [this.headMesh, this.beamMesh]) { im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; }
+    S.add(this.archMesh, this.headMesh, this.beamMesh);
+  }
+
+  _envFor(t) {
+    const key = ['a', 'b', 'sky', 'sun'].map((k) => t[k].getHexString()).join();
+    if (!this.envCache.has(key)) {
+      const hex = (c) => '#' + c.getHexString();
+      this.envCache.set(key, bakeEnvironment(this.renderer, {
+        zenith: hex(t.sky), horizon: hex(t.sky.clone().lerp(t.sun, 0.35)), ground: '#050308', sunColor: hex(t.sun),
+        sunDir: [0, 0.12, -1], clouds: 0, stars: 0, haze: 0.2,
+      }, { panels: [
+        { pos: [-7, 3, -3], size: [3, 6], color: hex(t.a), intensity: 3 },
+        { pos: [7, 3, -3], size: [3, 6], color: hex(t.b), intensity: 3 },
+        { pos: [0, 9, 2], size: [8, 2], color: '#ffffff', intensity: 1.5 },
+      ] }));
+    }
+    return this.envCache.get(key);
   }
 
   setTheme(t) {
@@ -354,6 +430,12 @@ export class Stage {
       this.bars.setColorAt(i, c);
     }
     this.bars.instanceColor.needsUpdate = true;
+    const c = new THREE.Color();
+    this.cabs.forEach((cab, i) => this.surMesh.setColorAt(i, c.copy(i % 2 ? this.theme.a : this.theme.b).multiplyScalar(2)));
+    this.surMesh.instanceColor.needsUpdate = true;
+    for (let i = 0; i < this.ARCHES * 4; i++) this.beamMesh.setColorAt(i, (i % 2 ? this.theme.a : this.theme.b));
+    this.beamMesh.instanceColor.needsUpdate = true;
+    if (this.renderer) { try { this.scene.environment = this._envFor(this.theme); } catch { /* lit without reflections */ } }
   }
 
   laneColor(l) { return l === 0 || l === 3 ? this.theme.a : this.theme.b; }
@@ -475,7 +557,7 @@ export class Stage {
     ring.t = 0;
     ring.m.visible = true;
     ring.m.position.set(laneX(lane), 0.06, 0);
-    ring.m.material.color.setRGB(r * 2, g * 2, b * 2);
+    ring.m.material.uniforms.uC.value.setRGB(r, g, b);
   }
 
   sparkle(lane) {
@@ -512,6 +594,48 @@ export class Stage {
   /**
    * t: song time used for drawing; notes: Judge notes; dt: frame seconds; holdingLanes: lanes held.
    */
+  _updateRig(dt, t) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), scl = new THREE.Vector3(1, 1, 1);
+    // speaker cones push out on the beat (low bins drive the bottom row harder)
+    const low = (this.spectrum[2] || 0) + (this.spectrum[4] || 0);
+    for (const c of this.cabs) {
+      const k = 1 + (this.beat * 0.55 + low * 0.2) * (c.k % 3 === 0 ? 1.2 : 0.8);
+      scl.set(1, 1, k);
+      m.compose(c.p, c.q, scl);
+      this.coneMesh.setMatrixAt(c.k, m);
+    }
+    this.coneMesh.instanceMatrix.needsUpdate = true;
+    // trusses roll toward the camera with the song; heads sweep their beams across the road
+    const loop = this.ARCHES * this.ARCH_GAP, travel = (t || 0) * this.speed;
+    const span = ROAD_W + 1.6;
+    for (let a = 0; a < this.ARCHES; a++) {
+      const z = 14 - ((((a * this.ARCH_GAP - travel) % loop) + loop) % loop);
+      const grow = THREE.MathUtils.smoothstep(z, 14 - loop, 14 - loop + 10);
+      pos.set(0, 0, z); scl.set(1, grow, 1); q.identity();
+      m.compose(pos, q, scl);
+      this.archMesh.setMatrixAt(a, m);
+      for (let h = 0; h < 4; h++) {
+        const i = a * 4 + h, x = (h - 1.5) * (span / 4.6);
+        const sw = Math.sin(this.time * (0.7 + 0.13 * h) + a * 1.9 + h) * 0.42 + (h - 1.5) * -0.12;
+        const tilt = 0.35 + Math.sin(this.time * 0.5 + i) * 0.2;
+        e.set(-tilt, 0, sw);
+        q.setFromEuler(e);
+        pos.set(x, (this.ARCH_H - 0.2) * grow, z);
+        scl.set(1, 1, 1);
+        m.compose(pos, q, scl);
+        this.headMesh.setMatrixAt(i, m);
+        const L = 8 * grow, r = 1.2 + this.beat * 0.25;
+        pos.y -= 0.55 * grow;
+        scl.set(r, L, r);
+        m.compose(pos, q, scl);
+        this.beamMesh.setMatrixAt(i, m);
+      }
+    }
+    for (const im of [this.archMesh, this.headMesh, this.beamMesh]) im.instanceMatrix.needsUpdate = true;
+    this.beamMesh.material.uniforms.uBeat.value = this.beat + this.fever * 0.5;
+    this.gems.material.uniforms.uTime.value = this.time;
+  }
+
   update(dt, t, notes, audioSpectrum) {
     this.time += dt;
     const u = this.u;
@@ -594,16 +718,17 @@ export class Stage {
     if (this.gems.instanceColor) this.gems.instanceColor.needsUpdate = true;
     this.trails.instanceMatrix.needsUpdate = true;
     if (this.trails.instanceColor) this.trails.instanceColor.needsUpdate = true;
-    // equalizer bars
+    // LED towers show the spectrum
     if (audioSpectrum) this.spectrum.set(audioSpectrum);
     for (let i = 0; i < 64; i++) {
       const b = this.barBase[i];
       const v = this.spectrum[b.bin] || 0;
-      const h = b.h + v * v * 11 + this.beat * 0.6;
-      pos.set(b.x, 0, b.z); scl.set(b.w, h, b.w); m.compose(pos, q, scl);
-      this.bars.setMatrixAt(i, m);
+      const target = Math.min(1, (b.h * 0.5 + v * v * 11 + this.beat * 0.6) / b.H);
+      this.levels[i] += (target - this.levels[i]) * Math.min(1, dt * (target > this.levels[i] ? 30 : 6));
     }
-    this.bars.instanceMatrix.needsUpdate = true;
+    this.bars.geometry.attributes.aLevel.needsUpdate = true;
+    this.bars.material.uniforms.uBeat.value = this.beat;
+    this._updateRig(dt, t);
     // particles
     for (let i = 0; i < PARTICLES; i++) {
       if (this.pLife[i] <= 0) { this.pCol[i * 4 + 3] = 0; continue; }
@@ -620,10 +745,8 @@ export class Stage {
     pg.attributes.aSize.needsUpdate = true;
     for (const r of this.rings) {
       if (r.t >= 1) { r.m.visible = false; continue; }
-      r.t += dt * 2.6;
-      const s = 1 + r.t * 1.5;
-      r.m.scale.set(s, s, s);
-      r.m.material.opacity = (1 - r.t) * 0.9;
+      r.t = Math.min(1, r.t + dt * 2.6);
+      r.m.material.uniforms.uT.value = r.t;
     }
     this.stars.material.opacity = 0.55 + this.beat * 0.3;
     this.applyCamera();

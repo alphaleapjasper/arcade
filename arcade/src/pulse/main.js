@@ -33,6 +33,7 @@ const prefs = load('pulse.prefs', { song: 0, diff: 'normal', played: 0 });
 const canvas = $('stage');
 const renderer = makeRenderer(canvas);
 const stage = new Stage(renderer);
+window.pulseStage = stage;          // tests and screenshots look at the 3D stage
 const post = makeComposer(renderer, stage.scene, stage.camera, { bloom: { intensity: 1.55, threshold: 0.62, radius: 0.78 }, vignette: 0.5, noise: 0.05 });
 
 function resize() {
