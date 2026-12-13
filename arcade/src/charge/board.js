@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Core, PIECES } from './levels.js';
-import { ORB_R, geo, col, lighten, darken, tileMaterial, sharedMat } from './look.js';
+import { ORB_R, geo, col, lighten, darken, tileMaterial, frameMaterial, sharedMat } from './look.js';
 import { Piece } from './piece.js';
 import { Sfx, Haptics } from './sound.js';
 
@@ -79,10 +79,11 @@ export class Board {
 
   body() {
     const g = this.g, tile = this.tile;
-    const light = tileMaterial(lighten(tile, 0.16));
-    const dark = tileMaterial(lighten(tile, 0.04));
+    const bandHex = '#' + this.band.getHexString();
+    const light = tileMaterial(lighten(tile, 0.16), bandHex, this.ox, this.oz);
+    const dark = tileMaterial(lighten(tile, 0.04), bandHex, this.ox, this.oz);
     const slab = new THREE.MeshStandardMaterial({ color: darken(tile, 0.35), roughness: 0.6 });
-    const frame = new THREE.MeshPhysicalMaterial({ color: lighten(tile, 0.5), vertexColors: true, metalness: 0.35, roughness: 0.3, clearcoat: 0.6, envMapIntensity: 1 });
+    const frame = frameMaterial(lighten(tile, 0.55), bandHex);
     this.mats = [light, dark, slab, frame];
     const body = new THREE.Group();
     this.root.add(body);
@@ -237,7 +238,7 @@ export class Board {
     };
     m.customProgramCacheKey = () => 'shard';
     this.mats.push(m);
-    const mesh = new THREE.InstancedMesh(geo('pip'), m, MAX_SHARDS);
+    const mesh = new THREE.InstancedMesh(geo('shard'), m, MAX_SHARDS);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.setColorAt(0, new THREE.Color());
     mesh.frustumCulled = false;

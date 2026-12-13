@@ -12,21 +12,23 @@ import { quality } from '../shared/quality.js';
 import { Save, today } from './save.js';
 import { Sfx, Music, Haptics, loadSounds } from './sound.js';
 import { PALETTES, CARDS, getLevel, palette, zoneOf, count, Core } from './levels.js';
-import { loadMeshes, TIME, zoneEnvironment } from './look.js';
+import { loadMeshes, TIME, zoneEnvironment, renderGemIcons } from './look.js';
+import { makeBackdrop } from './backdrop.js';
 import { Board } from './board.js';
 import { Fx } from './fx.js';
 import '../shared/pwa.js';           // offline play and updates (built site only)
 
 const $ = (s) => document.querySelector(s);
 const TIPS = {
-  1: 'Tap an orb to add a charge. The dots show how full it is.',
-  2: 'At 4 charges an orb bursts and charges its neighbours. Tap orbs with 3 dots.',
+  1: 'Tap a gem to add a charge. The dots show how full it is.',
+  2: 'At 4 charges a gem bursts and charges its neighbours. Tap gems with 3 dots.',
   3: 'Set off 6 in one chain for a Nova, 10 for a Prism.',
 };
 const BOOSTERS = ['hammer', 'surge', 'prism'];
-const BOOSTER_TIPS = { hammer: 'Tap any piece to smash it. No move used.', surge: 'Tap a spot to add a charge to everything around it.', prism: 'Tap an orb to turn it into a Prism.' };
+const BOOSTER_TIPS = { hammer: 'Tap any piece to smash it. No move used.', surge: 'Tap a spot to add a charge to everything around it.', prism: 'Tap a gem to turn it into a Prism.' };
 const ICON = (k) => `icons/${k}.png`;
-const goalIcon = (k) => ICON('piece_' + k);
+let gemIcons = [];
+const goalIcon = (k) => gemIcons[k] || ICON('piece_' + k);
 const SVG_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 // ------------------------------------------------------------------ renderer
@@ -44,84 +46,8 @@ const post = makeComposer(renderer, scene, camera, {
 scene.environmentIntensity = 0.6;
 const fx = new Fx($('#fx'));
 
-// The zone picture behind everything, crossfading when the zone changes, with glowing motes.
-const backdrop = (() => {
-  const loader = new THREE.TextureLoader();
-  const tex = new Map();
-  const get = (z) => {
-    if (!tex.has(z)) {
-      const t = loader.load(`backdrops/${PALETTES[z].key}.jpg`, (t2) => { t2.userData.ready = true; });
-      t.colorSpace = THREE.SRGBColorSpace;
-      tex.set(z, t);
-    }
-    return tex.get(z);
-  };
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { a: { value: null }, b: { value: null }, mixK: { value: 1 }, aspect: { value: 1 }, imgA: { value: 0.5625 }, dim: { value: 1 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy * 2.0, 1.0, 1.0); }',
-    fragmentShader: `
-      uniform sampler2D a, b; uniform float mixK, aspect, imgA, dim; varying vec2 vUv;
-      vec2 cover(vec2 uv) { vec2 s = aspect > imgA ? vec2(1.0, imgA / aspect) : vec2(aspect / imgA, 1.0); return (uv - 0.5) * s + 0.5; }
-      void main() {
-        vec2 uv = cover(vUv);
-        vec3 ca = texture2D(a, uv).rgb, cb = texture2D(b, uv).rgb;
-        gl_FragColor = vec4(mix(ca, cb, mixK) * dim, 1.0);
-      }`,
-    depthTest: false, depthWrite: false,
-  });
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-  quad.frustumCulled = false;
-  quad.renderOrder = -10;
-  scene.add(quad);
-  // motes
-  const N = 30, pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { pos[i * 3] = Math.random() * 2 - 1; pos[i * 3 + 1] = Math.random(); pos[i * 3 + 2] = 0.25 + Math.random() * 0.75; }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const motes = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { uTime: TIME, tint: { value: new THREE.Color('#ff8a5c') }, px: { value: 1 } },
-    vertexShader: `
-      uniform float uTime, px; varying float vA;
-      void main() {
-        float sp = 0.018 + 0.03 * fract(position.x * 7.31);
-        float y = fract(position.y + uTime * sp);
-        float x = position.x + 0.05 * sin(uTime * 0.3 + position.y * 9.0);
-        vA = smoothstep(0.0, 0.2, y) * (1.0 - smoothstep(0.75, 1.0, y)) * 0.6;
-        gl_Position = vec4(x, y * 2.2 - 1.1, 0.999, 1.0);
-        gl_PointSize = position.z * 26.0 * px;
-      }`,
-    fragmentShader: `
-      uniform vec3 tint; varying float vA;
-      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = exp(-d * d * 3.5) * vA; gl_FragColor = vec4(tint * a * 1.6, a); }`,
-    transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-  }));
-  motes.frustumCulled = false;
-  motes.renderOrder = -9;
-  scene.add(motes);
-  let zone = -1, fading = 0;
-  return {
-    preload: (z) => new Promise((ok) => { const t = get(z); if (t.userData.ready) ok(); else loader.load(`backdrops/${PALETTES[z].key}.jpg`, () => ok(), undefined, () => ok()); }),
-    show(z, animate = true) {
-      motes.material.uniforms.tint.value.set(PALETTES[z].band).lerp(new THREE.Color(1, 1, 1), 0.3);
-      if (z === zone) return;
-      const t = get(z);
-      if (zone < 0 || !animate) { mat.uniforms.a.value = t; mat.uniforms.b.value = t; mat.uniforms.mixK.value = 1; fading = 0; }
-      else { mat.uniforms.a.value = mat.uniforms.b.value; mat.uniforms.b.value = t; mat.uniforms.mixK.value = 0; fading = 1; }
-      zone = z;
-      document.querySelector('meta[name=theme-color]').content = PALETTES[z].top;
-    },
-    resize(w, h) {
-      mat.uniforms.aspect.value = w / h;
-      motes.material.uniforms.px.value = renderer.getPixelRatio() * Math.min(1.4, Math.max(0.7, w / 700));
-    },
-    update(dt) {
-      if (fading && mat.uniforms.b.value.userData.ready) { mat.uniforms.mixK.value = Math.min(1, mat.uniforms.mixK.value + dt / 0.6); if (mat.uniforms.mixK.value >= 1) fading = 0; }
-      const img = mat.uniforms.b.value?.image;
-      if (img && img.width) mat.uniforms.imgA.value = img.width / img.height;
-    },
-    dim(v) { mat.uniforms.dim.value = v; },
-  };
-})();
+// The zone scene behind everything, painted by a shader, crossfading when the zone changes.
+const backdrop = makeBackdrop(scene, renderer, { themeColor: true });
 
 // ------------------------------------------------------------------ state
 let screen = 'loading';
@@ -332,7 +258,7 @@ function startLevel(n) {
         const key = 'special_' + kind;
         if (!Save.seen(key)) {
           Save.markSeen(key);
-          toast(kind === 'nova' ? 'Nova! Tap it to clear its row and column.' : 'Prism! Tap it to burst every orb of its colour.');
+          toast(kind === 'nova' ? 'Nova! Tap it to clear its row and column.' : 'Prism! Tap it to burst every gem of its colour.');
         }
       },
       callout: (chain) => { if (chain >= 14) post.setChroma(Math.min(10, chain * 0.35)); },
@@ -627,7 +553,7 @@ async function boot() {
   let done = 0;
   const step = (p) => p.then((v) => { done++; bar.style.width = `${done / 3 * 100}%`; return v; });
   await Promise.all([
-    step(loadMeshes('models/pieces.glb')),
+    step(loadMeshes()),
     step(loadSounds().catch(() => {})),
     step(backdrop.preload(zoneOf(Save.unlocked()))),
   ]);
@@ -638,6 +564,7 @@ async function boot() {
   const warm = new Board(getLevel(41), 1, PALETTES[0], fx, camera, { shadows: quality.tier >= 1 });
   scene.add(warm.root);
   scene.environment = zoneEnvironment(renderer, PALETTES[0].tile, PALETTES[0].band);
+  try { gemIcons = renderGemIcons(renderer, scene.environment); } catch { /* keep the picture files */ }
   warm.fit({ x: 0, y: 0, w: window.innerWidth, h: window.innerHeight }, window.innerWidth, window.innerHeight);
   try { renderer.compile(scene, camera); } catch { /* fine: compiled on first use */ }
   warm.dispose();

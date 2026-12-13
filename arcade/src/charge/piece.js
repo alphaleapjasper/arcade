@@ -47,10 +47,10 @@ export class Piece {
 
   add(parent, name, mat, pos) {
     // Symbols and charge dots are drawn instanced by the board: here they are only placeholders.
-    if (name === 'pip' || name.startsWith('glyph')) {
+    if (name === 'pip') {
       const mk = new THREE.Object3D();
       mk.userData.geo = name;
-      mk.userData.mat = name === 'pip' ? 'pip_off' : 'glyph';
+      mk.userData.mat = 'pip_off';
       if (pos) mk.position.copy(pos);
       parent.add(mk);
       this.marks.push(mk);
@@ -85,24 +85,19 @@ export class Piece {
         this.mat = gemMaterial(PIECES[c][1], 0.85, 0.45);
         this.spin = new THREE.Group();
         center.add(this.spin);
-        const gem = this.add(this.spin, 'prism', this.mat, new THREE.Vector3(0, -0.42, 0));
-        gem.scale.setScalar(1.15);
-        gem.castShadow = shadow;
+        this.add(this.spin, 'prism', this.mat).castShadow = shadow;
         hu.uTint.value.setRGB(1, 1, 1);
       } else {
         this.mat = orbMaterial(c);
         this.mat.userData.u.uSpecial.value = s;
-        this.add(center, 'orb', this.mat).castShadow = shadow;
+        // the gem lies on its back and leans toward the camera, so its cut and shape read clearly
         const face = new THREE.Group();
-        face.rotation.x = this.board.faceTilt;   // the symbol and dots lean toward the camera
+        face.rotation.x = this.board.faceTilt;
         center.add(face);
+        this.add(face, s === 1 ? 'brilliant' : 'gem' + c, this.mat).castShadow = shadow;
         if (s === 0) {
-          const g = this.add(face, 'glyph' + c, sharedMat('glyph'));
-          g.rotation.x = -0.12;
           for (let i = 0; i < 3; i++) {
-            const th = 0.98, ph = (i - 1) * 0.36;
-            const dir = new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
-            this.pips.push(this.add(face, 'pip', sharedMat('pip_off'), dir.multiplyScalar(ORB_R + 0.012)));
+            this.pips.push(this.add(face, 'pip', sharedMat('pip_off'), new THREE.Vector3((i - 1) * 0.15, -0.02, 0.43)));
           }
         } else {
           this.ring = this.add(center, 'nova_ring', sharedMat('nova'));
@@ -132,9 +127,7 @@ export class Piece {
       this.spin = new THREE.Group();
       this.spin.position.y = ORB_R;
       this.body.add(this.spin);
-      const sp = this.add(this.spin, 'spark', this.mat, new THREE.Vector3(0, -0.42, 0));
-      sp.scale.setScalar(1.15);
-      sp.castShadow = shadow;
+      this.add(this.spin, 'spark', this.mat).castShadow = shadow;
       hu.uTint.value.set('#ffb52e');
     } else {
       this.mat = smogMaterial(seed);

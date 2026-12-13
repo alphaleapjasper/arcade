@@ -92,7 +92,7 @@ The menu ticks are synthesised in the browser with Web Audio. The towers, creatu
 
 ## Charge
 
-Art (`art/backdrops`, `art/icons`), the 3D models (`models/pieces.glb`), sounds and music, levels and rules come from this repository's Godot game in `game/charge/` and `game/cores/`; `tools/prepare-assets.mjs` copies them in at build time. See `game/charge/README.md` for where those came from.
+The web version's gems, board, stones, ice, smog and zone backdrops are built in code (`src/charge/meshes.js`, `src/charge/backdrop.js`). The UI icons (`art/icons`), sounds and music, levels and rules come from this repository's Godot game in `game/charge/` and `game/cores/`; `tools/prepare-assets.mjs` copies them in at build time. See `game/charge/README.md` for where those came from.
 
 ## Icons and previews
 

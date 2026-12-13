@@ -117,4 +117,6 @@ Nothing visual is downloaded: every game builds its look at load time from the k
 - `shapes.js` makes bevelled parts, lathes, rocks, trees and instanced grass with wind.
 - `fx.js` provides particles, ribbon trails, shockwaves, fireballs, scorch decals and pooled flash lights.
 
+Charge adds its own: `src/charge/meshes.js` cuts each colour's gem (heart, triangle, leaf, drop, star) from an outline, with table, crown and pavilion facets, and builds the stones, ice, smog, tiles and rail; `src/charge/backdrop.js` paints the five zone scenes live in one shader; the goal pictures are rendered from the gems at load.
+
 Sharpness comes from `src/shared/post.js` and `quality.js`: MSAA ×4/×2 plus SMAA, pixel density up to 2, and dynamic resolution that lowers render scale before it ever drops a quality tier.

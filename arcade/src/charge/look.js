@@ -1,22 +1,17 @@
-// The 3D look: meshes made in Blender (public/charge/models/pieces.glb) and the materials for every
-// piece, tile and glow. These are ports of the Godot shaders (game/charge/shaders/*.gdshader) onto
-// Three's physical materials, so the pieces keep real lighting, clearcoat and reflections.
+// The 3D look: the meshes (built in code, meshes.js) and the materials for every piece, tile and
+// glow, on Three's physical materials so the pieces keep real lighting, clearcoat and reflections.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PIECES } from './levels.js';
+import { buildMeshes } from './meshes.js';
 
 export const ORB_R = 0.4;
 export const STONES = ['stone_a', 'stone_b', 'stone_c'];
 export const TIME = { value: 0 };          // shared clock for every animated material
 
-const meshes = new Map();
+let meshes = null;
 
-export async function loadMeshes(url) {
-  const gltf = await new GLTFLoader().loadAsync(url);
-  gltf.scene.traverse((o) => { if (o.isMesh) meshes.set(o.name, o.geometry); });
-  meshes.set('quad', new THREE.PlaneGeometry(1, 1));
-}
-export const geo = (name) => meshes.get(name);
+export async function loadMeshes() { meshes = buildMeshes(); }
+export const geo = (name) => (meshes || (meshes = buildMeshes())).get(name);
 
 export const col = (hex) => new THREE.Color(hex);
 // Lighten / darken the way Godot's Color.lightened / darkened do: in sRGB, not linear.
@@ -62,30 +57,52 @@ function patch(mat, key, parts) {
   return mat;
 }
 
-// A glossy candy orb: a soft inner glow that grows with its charge, a coloured rim, and the
-// Nova (bright core) and Prism (rainbow swirl) looks.
+// Shared gem shading: each flat facet gets its own brightness and a twinkle phase (hashed from its
+// normal), and light seen through the gem is the environment refracted through the facet.
+const FACETS = `
+float facetHash(vec3 n) { return fract(sin(dot(floor(n * 23.0 + 0.5), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+vec3 innerLight(vec3 n, vec3 v) {
+#ifdef ENVMAP_TYPE_CUBE_UV
+  vec3 rv = refract(-v, n, 0.55);
+  if (dot(rv, rv) < 1e-4) rv = reflect(-v, n);
+  return textureCubeUV(envMap, inverseTransformDirection(rv, viewMatrix), 0.12).rgb;
+#else
+  return vec3(0.5);
+#endif
+}
+`;
+
+// A cut gem (shape per colour): saturated body, refracted inner light, twinkling facets, a glow
+// that grows with its charge, and the Nova (bright core) look.
 export function orbMaterial(c) {
   const p = PIECES[Math.min(Math.max(c, 1), 5)];
-  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.9 });
+  const m = new THREE.MeshPhysicalMaterial({
+    roughness: 0.05, ior: 2.0, specularIntensity: 1, iridescence: 0.35, iridescenceIOR: 1.5, envMapIntensity: 1.25,
+  });
   return patch(m, 'orb', {
     uniforms: {
       uBase: { value: col(p[1]) }, uHi: { value: col(p[0]) }, uLo: { value: col(p[2]) },
       uCharge: { value: 1 }, uGlow: { value: 0 }, uFlash: { value: 0 }, uSpecial: { value: 0 }, uFrozen: { value: 0 },
     },
-    fHead: HSV,
+    fHead: HSV + FACETS,
     fNormal: `
-      vec3 cbase = mix(mix(uBase, uLo, 0.18), uLo, 0.35 * (1.0 - nv));
-      diffuseColor.rgb = mix(cbase, vec3(0.7, 0.85, 1.0), uFrozen * 0.35);`,
+      vec3 gwn = inverseTransformDirection(normal, viewMatrix);
+      float fh = facetHash(gwn);
+      vec3 cbase = mix(uLo, uBase, 0.45 + 0.55 * fh);
+      diffuseColor.rgb = mix(cbase * 0.55, vec3(0.7, 0.85, 1.0), uFrozen * 0.35);`,
     fEmit: `
-      float fres = pow(1.0 - nv, 2.5);
+      vec3 vdir = normalize(vViewPosition);
+      vec3 inner = innerLight(normal, vdir);
+      float il = dot(inner, vec3(0.3, 0.5, 0.2));
+      float fres = pow(1.0 - nv, 3.0);
       float cc = clamp((uCharge - 1.0) / 2.0, 0.0, 1.0);
-      vec3 e = uBase * nv * nv * (0.05 + 0.3 * cc + uGlow * 0.75) + uHi * fres * 0.3;
+      vec3 e = uBase * (0.12 + il * 0.55) * (0.6 + 0.8 * fh) + uHi * pow(il, 3.0) * 0.6;
+      e += uBase * (0.25 * cc + uGlow * 0.8) * (0.5 + nv);
+      e += uHi * fres * 0.25;
+      float tw = pow(0.5 + 0.5 * sin(uTime * (1.3 + fh * 1.7) + fh * 60.0), 40.0) * step(0.55, fract(fh * 7.13));
+      e += vec3(1.0, 0.97, 0.9) * tw * 2.4 * nv;
       if (uSpecial > 0.5 && uSpecial < 1.5) {
-        e += vec3(1.0, 0.95, 0.8) * pow(nv, 6.0) * (2.2 + 0.6 * sin(uTime * 6.0));
-      } else if (uSpecial > 1.5) {
-        vec3 wn = inverseTransformDirection(normal, viewMatrix);
-        float a = atan(wn.z, wn.x) / 6.2831853 + uTime * 0.3 + wn.y * 0.4;
-        e += hsv(fract(a)) * (0.6 + 0.8 * nv);
+        e += vec3(1.0, 0.92, 0.7) * pow(nv, 4.0) * (2.0 + 0.6 * sin(uTime * 6.0));
       }
       totalEmissiveRadiance += e * (1.0 - uFrozen * 0.6) + vec3(uFlash);`,
   });
@@ -137,16 +154,20 @@ export function smogMaterial(seed) {
 
 // Faceted gems (the Prism and the spark): hard facets, sharp highlights, colour that shifts with the view.
 export function gemMaterial(tint, rainbow, glow) {
-  const m = new THREE.MeshPhysicalMaterial({ flatShading: true, roughness: 0.08, metalness: 0.6 * (1 - rainbow), clearcoat: 0.6, envMapIntensity: 1.2 });
+  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.04, ior: 2.2, metalness: 0.3 * (1 - rainbow), iridescence: 0.5, envMapIntensity: 1.4 });
   return patch(m, 'gem', {
     uniforms: { uTint: { value: col(tint) }, uRainbow: { value: rainbow }, uFlash: { value: 0 }, uGlow: { value: glow } },
-    fHead: HSV,
+    fHead: HSV + FACETS,
     fNormal: `
       vec3 gw = inverseTransformDirection(normal, viewMatrix);
-      vec3 rb = hsv(fract(dot(gw, vec3(0.7, 0.4, 0.5)) * 1.3 + uTime * 0.15));
+      float fh = facetHash(gw);
+      vec3 rb = hsv(fract(dot(gw, vec3(0.7, 0.4, 0.5)) * 1.3 + uTime * 0.15 + fh * 0.2));
       vec3 gcol = mix(uTint, rb, uRainbow);
-      diffuseColor.rgb = gcol * 0.6;`,
-    fEmit: 'totalEmissiveRadiance += gcol * (uGlow + 0.5 * pow(1.0 - nv, 2.0)) * 1.3 + vec3(uFlash);',
+      diffuseColor.rgb = gcol * (0.35 + 0.3 * fh);`,
+    fEmit: `
+      vec3 inner = innerLight(normal, normalize(vViewPosition));
+      float tw = pow(0.5 + 0.5 * sin(uTime * (1.5 + fh * 2.0) + fh * 60.0), 30.0) * step(0.5, fract(fh * 7.13));
+      totalEmissiveRadiance += gcol * (uGlow + 0.4 * pow(1.0 - nv, 2.0) + dot(inner, vec3(0.33)) * 0.8) * (0.7 + 0.6 * fh) * 1.2 + vec3(tw * 2.5 * nv) + vec3(uFlash);`,
   });
 }
 
@@ -206,8 +227,38 @@ export function sharedMat(key) {
   return m;
 }
 
-export function tileMaterial(c) {
-  return new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: 0.55, specularIntensity: 0.35, envMapIntensity: 0.5 });
+// Board tiles: a soft lit centre, a bevelled inset line round each tile with a faint glowing
+// inlay in the zone's colour, and a fine brushed grain.
+export function tileMaterial(c, band, ox = 0, oz = 0) {
+  const m = new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, roughness: 0.42, specularIntensity: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.6 });
+  return patch(m, 'tile', {
+    uniforms: { uBand: { value: col(band || '#ffffff') }, uOx: { value: ox }, uOz: { value: oz } },
+    vHead: 'varying vec3 vWp;\n', vBody: 'vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+    fHead: 'varying vec3 vWp;\n' + NOISE,
+    fNormal: `
+      vec2 tf = fract(vec2(vWp.x - uOx, vWp.z - uOz) + 0.5) - 0.5;
+      float top = smoothstep(0.6, 0.9, inverseTransformDirection(normal, viewMatrix).y);
+      float sq = max(abs(tf.x), abs(tf.y));
+      float line = smoothstep(0.012, 0.0, abs(sq - 0.36)) * top;
+      float grain = noise3(vec3(vWp.x * 3.0, vWp.z * 160.0, 0.0)) * 0.08 + noise3(vWp * 40.0) * 0.06;
+      diffuseColor.rgb *= (0.86 + 0.26 * (1.0 - smoothstep(0.0, 0.48, sq)) * top + grain) * (1.0 - line * 0.35);`,
+    fEmit: 'totalEmissiveRadiance += uBand * line * (0.22 + 0.08 * sin(uTime * 1.5 + vWp.x * 0.7 + vWp.z * 0.5));',
+  });
+}
+
+// The rail round the board: polished metal with a lit strip running along its groove (vertex
+// colour above 1 marks the groove; below 1 it is baked shade).
+export function frameMaterial(c, band) {
+  const m = new THREE.MeshPhysicalMaterial({ color: c, vertexColors: true, metalness: 0.75, roughness: 0.24, clearcoat: 0.8, clearcoatRoughness: 0.1, envMapIntensity: 1.2 });
+  return patch(m, 'frame', {
+    uniforms: { uBand: { value: col(band || '#ffffff') } },
+    vHead: 'varying vec3 vWp;\n', vBody: 'vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+    fHead: 'varying vec3 vWp;\n',
+    fNormal: `
+      float gl = clamp(vColor.r - 1.0, 0.0, 1.0);
+      diffuseColor.rgb = diffuseColor.rgb / max(vColor.r, 1.0) * mix(1.0, 0.2, gl);`,
+    fEmit: 'totalEmissiveRadiance += uBand * gl * (2.4 + 0.8 * sin(uTime * 2.0 - (vWp.x + vWp.z) * 0.8));',
+  });
 }
 
 // The light the pieces reflect: a sky tinted by the zone's colours (as the Godot build's
@@ -241,4 +292,46 @@ export function zoneEnvironment(renderer, tileHex, bandHex) {
   scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
   envCache.set(key, tex);
   return tex;
+}
+
+/** Pictures of the five gems (data URLs), rendered once with the game's own meshes and materials. */
+export function renderGemIcons(renderer, env, size = 160) {
+  const scene = new THREE.Scene();
+  scene.environment = env;
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 10);
+  cam.position.set(0, 1.55, 0.9);
+  cam.lookAt(0, 0, 0);
+  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  key.position.set(-1, 3, 2);
+  scene.add(key, new THREE.HemisphereLight(0xffffff, 0x333344, 0.6));
+  const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4 });
+  rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const px = new Uint8Array(size * size * 4);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(size, size);
+  const prev = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+  const out = [null];
+  for (let c = 1; c <= 5; c++) {
+    const mat = orbMaterial(c);
+    mat.userData.u.uGlow.value = 0.25;
+    const mesh = new THREE.Mesh(geo('gem' + c), mat);
+    mesh.rotation.x = 0.35;
+    mesh.scale.setScalar(1.12);
+    scene.add(mesh);
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(scene, cam);
+    renderer.readRenderTargetPixels(rt, 0, 0, size, size, px);
+    for (let y = 0; y < size; y++) img.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
+    ctx.putImageData(img, 0, 0);
+    out.push(cv.toDataURL('image/png'));
+    scene.remove(mesh);
+    mat.dispose();
+  }
+  renderer.setRenderTarget(prev.target);
+  renderer.setClearColor(prev.color, prev.alpha);
+  rt.dispose();
+  return out;
 }
