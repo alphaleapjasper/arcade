@@ -3,3 +3,4 @@ dist/
 public/charge/
 public/fonts/
 tests/shots/
+tools/assets/.cache/

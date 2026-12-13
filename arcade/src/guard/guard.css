@@ -164,3 +164,47 @@ body.touch .tw .key { display: none; }
   .map-card .nm { font-size: 14px; }
   .tp-stats b { font-size: 13px; }
 }
+
+/* ---- Game-grade skin: carved slate panels with brass trim, bevelled buttons, model portraits ---- */
+:root { --slate: linear-gradient(180deg, rgba(38, 44, 58, .94), rgba(20, 23, 32, .94)); --brass: #d9a94a; --brass-hi: #ffe2a0;
+  --trim: inset 0 1px 0 rgba(255, 226, 160, .35), inset 0 -2px 0 rgba(0, 0, 0, .45), 0 0 0 1.5px rgba(217, 169, 74, .7), 0 6px 18px rgba(0, 0, 0, .45); }
+body.guard { background: #9ab6d4; }
+.logo { background: linear-gradient(180deg, #ffffff 0%, #e6fff6 30%, #6ff5cf 58%, #1fb7a0 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 2px 0 #0f5a52) drop-shadow(0 4px 0 #0a3d38) drop-shadow(0 6px 0 #072b28) drop-shadow(0 14px 18px rgba(0, 0, 0, .45)); }
+.title { background: radial-gradient(80% 55% at 50% 45%, rgba(10, 14, 24, 0), rgba(10, 14, 24, .55)); }
+.tag { color: #fff7e6; text-shadow: 0 2px 4px rgba(0,0,0,.8), 0 0 18px rgba(0,0,0,.5); }
+.tiny { color: #f0e6d2; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.btn { background: var(--slate); border: 0; box-shadow: var(--trim); color: #fff4dc; }
+.btn:hover { background: linear-gradient(180deg, rgba(52, 60, 78, .96), rgba(26, 30, 42, .96)); }
+.btn.go { background: linear-gradient(180deg, #ffe08a 0%, #f2b33d 48%, #d98a1e 52%, #c4741a 100%); color: #3a2206; font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, .6); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), inset 0 -3px 0 rgba(120, 60, 0, .55), 0 0 0 2px #6a3e0c, 0 8px 22px rgba(0, 0, 0, .45); }
+.btn.go:hover { filter: brightness(1.06); }
+.icon-btn { background: var(--slate); border: 0; box-shadow: var(--trim); color: #fff4dc; }
+.panel, .tower-panel, .bar-towers, .res > span { background: var(--slate); border: 0; box-shadow: var(--trim); }
+.panel h3 { color: var(--brass-hi); }
+.map-card { background: rgba(255, 240, 210, .05); border-color: rgba(217, 169, 74, .25); }
+.map-card .meta, .record { color: #e8dcc4; }
+.wave { text-shadow: 0 2px 3px rgba(0,0,0,.85), 0 0 14px rgba(0,0,0,.5); }
+.wave b { font-size: 22px; letter-spacing: .02em; }
+.wave span { color: #f6ead0; }
+.gold { color: var(--brass-hi); }
+.tw { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border: 2px solid rgba(217, 169, 74, .18); }
+.tw .ic { width: 44px; height: 44px; border-radius: 12px; background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--c) 45%, transparent), transparent 70%) center / cover;
+  box-shadow: none; background-size: cover; background-position: center 30%; color: var(--c); font-size: 22px; }
+.tw .nm { color: #fff4dc; font-weight: 600; }
+.tw .cost { color: var(--brass-hi); }
+.tw.on { border-color: var(--brass); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 28%, transparent), rgba(255,255,255,.03)); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 50%, transparent); }
+.next-btn { background: linear-gradient(180deg, #ffe08a 0%, #f2b33d 48%, #d98a1e 52%, #c4741a 100%); color: #3a2206;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .55), inset 0 -3px 0 rgba(120, 60, 0, .55), 0 0 0 2px #6a3e0c, 0 8px 22px rgba(0, 0, 0, .45); }
+.next-btn span { color: #5a3608; }
+.next-btn.idle { background: var(--slate); color: #fff4dc; border: 0; box-shadow: var(--trim); }
+.next-btn.idle span { color: #e8dcc4; }
+.tower-panel { box-shadow: var(--trim), 0 0 22px color-mix(in srgb, var(--c, #fff) 22%, transparent); }
+.tp-stats div, .stats div { background: rgba(255, 240, 210, .06); }
+.tp-stats span, .stats span { color: #d9c9a8; }
+.paused, .settings, .over { background: rgba(14, 16, 24, .62); }
+.list button { background: var(--slate); box-shadow: var(--trim); }
+.toast { background: var(--slate); border: 0; box-shadow: var(--trim); }
+.banner { text-shadow: 0 3px 0 rgba(0,0,0,.55), 0 0 22px var(--c, #29e7ff), 0 0 40px rgba(0,0,0,.5); }
+@media (max-width: 640px) { .tw .ic { width: 36px; height: 36px; } }
+@media (max-height: 520px) { .tw .ic { width: 30px; height: 30px; } }
