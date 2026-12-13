@@ -1,11 +1,14 @@
 // Fuse: the 3D view of a round. It owns no rules: each frame it reads a Round (rules.js) and shows
 // it, and it turns the round's events into effects (bursts, shake, falling blocks).
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { W, H, WALL, CRATE, FLAME, STEP } from './rules.js';
 import { Particles, dotTexture, glowTexture } from '../shared/particles.js';
+import { bake } from '../shared/proc/textures.js';
+import { FX, Blasts, Decals, Flashes, SPRITE } from '../shared/proc/fx.js';
 import {
   PALETTES, FUSELINGS, GEO, col, gx, gz, floorTextures, crateTextures, itemTexture, ITEM_LOOK,
-  makeFuseling, skyMaterial, fuseEnvironment,
+  makeFuseling, skyMaterial, fuseEnvironment, capTexture,
 } from './look.js';
 
 const N = W * H;
@@ -40,8 +43,8 @@ export class World {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), skyMaterial(PALETTES.plaza));
     s.add(this.sky);
 
-    this.hemi = new THREE.HemisphereLight(0xb8b0ff, 0x1a0b2e, 0.6);
-    this.key = new THREE.DirectionalLight(0xffffff, 1.7);
+    this.hemi = new THREE.HemisphereLight(0xb8b0ff, 0x1a0b2e, 0.9);
+    this.key = new THREE.DirectionalLight(0xfff4e6, 2.6);
     this.key.position.set(-6, 14, 7);
     this.key.castShadow = this.tier >= 1 && !this.preview;
     this.key.shadow.mapSize.set(this.tier >= 2 ? 2048 : 1024, this.tier >= 2 ? 2048 : 1024);
@@ -52,7 +55,7 @@ export class World {
     s.add(this.hemi, this.key);
 
     // the stage under the board, with a glowing rim
-    this.base = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.8, H + 0.6), new THREE.MeshStandardMaterial({ color: '#0a0618', roughness: 0.7, metalness: 0.3 }));
+    this.base = new THREE.Mesh(new RoundedBoxGeometry(W + 0.6, 0.8, H + 0.6, 2, 0.08), new THREE.MeshStandardMaterial());
     this.base.position.y = -0.41;
     this.base.receiveShadow = true;
     s.add(this.base);
@@ -66,21 +69,29 @@ export class World {
     this.underglow.position.y = -1.2;
     s.add(this.underglow);
 
-    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.9 }));
+    const fg = new THREE.PlaneGeometry(W, H);
+    const fuv = fg.attributes.uv;
+    for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) * W / 2, fuv.getY(i) * H / 2);   // one baked tile per cell
+    this.floor = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveIntensity: 0.55 }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     s.add(this.floor);
 
     // walls, their glowing caps, crates
-    this.walls = new THREE.InstancedMesh(GEO.wall, new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.1 }), N);
+    this.walls = new THREE.InstancedMesh(GEO.wall, new THREE.MeshStandardMaterial(), N);
     this.walls.castShadow = this.walls.receiveShadow = true;
-    this.caps = new THREE.InstancedMesh(GEO.cap, new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
-    this.crates = new THREE.InstancedMesh(GEO.crate, new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.15, emissive: 0xffffff, emissiveIntensity: 1.6 }), N);
+    this.steel = new THREE.MeshStandardMaterial();
+    this.plates = new THREE.InstancedMesh(GEO.plate, this.steel, N);
+    this.plates.castShadow = true;
+    this.caps = new THREE.InstancedMesh(GEO.cap, new THREE.MeshBasicMaterial({ color: 0xffffff, map: capTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), N);
+    this.crates = new THREE.InstancedMesh(GEO.crate, new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveIntensity: 0.45 }), N);
     this.crates.castShadow = this.crates.receiveShadow = true;
-    for (const m of [this.walls, this.caps, this.crates]) { m.count = 0; m.frustumCulled = false; s.add(m); }
+    this.crateFrames = new THREE.InstancedMesh(GEO.crateFrame, this.steel, N);
+    this.crateFrames.castShadow = true;
+    for (const m of [this.walls, this.plates, this.caps, this.crates, this.crateFrames]) { m.count = 0; m.frustumCulled = false; s.add(m); }
 
     // flames: an outer glow and a hot core per burning cell
-    const flameMat = (c, o) => new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(o), transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flameMat = (c, o) => new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(o), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
     this.flames = new THREE.InstancedMesh(GEO.flame, flameMat('#ff4a12', 1.7), N);
     this.cores = new THREE.InstancedMesh(GEO.flame, flameMat('#ffc45c', 1.9), N);
     for (const m of [this.flames, this.cores]) { m.count = 0; m.frustumCulled = false; s.add(m); }
@@ -111,6 +122,14 @@ export class World {
 
     this.particles = new Particles(this.tier >= 2 ? 900 : this.tier === 1 ? 600 : 360);
     s.add(this.particles.points);
+    // explosion kit: additive fire and sparks, alpha smoke and debris, fireballs, rings, scorch, flash lights
+    this.fxAdd = new FX(this.tier >= 2 ? 2400 : this.tier === 1 ? 1400 : 700, { blending: 'add' });
+    this.fxAlpha = new FX(this.tier >= 2 ? 1200 : 600, { blending: 'alpha' });
+    s.add(this.fxAdd.mesh, this.fxAlpha.mesh);
+    this.blasts = new Blasts(s, { rings: 16, balls: 12 });
+    this.decals = new Decals(s, 96);
+    s.add(this.decals.mesh);
+    this.flashes = new Flashes(s, this.preview ? 0 : this.tier >= 2 ? 4 : this.tier === 1 ? 2 : 0);
     this.drops = [];
     this.debris = [];
   }
@@ -141,6 +160,7 @@ export class World {
     this.youRing.visible = this.youArrow.visible = this.human >= 0;
     if (this.human >= 0) this.youArrow.material.color.copy(col(this.lookOf(this.human).color).multiplyScalar(1.6));
     this.particles.clear();
+    this.fxAdd.clear(); this.fxAlpha.clear(); this.blasts.clear(); this.decals.clear();
     this.syncBlocks();
   }
 
@@ -152,16 +172,30 @@ export class World {
     const id = Object.keys(PALETTES).find((k) => PALETTES[k] === pal);
     if (!this.envs[id]) this.envs[id] = fuseEnvironment(this.renderer, pal);
     const env = this.envs[id];
-    if (!this.mats[id]) this.mats[id] = { floor: floorTextures(pal), crate: crateTextures(pal) };
+    if (!this.mats[id]) {
+      const R = this.renderer, c = (h) => '#' + col(h).getHexString();
+      const mix = (a, b, k) => '#' + col(a).lerp(col(b), k).getHexString();
+      const floor = floorTextures(pal);
+      floor.emissive.repeat.set(2 / W, 2 / H);
+      this.mats[id] = {
+        floor,
+        crate: crateTextures(pal),
+        tiles: bake(R, 'tiles', { a: mix(pal.floor2, '#8a8496', 0.45), b: mix(pal.floor, '#4a4656', 0.45), c: c(mix(pal.floor, '#000000', 0.5)), d: mix(pal.line, '#202020', 0.7), p: [2, 2, 0.02, 0], seed: 3 }),
+        stone: bake(R, 'stone', { a: mix(pal.wall, '#9a94a8', 0.4), b: mix(pal.wall, '#5a5466', 0.4), c: mix(pal.wall, '#000000', 0.6), d: mix(pal.cap, '#303030', 0.75), p: [2, 3, 0.012, 0], seed: 7 }),
+        wood: bake(R, 'planks', { a: '#9a6a3e', b: '#6a4224', c: '#2a1a10', p: [1, 4, 0.012, 0], seed: 5 }),
+        steel: bake(R, 'metal', { a: mix(pal.wall, '#3a3a44', 0.6), b: '#b8bcc8', c: '#6a3a22', p: [0.5, 0.9, 0.7, 0.35], seed: 2 }),
+        base: bake(R, 'concrete', { a: mix(pal.floor, '#3a3842', 0.5), b: mix(pal.floor, '#1a1a20', 0.5), seed: 6 }),
+      };
+    }
     const m = this.mats[id];
     this.sky.material.dispose();
     this.sky.material = skyMaterial(pal);
-    const fm = this.floor.material;
-    fm.map = m.floor.map; fm.emissiveMap = m.floor.emissive; fm.envMap = env; fm.envMapIntensity = 0.5; fm.needsUpdate = true;
-    const wm = this.walls.material;
-    wm.color.set(pal.wall); wm.envMap = env; wm.envMapIntensity = 0.3; wm.needsUpdate = true;
-    const cm = this.crates.material;
-    cm.map = m.crate.map; cm.emissiveMap = m.crate.emissive; cm.envMap = env; cm.envMapIntensity = 0.5; cm.needsUpdate = true;
+    const apply = (mat, set, extra = {}) => { Object.assign(mat, set.params({ envMap: env, ...extra })); mat.needsUpdate = true; };
+    apply(this.floor.material, m.tiles, { emissiveMap: m.floor.emissive, emissive: new THREE.Color(0xffffff), envMapIntensity: 0.6 });
+    apply(this.walls.material, m.stone, { envMapIntensity: 0.5 });
+    apply(this.crates.material, m.wood, { emissiveMap: m.crate.emissive, emissive: new THREE.Color(0xffffff), envMapIntensity: 0.7 });
+    apply(this.steel, m.steel, { envMapIntensity: 1.2 });
+    apply(this.base.material, m.base, { envMapIntensity: 0.3 });
     this.bombBody.envMap = env; this.bombBody.envMapIntensity = 1.2; this.bombBody.needsUpdate = true;
     this.rim.material.color.copy(col(pal.rim).multiplyScalar(2.2));
     this.underglow.material.color.copy(col(pal.rim)).multiplyScalar(0.6);
@@ -173,7 +207,7 @@ export class World {
   syncBlocks() {
     const r = this.round;
     let w = 0, c = 0, cap = 0;
-    const capEdge = col(this.pal.line).multiplyScalar(0.9), capIn = col(this.pal.cap).multiplyScalar(1.5), capDrop = col('#ff2a4a').multiplyScalar(1.6);
+    const capEdge = col(this.pal.line).multiplyScalar(1.1), capIn = col(this.pal.cap).multiplyScalar(1.6), capDrop = col('#ff2a4a').multiplyScalar(1.6);
     const falling = new Map(this.drops.map((d) => [d.y * W + d.x, d]));
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
@@ -183,19 +217,22 @@ export class World {
           const f = d ? Math.min(1, d.t / DROP_TIME) : 1;
           const yy = 0.5 + (1 - f * f) * 9;
           tmp.position.set(gx(x), yy, gz(y)); tmp.scale.set(1, 1, 1); tmp.rotation.set(0, 0, 0); tmp.updateMatrix();
-          this.walls.setMatrixAt(w++, tmp.matrix);
-          tmp.position.y = yy + 0.52; tmp.updateMatrix();
+          this.walls.setMatrixAt(w, tmp.matrix);
+          tmp.position.y = yy + 0.5; tmp.updateMatrix();
+          this.plates.setMatrixAt(w++, tmp.matrix);
+          tmp.position.y = yy + 0.535; tmp.updateMatrix();
           this.caps.setMatrixAt(cap, tmp.matrix);
           const edge = x === 0 || y === 0 || x === W - 1 || y === H - 1;
           this.caps.setColorAt(cap++, d || r.dropped?.has(k) ? capDrop : edge ? capEdge : capIn);
         } else if (g === CRATE) {
           tmp.position.set(gx(x), 0.43, gz(y)); tmp.scale.set(1, 1, 1); tmp.rotation.set(0, 0, 0); tmp.updateMatrix();
-          this.crates.setMatrixAt(c++, tmp.matrix);
+          this.crates.setMatrixAt(c, tmp.matrix);
+          this.crateFrames.setMatrixAt(c++, tmp.matrix);
         }
       }
     }
-    this.walls.count = w; this.caps.count = cap; this.crates.count = c;
-    this.walls.instanceMatrix.needsUpdate = this.caps.instanceMatrix.needsUpdate = this.crates.instanceMatrix.needsUpdate = true;
+    this.walls.count = this.plates.count = w; this.caps.count = cap; this.crates.count = this.crateFrames.count = c;
+    for (const mm of [this.walls, this.plates, this.caps, this.crates, this.crateFrames]) mm.instanceMatrix.needsUpdate = true;
     if (this.caps.instanceColor) this.caps.instanceColor.needsUpdate = true;
   }
 
@@ -207,16 +244,29 @@ export class World {
       switch (e.type) {
         case 'explode': {
           const owner = this.lookOf(e.bomb.owner);
-          for (const [x, y] of e.cells) this.particles.burst(gx(x), 0.4, gz(y), 4, ['#ffb347', '#ff6a1a', owner.color], 3.2, 0.6);
-          this.particles.burst(gx(e.bomb.cx), 0.5, gz(e.bomb.cy), 14, ['#fff2c0', '#ffb347'], 5, 0.7, -2);
+          const cx = gx(e.bomb.cx), cz = gz(e.bomb.cy);
+          this.blasts.fireball({ x: cx, y: 0.45, z: cz }, { size: 0.95, dur: 0.75 });
+          this.blasts.ring({ x: cx, y: 0.06, z: cz }, { color: '#ffb35a', size: 3.2, dur: 0.45, width: 0.1, flat: true });
+          this.flashes.flash({ x: cx, y: 1.2, z: cz }, '#ff9a4a', { intensity: 26, range: 7, dur: 0.3 });
+          this.fxAdd.burst({ x: cx, y: 0.45, z: cz }, 26, { speed: [3, 9], up: 0.6, life: 0.5, size: [0.12, 0.02], color: ['#fff2c0', '#ff7a1c'], glow: 2.4, frame: SPRITE.spark, stretch: 0.05, grav: 9, drag: 1.5 });
+          for (const [x, y] of e.cells) {
+            const px = gx(x), pz = gz(y), d = Math.hypot(px - cx, pz - cz);
+            this.fxAdd.spawn({ pos: [px, 0.35, pz], vel: [(px - cx) * 1.2, 1.6, (pz - cz) * 1.2], life: 0.45 + Math.random() * 0.2, size: [0.9, 0.3], color: ['#fff0b0', owner.color], glow: 2.2, alpha: [1, 0], frame: SPRITE.flame, fadeIn: Math.min(0.4, d * 0.04) });
+            this.fxAlpha.spawn({ pos: [px, 0.5, pz], vel: [(Math.random() - 0.5) * 0.6, 1.3 + Math.random() * 0.6, (Math.random() - 0.5) * 0.6], life: 1.4 + Math.random() * 0.8, size: [0.45, 1.3], color: ['#3a3236', '#18161a'], alpha: [0.55, 0], frame: SPRITE.smoke, drag: 1.2, fadeIn: 0.25, spin: (Math.random() - 0.5) * 1.5 });
+            this.decals.add({ x: px, y: 0.012, z: pz }, 0.95 + Math.random() * 0.2, 9);
+          }
           this.shake(0.22);
           blocks = true;
           break;
         }
-        case 'crate':
-          this.particles.burst(gx(e.x), 0.5, gz(e.y), 12, [this.pal.seam, this.pal.cap, '#ffffff'], 4.5, 0.8, 9);
+        case 'crate': {
+          const px = gx(e.x), pz = gz(e.y);
+          this.fxAlpha.burst({ x: px, y: 0.45, z: pz }, 14, { speed: [2, 5], up: 1.2, life: 1.2, size: [0.12, 0.08], color: ['#8a5a32', '#5a3a1e'], alpha: [1, 1], frame: SPRITE.chunk, grav: 14, floor: 0.04, bounce: 0.35, spin: 12 });
+          this.fxAlpha.burst({ x: px, y: 0.4, z: pz }, 6, { speed: [0.4, 1.2], up: 0.8, life: 1.1, size: [0.4, 1.0], color: ['#7a6656', '#4a3e36'], alpha: [0.5, 0], frame: SPRITE.smoke, drag: 1.4 });
+          this.fxAdd.burst({ x: px, y: 0.45, z: pz }, 8, { speed: [2, 4], up: 0.8, life: 0.5, size: [0.1, 0.02], color: [this.pal.seam, '#ffffff'], glow: 2, frame: SPRITE.spark, stretch: 0.04, grav: 8 });
           blocks = true;
           break;
+        }
         case 'drop':
           if (!r.dropped) r.dropped = new Set();
           r.dropped.add(e.y * W + e.x);
@@ -235,6 +285,8 @@ export class World {
         case 'death': {
           const p = r.players[e.player];
           this.particles.burst(gx(p.x), 0.5, gz(p.y), 30, [this.lookOf(e.player).color, '#ffffff'], 5.5, 1, 6);
+          this.blasts.ring({ x: gx(p.x), y: 0.5, z: gz(p.y) }, { color: this.lookOf(e.player).color, size: 2.2, dur: 0.5, width: 0.14 });
+          this.fxAlpha.burst({ x: gx(p.x), y: 0.45, z: gz(p.y) }, 10, { speed: [2, 4.5], up: 1.4, life: 1.3, size: [0.09, 0.06], color: ['#2a2438', '#d8dbe6'], alpha: [1, 1], frame: SPRITE.chunk, grav: 13, floor: 0.04, bounce: 0.4, spin: 14 });
           this.shake(0.3);
           break;
         }
@@ -260,7 +312,10 @@ export class World {
       for (const d of this.drops) {
         const before = d.t;
         d.t += dt;
-        if (before < DROP_TIME && d.t >= DROP_TIME) { this.particles.burst(gx(d.x), 0.05, gz(d.y), 8, ['#ff8aa0', '#ffffff'], 2.5, 0.45, 2); this.shake(0.05); }
+        if (before < DROP_TIME && d.t >= DROP_TIME) {
+          this.particles.burst(gx(d.x), 0.05, gz(d.y), 8, ['#ff8aa0', '#ffffff'], 2.5, 0.45, 2); this.shake(0.05);
+          this.fxAlpha.burst({ x: gx(d.x), y: 0.1, z: gz(d.y) }, 8, { speed: [1.2, 2.4], up: 0.15, cone: 0.2, life: 0.9, size: [0.3, 0.8], color: ['#8a8090', '#5a5260'], alpha: [0.5, 0], frame: SPRITE.smoke, drag: 2.5 });
+        }
       }
       this.syncBlocks();
       this.drops = this.drops.filter((d) => d.t < DROP_TIME + 0.05);
@@ -284,6 +339,9 @@ export class World {
       tmp.scale.set(0.5 * s, s * 0.7, 0.5 * s);
       tmp.updateMatrix();
       this.cores.setMatrixAt(f++, tmp.matrix);
+      for (let e = dt * (this.tier >= 2 ? 40 : this.tier === 1 ? 22 : 10) * s; e > 0; e--) if (Math.random() < e) {
+        this.fxAdd.spawn({ pos: [gx(x) + (Math.random() - 0.5) * 0.5, 0.15, gz(y) + (Math.random() - 0.5) * 0.5], vel: [0, 1.6 + Math.random(), 0], life: 0.35 + Math.random() * 0.25, size: [0.7, 0.2], color: ['#ffe08a', '#ff3a0a'], glow: 2, frame: SPRITE.flame, alpha: [0.95, 0], spin: (Math.random() - 0.5) * 3 });
+      }
     }
     this.flames.count = this.cores.count = f;
     this.flames.instanceMatrix.needsUpdate = this.cores.instanceMatrix.needsUpdate = true;
@@ -305,6 +363,8 @@ export class World {
     this.updateItems(dt);
     this.updatePlayers(dt);
     this.particles.update(dt);
+    this.fxAdd.update(dt); this.fxAlpha.update(dt);
+    this.blasts.update(dt); this.decals.update(dt); this.flashes.update(dt);
     this.updateCamera(dt);
   }
 
@@ -332,6 +392,10 @@ export class World {
       g.scale.setScalar(s);
       if (b.vx || b.vy) { u.roll += dt * 9 / 0.34; u.body.rotation.set(b.vy * u.roll, 0, -b.vx * u.roll); }
       u.spark.scale.setScalar(0.22 + Math.random() * 0.14);
+      if (Math.random() < dt * 30) {
+        u.spark.getWorldPosition(v3);
+        this.fxAdd.spawn({ pos: v3, vel: [(Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 2], life: 0.3, size: [0.06, 0.01], color: ['#fff2b0', '#ff8a2a'], glow: 2.5, frame: SPRITE.spark, grav: 6, stretch: 0.03 });
+      }
       u.spark.material.rotation = Math.random() * 6;
       u.band.scale.setScalar(1 + Math.max(0, Math.sin(u.phase)) * 0.06);
     }
@@ -347,11 +411,9 @@ export class World {
     const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.1, 12), new THREE.MeshStandardMaterial({ color: '#c8c0e0', metalness: 0.8, roughness: 0.3 }));
     stud.position.y = 0.34;
     body.add(ball, band, stud);
-    const fuse = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 12, Math.PI * 0.9), new THREE.MeshStandardMaterial({ color: '#7a6a50', roughness: 0.8 }));
-    fuse.position.set(0.08, 0.4, 0);
-    fuse.rotation.z = 0.2;
+    const fuse = new THREE.Mesh(GEO.rope, this.ropeMat || (this.ropeMat = new THREE.MeshStandardMaterial({ color: '#8a7656', roughness: 0.9 })));
     const spark = new THREE.Sprite(this.sparkMat.clone());
-    spark.position.set(0.17, 0.44, 0);
+    spark.position.set(0.19, 0.45, 0);
     g.add(body, fuse, spark);
     g.userData = { body, band, spark };
     return g;
@@ -363,6 +425,7 @@ export class World {
     this.warm.forEach((g, i) => { g.position.set(gx(2 + i), -3, gz(2)); this.scene.add(g); });
     this.flames.count = this.cores.count = 1;
     this.marks.count = 1;
+    this.blasts.group.children.forEach((m) => { m.visible = true; });
   }
 
   endPrewarm() {
@@ -371,6 +434,7 @@ export class World {
       if (g.userData.kind) (this.itemPool[g.userData.kind] ||= []).push(g); else this.bombPool.push(g);
     }
     this.warm = null;
+    this.blasts.group.children.forEach((m) => { m.visible = false; });
   }
 
   freeBomb(g) { this.scene.remove(g); this.bombPool.push(g); }
@@ -443,6 +507,14 @@ export class World {
         u.bubble.visible = p.shield > 0 || p.invuln > 0;
         u.bubble.scale.setScalar(1 + Math.sin(this.t * 6) * 0.04);
         u.tip.scale.setScalar(1 + Math.sin(this.t * 8 + i) * 0.2);
+        // hands swing with the walk, eyes blink now and then, the body squashes on each step
+        u.hands[0].position.z = 0.02 - (p.moving ? Math.sin(u.walk) * 0.09 : 0);
+        u.hands[1].position.z = 0.02 + (p.moving ? Math.sin(u.walk) * 0.09 : 0);
+        u.hands[0].position.y = u.hands[1].position.y = 0.28 + Math.sin(this.t * 2.6 + i) * 0.01;
+        const blink = (this.t + i * 1.7) % 3.6 < 0.12 ? 0.15 : 1;
+        u.eyes.scale.y += (blink - u.eyes.scale.y) * Math.min(1, dt * 30);
+        const sq = p.moving ? 1 - bob * 0.06 : 1;
+        u.rig.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
         g.scale.setScalar(1.22);
       } else {
         u.dead += dt;

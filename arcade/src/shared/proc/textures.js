@@ -116,6 +116,17 @@ export const RECIPES = {
     s.albedo = mix(uC, lerp3(uA, uB, b.z + n) * (0.85 + n * 0.6), edge);
     s.height = edge * (0.5 + bevel * 0.35 + n * 0.25 - chip * 0.2);
     s.rough = mix(0.95, 0.72 - n * 0.2, edge); s.ao = mix(0.35, 0.9, bevel);` },
+  tiles: { bump: 0.03, glsl: `
+    // square floor tiles (uP.xy per texture, uP.z grout width), bevelled, each a slightly different tone
+    vec4 b = bricks(uv, uP.xy, 0.0);
+    float n = fbm(uv + b.z * 5.3, 12.0, 5), fine = vnoise(uv * 256.0, vec2(256.0));
+    float chip = sat((fbm(uv + 0.37, 24.0, 4) - 0.32) * 5.0);
+    float edge = smoothstep(0.0, uP.z, b.w - chip * uP.z * 0.8);
+    float bevel = smoothstep(0.0, uP.z * 3.0, b.w);
+    s.albedo = mix(uC, lerp3(uA, uB, b.z * 0.9 + n * 0.6) * (0.9 + fine * 0.18), edge);
+    s.albedo = mix(s.albedo, uD, sat(fbm(uv, 3.0, 4) * 2.2 - 0.3) * 0.3);
+    s.height = edge * (0.6 + bevel * 0.3 + n * 0.12 + fine * 0.04);
+    s.rough = mix(0.95, 0.5 - n * 0.2, edge); s.metal = 0.0; s.ao = mix(0.35, 1.0, bevel);` },
   stone: { bump: 0.03, glsl: `
     vec4 b = bricks(uv, uP.xy, 0.5);
     float n = fbm(uv + b.z, 10.0, 6), r = ridged(uv + b.z * 2.0, 6.0, 5);
