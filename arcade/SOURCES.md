@@ -88,7 +88,7 @@ Effects: `public/guard/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D
 | `win.mp3` | `6VixBe1De52qIEPllaXz` | Video game level victory fanfare: short triumphant orchestral synth brass flourish with sparkling chimes, about three seconds |
 | `lose.mp3` | `9TxLXEX3MmEc6QvZZqpd` | Video game defeat sting: slow descending dark synth power-down with a low final boom, about three seconds |
 
-The menu ticks are synthesised in the browser with Web Audio. The towers, creatures, gate, core, trees, effects and map thumbnails in Glowguard are modelled or drawn in code; the textures, sky lighting and props are CC0 Poly Haven assets (see "Glowguard art" below). Glowguard is an original game in the tower-defence genre; its names, creatures, maps and look are its own.
+The menu ticks are synthesised in the browser with Web Audio. The towers, creatures, gate, core, trees, effects and map thumbnails in Glowguard are modelled or drawn in code, and so are the textures, skies and props (see "Art made in code" below). Glowguard is an original game in the tower-defence genre; its names, creatures, maps and look are its own.
 
 ## Charge
 
@@ -104,35 +104,10 @@ The app icons (`public/icons/`) are drawn from an SVG in `tools/make-icons.cjs`.
 - [three.js](https://threejs.org) (MIT), [postprocessing](https://github.com/pmndrs/postprocessing) (zlib), [Vite](https://vite.dev) (MIT).
 - Chart tools: librosa (ISC), NumPy (BSD), soundfile (BSD), matplotlib (PSF-based).
 
-## Glowguard art (CC0, Poly Haven)
+## Art made in code
 
-The island, road, cliffs, stone, metal and wood surfaces, the sky lighting for each map, and the rocks, plants and camp props come from [Poly Haven](https://polyhaven.com), all **CC0 1.0** (public domain, no attribution required; credited here anyway). The towers, enemies, gate, core and trees are modelled in code (`src/guard/look.js`) and dressed in these textures.
+Every game's 3D look is built in code at load time; no models or textures are downloaded:
 
-- `tools/assets/assets.json` lists what is used; `tools/assets/fetch.mjs` downloads it (urls and md5s are recorded in `tools/assets/assets.lock.json`), and `tools/assets/optimize.mjs` writes the game files: textures as WebP in `public/guard/tex/`, skies as 512×256 HDR in `public/guard/env/`, props simplified, with 256 px WebP textures and meshopt compression, in `public/guard/models/props.glb`.
-- Diffuse textures are made a little more saturated (and the stone brighter) for the stylised look.
-
-| Kind | Used as | Poly Haven asset |
-|---|---|---|
-| texture | `grass` | [leafy_grass](https://polyhaven.com/a/leafy_grass) |
-| texture | `sand` | [coast_sand_01](https://polyhaven.com/a/coast_sand_01) |
-| texture | `soil` | [red_laterite_soil_stones](https://polyhaven.com/a/red_laterite_soil_stones) |
-| texture | `cobble` | [cobblestone_floor_04](https://polyhaven.com/a/cobblestone_floor_04) |
-| texture | `pave` | [cobblestone_floor_03](https://polyhaven.com/a/cobblestone_floor_03) |
-| texture | `cliff` | [cliff_side](https://polyhaven.com/a/cliff_side) |
-| texture | `stone` | [rock_wall_08](https://polyhaven.com/a/rock_wall_08) |
-| texture | `metal` | [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) |
-| texture | `wood` | [brown_planks_05](https://polyhaven.com/a/brown_planks_05) |
-| hdri | `valley` | [qwantani_late_afternoon_puresky](https://polyhaven.com/a/qwantani_late_afternoon_puresky) |
-| hdri | `rivers` | [kloppenheim_06_puresky](https://polyhaven.com/a/kloppenheim_06_puresky) |
-| hdri | `spiral` | [quarry_01_puresky](https://polyhaven.com/a/quarry_01_puresky) |
-| hdri | `crossfire` | [qwantani_dusk_2_puresky](https://polyhaven.com/a/qwantani_dusk_2_puresky) |
-| model | `rock_a` | [rock_07](https://polyhaven.com/a/rock_07) |
-| model | `rock_b` | [rock_09](https://polyhaven.com/a/rock_09) |
-| model | `shrub` | [shrub_04](https://polyhaven.com/a/shrub_04) |
-| model | `bush` | [shrub_03](https://polyhaven.com/a/shrub_03) |
-| model | `fern` | [fern_02](https://polyhaven.com/a/fern_02) |
-| model | `stump` | [tree_stump_01](https://polyhaven.com/a/tree_stump_01) |
-| model | `crate` | [wooden_crate_01](https://polyhaven.com/a/wooden_crate_01) |
-| model | `barrels` | [wooden_barrels_01](https://polyhaven.com/a/wooden_barrels_01) |
-| model | `lantern` | [wooden_lantern_01](https://polyhaven.com/a/wooden_lantern_01) |
-| model | `succulent` | [crystalline_iceplant](https://polyhaven.com/a/crystalline_iceplant) |
+- surfaces (grass, soil, sand, cobble, paving, stone, rock, bark, planks, painted and bare metal, asphalt, concrete, ice, leaves) are noise shaders baked on the GPU into colour, normal and roughness maps (`src/shared/proc/textures.js`);
+- skies and the image-based lighting that metal and glass reflect come from a sky shader run through PMREM (`src/shared/proc/sky.js`);
+- rocks, trees, grass and bevelled parts come from `src/shared/proc/shapes.js`; particles, trails, shockwaves, fireballs and scorch marks from `src/shared/proc/fx.js`.

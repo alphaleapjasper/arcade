@@ -27,7 +27,8 @@ export function makeRenderer(canvas, { alpha = false } = {}) {
  * grade {saturation, contrast, brightness}: a light colour grade after tone mapping.
  */
 export function makeComposer(renderer, scene, camera, opts = {}) {
-  const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
+  const msaa = renderer.capabilities.isWebGL2 !== false ? Math.min(4, renderer.capabilities.maxSamples || 0) : 0;
+  const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: Math.min(msaa, quality.samples()) });
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
   // N8AO is large, so it is loaded only by the games that ask for it, after the first frames
@@ -89,9 +90,12 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
     },
     applyTier(tier) {
       renderer.setPixelRatio(quality.pixelRatio());
+      const want = Math.min(msaa, quality.samples());
+      if (composer.multisampling !== want) composer.multisampling = want;
+      composer.setSize();
       bloom.mipmapBlurPass.levels = tier >= 2 ? 7 : tier === 1 ? 5 : 4;
       bloom.resolution.scale = tier >= 2 ? 0.5 : 0.35;
-      smaa.enabled = tier >= 1;
+      smaa.enabled = true;
       if (ao) {
         ao.enabled = tier >= 1;
         ao.setQualityMode(tier >= 2 ? 'Medium' : 'Performance');

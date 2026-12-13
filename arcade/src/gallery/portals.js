@@ -16,7 +16,6 @@ import { Round, STEP as FUSE_STEP } from '../fuse/rules.js';
 import { Bot } from '../fuse/ai.js';
 import { LOOP as FUSE_LOOP } from '../fuse/sound.js';
 import { World as GuardWorld } from '../guard/world.js';
-import { setRoot as setGuardRoot } from '../guard/look.js';
 import { Game as GuardGame, STEP as GUARD_STEP, MAPS as GUARD_MAPS } from '../guard/rules.js';
 import { Planner } from '../guard/ai.js';
 import { LOOP as GUARD_LOOP } from '../guard/sound.js';
@@ -212,7 +211,6 @@ export async function fuseScene(renderer) {
 
 /** Glowguard: the auto-player defends a map on the real rules, sped up a little; a new map when it ends. */
 export async function guardScene(renderer) {
-  setGuardRoot('guard/');
   const world = new GuardWorld(renderer, { tier: Math.min(quality.tier, 1), preview: true });
   world.mode = 'show';
   let game, planner, acc = 0, rest = 0, map = (Math.random() * GUARD_MAPS.length) | 0;
