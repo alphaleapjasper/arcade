@@ -119,4 +119,6 @@ Nothing visual is downloaded: every game builds its look at load time from the k
 
 Charge adds its own: `src/charge/meshes.js` cuts each colour's gem (heart, triangle, leaf, drop, star) from an outline, with table, crown and pavilion facets, and builds the stones, ice, smog, tiles and rail; `src/charge/backdrop.js` paints the five zone scenes live in one shader; the goal pictures are rendered from the gems at load.
 
+The gallery hall (`src/gallery/room.js`) builds a night sky with a distant skyline, a fluted colonnade, lit plinths and four turning sculptures. Its stone floor traces each reflected view ray into the portals, so it mirrors every game's live picture without rendering the hall twice.
+
 Sharpness comes from `src/shared/post.js` and `quality.js`: MSAA ×4/×2 plus SMAA, pixel density up to 2, and dynamic resolution that lowers render scale before it ever drops a quality tier.
