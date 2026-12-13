@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   EffectComposer, RenderPass, EffectPass, BloomEffect, ChromaticAberrationEffect, VignetteEffect,
   NoiseEffect, SMAAEffect, BlendFunction, ToneMappingEffect, ToneMappingMode, KernelSize,
+  HueSaturationEffect, BrightnessContrastEffect,
 } from 'postprocessing';
 import { quality } from './quality.js';
 import { recordDraw } from './perf.js';
@@ -21,12 +22,26 @@ export function makeRenderer(canvas, { alpha = false } = {}) {
 
 /**
  * opts: bloom {intensity, threshold, smoothing, radius}, chroma (offset px), vignette (darkness),
- * noise (opacity), toneMapping (AGX by default).
+ * noise (opacity), toneMapping (ACES by default),
+ * ao {radius, intensity, falloff}: screen-space ambient occlusion (N8AO) on tiers 1 and 2,
+ * grade {saturation, contrast, brightness}: a light colour grade after tone mapping.
  */
 export function makeComposer(renderer, scene, camera, opts = {}) {
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
+  // N8AO is large, so it is loaded only by the games that ask for it, after the first frames
+  let ao = null;
+  const aoReady = opts.ao ? import('n8ao').then(({ N8AOPostPass }) => {
+    ao = new N8AOPostPass(scene, camera, 1, 1);
+    Object.assign(ao.configuration, {
+      aoRadius: opts.ao.radius ?? 1.2, distanceFalloff: opts.ao.falloff ?? 0.6, intensity: opts.ao.intensity ?? 2.5,
+      gammaCorrection: false, halfRes: true,
+    });
+    composer.addPass(ao, 1);
+    api.ao = ao;
+    api.applyTier(quality.tier);
+  }).catch((err) => console.warn('ao:', err)) : Promise.resolve();
   const b = opts.bloom || {};
   const bloom = new BloomEffect({
     intensity: b.intensity ?? 1.4,
@@ -41,7 +56,12 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
   const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
   noise.blendMode.opacity.value = opts.noise ?? 0.06;
   const tone = new ToneMappingEffect({ mode: opts.toneMapping ?? ToneMappingMode.ACES_FILMIC });
-  const effects = new EffectPass(camera, bloom, tone, vignette, noise);
+  const grade = [];
+  if (opts.grade) {
+    grade.push(new HueSaturationEffect({ saturation: opts.grade.saturation ?? 0 }));
+    grade.push(new BrightnessContrastEffect({ brightness: opts.grade.brightness ?? 0, contrast: opts.grade.contrast ?? 0 }));
+  }
+  const effects = new EffectPass(camera, bloom, tone, ...grade, vignette, noise);
   composer.addPass(effects);
   const chromaPass = new EffectPass(camera, chroma);
   composer.addPass(chromaPass);
@@ -57,7 +77,7 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
   };
 
   const api = {
-    composer, bloom, chroma, vignette, noise, renderPass,
+    composer, bloom, chroma, vignette, noise, renderPass, ao, aoReady,
     baseBloom: bloom.intensity,
     chromaAmount: 0,
     setChroma(px) {
@@ -72,6 +92,10 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
       bloom.mipmapBlurPass.levels = tier >= 2 ? 7 : tier === 1 ? 5 : 4;
       bloom.resolution.scale = tier >= 2 ? 0.5 : 0.35;
       smaa.enabled = tier >= 1;
+      if (ao) {
+        ao.enabled = tier >= 1;
+        ao.setQualityMode(tier >= 2 ? 'Medium' : 'Performance');
+      }
       fixOutput();
       noise.blendMode.opacity.value = tier >= 1 ? (opts.noise ?? 0.06) : 0;
     },

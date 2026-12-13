@@ -8,7 +8,7 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 | **Charge** (`charge/`) | The chain-reaction puzzle from `game/charge/`, rebuilt in Three.js: same rules file, same 100 levels, five zones, boosters, daily gift. |
 | **Skyline Rush** (`racer/`) | Neon hover-car racer down an endless elevated highway: barriers, traffic pods, ramps over gaps, energy cells and boost, near-miss combos, five city zones, missions that unlock six car skins. Steer by drag, arrows/A D or phone tilt. |
 | **Fuse** (`fuse/`) | Bomb-arena battle against three bots. Drop bombs to blast crates and trap rivals; power-ups add bombs, blast range, speed, kick and a shield; blasts set off chain reactions; after a minute the walls close in. Four arenas, three bot levels, matches of 1, 3 or 5 round wins. Move with a touch stick, arrows/WASD or a gamepad; bomb with the button, Space or A. |
-| **Glowguard** (`guard/`) | Tower defence. Creatures march along glowing paths to your core; build five kinds of tower on the pads beside them (Pulse, Arc, Frost, Mortar, Lance), each with three levels, choose what each one targets, and sell to rebuild. Call a wave early for gold, play at 1×, 2× or 3×. Four maps of 15 to 25 waves with Titan bosses; up to three stars per map, and each win unlocks the next map. Pick a tower, then click a pad (on a phone, tap it twice); keys 1–5, Space for the next wave, U to upgrade. |
+| **Glowguard** (`guard/`) | Tower defence. Creatures march along a cobbled road across a floating island to your core; build five kinds of tower on the grass beside it (Pulse, Arc, Frost, Mortar, Lance), each with three levels, choose what each one targets, and sell to rebuild. Call a wave early for gold, play at 1×, 2× or 3×. Four maps of 15 to 25 waves with Titan bosses; up to three stars per map, and each win unlocks the next map. Pick a tower, then click a free tile (on a phone, tap it twice); keys 1–5, Space for the next wave, U to upgrade. |
 
 The gallery (`index.html`) is a 3D hall with a live mini-scene of each game in a portal. It paints a still poster and the game cards at once and loads the 3D hall after.
 
@@ -107,3 +107,14 @@ Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite
 The site is then at **https://alphaleapjasper.github.io/arcade/**.
 
 Sources and credits for the music, sound effects and fonts are in [SOURCES.md](SOURCES.md).
+
+## Art pipeline (Glowguard first)
+
+Glowguard is the pilot for a "stylised AAA" look: image-based lighting from a real HDR sky per map, PBR materials from CC0 texture sets, modelled towers and creatures, real props, soft shadows, screen-space ambient occlusion (N8AO, loaded only by games that ask for it) and a light colour grade.
+
+```
+NODE_USE_ENV_PROXY=1 node tools/assets/fetch.mjs   # download the sources in tools/assets/assets.json (Poly Haven, CC0)
+node tools/assets/optimize.mjs                     # write public/guard/{tex,env,models}
+```
+
+The outputs are committed, so the build doesn't need the network. Shared pieces for the other games: `src/shared/env.js` (HDR sky → environment), `src/shared/assets.js` (glTF + meshopt loading, PBR texture sets, instancing and merge helpers) and the `ao` and `grade` options of `makeComposer` in `src/shared/post.js`.

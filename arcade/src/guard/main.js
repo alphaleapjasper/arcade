@@ -29,7 +29,10 @@ const TARGET_NAMES = { first: 'First', last: 'Last', strong: 'Strongest', close:
 const canvas = $('#stage');
 const renderer = makeRenderer(canvas);
 const world = new World(renderer, { tier: quality.tier });
-const post = makeComposer(renderer, world.scene, world.camera, { bloom: { intensity: 1.0, threshold: 0.8, radius: 0.6 }, vignette: 0.45, noise: 0.03 });
+const post = makeComposer(renderer, world.scene, world.camera, {
+  bloom: { intensity: 0.75, threshold: 1.0, smoothing: 0.3, radius: 0.55 }, vignette: 0.32, noise: 0.02,
+  ao: { radius: 0.8, intensity: 2.4, falloff: 0.8 }, grade: { saturation: 0.1, contrast: 0.06 },
+});
 
 let touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
@@ -334,13 +337,14 @@ function updateHud() {
   }
 }
 
+let icons = {};                    // tower portraits rendered from the 3D models
 function renderBar() {
   const g = game;
   $('#towers').innerHTML = TOWER_IDS.map((k, i) => {
     const L = TOWER_LOOK[k], c = TOWERS[k].levels[0].cost;
     const poor = g && g.gold < c;
     return `<button class="tw${armed === k ? ' on' : ''}${poor ? ' poor' : ''}" data-kind="${k}" style="--c:${L.color}" title="${TOWERS[k].name}: ${TOWERS[k].blurb}" aria-pressed="${armed === k}">` +
-      `<span class="key">${i + 1}</span><span class="ic">${L.icon}</span><span class="nm">${TOWERS[k].name}</span><span class="cost">◆${c}</span></button>`;
+      `<span class="key">${i + 1}</span><span class="ic"${icons[k] ? ` style="background-image:url(${icons[k]})"` : ''}>${icons[k] ? '' : L.icon}</span><span class="nm">${TOWERS[k].name}</span><span class="cost">◆${c}</span></button>`;
   }).join('');
 }
 
@@ -619,6 +623,8 @@ async function boot() {
   const sounds = loadSounds().catch((err) => console.warn('sounds:', err));
   // Compile every shader (all towers at all levels, every enemy, the effects) before the first frame.
   world.prewarm();
+  bar.style.width = '45%';
+  await world.whenReady();          // the sky and the textures, so the first frame is lit and dressed
   await renderer.compileAsync(world.scene, world.camera).catch(() => {});
   world.endPrewarm();
   bar.style.width = '70%';
@@ -631,5 +637,8 @@ async function boot() {
     : 'Pick a tower (1–5), click a pad to build · Space sends the next wave';
   if (AUTO) startGame(AUTO_MAP); else show('title');
   requestAnimationFrame((t) => { last = t; frame(t); });
+  world.loadProps();                // rocks and foliage stream in after the title is up
+  // tower portraits for the dock, once the first frames are out
+  setTimeout(() => { try { icons = world.towerIcons(); renderBar(); } catch (err) { console.warn('icons:', err); } }, 600);
 }
 boot();

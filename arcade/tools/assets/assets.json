@@ -1,0 +1,96 @@
+{
+  "note": "Every asset here is CC0 from Poly Haven (polyhaven.com). fetch.mjs downloads them into tools/assets/.cache; optimize.mjs writes the game files into public/. Both are run by hand, not by the build.",
+  "textures": {
+    "grass": {
+      "id": "leafy_grass",
+      "size": 768
+    },
+    "sand": {
+      "id": "coast_sand_01",
+      "size": 768,
+      "saturation": 1.0
+    },
+    "soil": {
+      "id": "red_laterite_soil_stones",
+      "size": 768
+    },
+    "cobble": {
+      "id": "cobblestone_floor_04",
+      "size": 768
+    },
+    "pave": {
+      "id": "cobblestone_floor_03",
+      "size": 768
+    },
+    "cliff": {
+      "id": "cliff_side",
+      "size": 512,
+      "brightness": 1.15,
+      "normal": 256
+    },
+    "stone": {
+      "id": "rock_wall_08",
+      "size": 512,
+      "brightness": 1.7,
+      "normal": 256
+    },
+    "metal": {
+      "id": "blue_metal_plate",
+      "size": 512,
+      "normal": 256
+    },
+    "wood": {
+      "id": "brown_planks_05",
+      "size": 512,
+      "normal": 256
+    }
+  },
+  "hdris": {
+    "valley": "qwantani_late_afternoon_puresky",
+    "rivers": "kloppenheim_06_puresky",
+    "spiral": "quarry_01_puresky",
+    "crossfire": "qwantani_dusk_2_puresky"
+  },
+  "models": {
+    "rock_a": {
+      "id": "rock_07",
+      "tris": 1600
+    },
+    "rock_b": {
+      "id": "rock_09",
+      "tris": 1600
+    },
+    "shrub": {
+      "id": "shrub_04",
+      "tris": 1200
+    },
+    "bush": {
+      "id": "shrub_03",
+      "tris": 1000
+    },
+    "fern": {
+      "id": "fern_02",
+      "tris": 800
+    },
+    "stump": {
+      "id": "tree_stump_01",
+      "tris": 1000
+    },
+    "crate": {
+      "id": "wooden_crate_01",
+      "tris": 600
+    },
+    "barrels": {
+      "id": "wooden_barrels_01",
+      "tris": 2500
+    },
+    "lantern": {
+      "id": "wooden_lantern_01",
+      "tris": 1200
+    },
+    "succulent": {
+      "id": "crystalline_iceplant",
+      "tris": 1000
+    }
+  }
+}
