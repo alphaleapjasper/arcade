@@ -148,24 +148,24 @@ function roundRect(g, x, y, w, h, r) {
 function crateFrameGeometry(size, t) {
   const h = size / 2 - t / 2, parts = [];
   for (const a of [-h, h]) for (const b of [-h, h]) {
-    parts.push(new RoundedBoxGeometry(size + 0.01, t, t, 1, 0.015).translate(0, a, b));
-    parts.push(new RoundedBoxGeometry(t, size + 0.01, t, 1, 0.015).translate(a, 0, b));
-    parts.push(new RoundedBoxGeometry(t, t, size + 0.01, 1, 0.015).translate(a, b, 0));
+    parts.push(new THREE.BoxGeometry(size + 0.01, t, t).translate(0, a, b));
+    parts.push(new THREE.BoxGeometry(t, size + 0.01, t).translate(a, 0, b));
+    parts.push(new THREE.BoxGeometry(t, t, size + 0.01).translate(a, b, 0));
   }
-  for (const x of [-h, h]) for (const y of [-h, h]) for (const z of [-h, h]) parts.push(new RoundedBoxGeometry(t * 1.5, t * 1.5, t * 1.5, 1, 0.02).translate(x, y, z));
+  for (const x of [-h, h]) for (const y of [-h, h]) for (const z of [-h, h]) parts.push(new THREE.BoxGeometry(t * 1.5, t * 1.5, t * 1.5).translate(x, y, z));
   const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
   g.translate(0, 0, 0);
   return g;
 }
 
 export const GEO = {
-  wall: new RoundedBoxGeometry(0.98, 1, 0.98, 3, 0.1),
+  wall: new RoundedBoxGeometry(0.98, 1, 0.98, 2, 0.1),
   cap: new THREE.PlaneGeometry(0.7, 0.7).rotateX(-Math.PI / 2),
   crate: new RoundedBoxGeometry(0.86, 0.86, 0.86, 3, 0.09),
   tile: new RoundedBoxGeometry(0.62, 0.1, 0.62, 3, 0.05),
   bomb: new THREE.SphereGeometry(0.34, 48, 32),
   band: new THREE.TorusGeometry(0.33, 0.045, 16, 64),
-  plate: new RoundedBoxGeometry(0.8, 0.06, 0.8, 2, 0.025),
+  plate: new RoundedBoxGeometry(0.8, 0.06, 0.8, 1, 0.025),
   crateFrame: crateFrameGeometry(0.88, 0.1),
   rope: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.36, 0), new THREE.Vector3(0.04, 0.46, 0), new THREE.Vector3(0.13, 0.5, 0), new THREE.Vector3(0.19, 0.45, 0)]), 16, 0.02, 8),
   flame: new RoundedBoxGeometry(1, 0.62, 1, 3, 0.26),
@@ -194,21 +194,13 @@ export function makeFuseling(look, env) {
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.03, 12, 64), metal);
   belt.rotation.x = Math.PI / 2; belt.position.y = 0.3; belt.scale.set(1, 1, 0.9);
   const eyeMat = new THREE.MeshBasicMaterial({ color: col(look.glow).multiplyScalar(2.6) });
-  const eyes = new THREE.Group();
+  const eyes = new THREE.Mesh(mergeGeometries([-1, 1].map((s) => new THREE.CapsuleGeometry(0.035, 0.07, 6, 12).translate(s * 0.1, 0, 0))), eyeMat);
   eyes.position.set(0, 0.46, 0.33);
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.07, 6, 12), eyeMat);
-    e.position.set(s * 0.1, 0, 0);
-    eyes.add(e);
-  }
   const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.22, 10), metal);
   stalk.position.set(0, 0.83, -0.04);
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14), new THREE.MeshBasicMaterial({ color: col(look.color).multiplyScalar(3) }));
   tip.position.set(0, 0.95, -0.04);
-  const ears = [-1, 1].map((s) => {
-    const e = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.05, 20).rotateZ(Math.PI / 2), dark);
-    e.position.set(s * 0.335, 0.45, 0); return e;
-  });
+  const ears = [new THREE.Mesh(mergeGeometries([-1, 1].map((s) => new THREE.CylinderGeometry(0.06, 0.07, 0.05, 20).rotateZ(s * Math.PI / 2).translate(s * 0.335, 0.45, 0))), dark)];
   const hands = [-1, 1].map((s) => {
     const h = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), dark);
     h.position.set(s * 0.4, 0.28, 0.02); h.castShadow = true; return h;
