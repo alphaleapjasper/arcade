@@ -1,4 +1,4 @@
-// Copies Charge's art, models, sounds and fonts from game/charge into public/ (the Godot project
+// Copies Charge's icons, sounds and fonts from game/charge into public/ (the Godot project
 // stays the single source). Ogg Vorbis files are also turned into mp3 for browsers that can't
 // decode Ogg (older Safari). Skips files that are already up to date. Needs ffmpeg on PATH.
 // Usage: node tools/prepare-assets.mjs   (run by `npm run dev` and `npm run build`)
@@ -24,8 +24,6 @@ function probe(file) {
   return parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString());
 }
 
-copyDir(join(src, 'models'), join(out, 'models'), ['.glb']);
-copyDir(join(src, 'art', 'backdrops'), join(out, 'backdrops'), ['.jpg']);
 copyDir(join(src, 'art', 'icons'), join(out, 'icons'), ['.png']);
 copyDir(join(src, 'fonts'), join(arcade, 'public', 'fonts'), ['.woff2', '.txt']);
 

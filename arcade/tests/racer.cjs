@@ -77,12 +77,14 @@ const ignore = /AudioContext was not allowed|KHR_parallel_shader_compile|GPU sta
     const st = await page.evaluate(() => window.racer.state());
     if (!(saved.best > 0 && saved.best === st.last.score)) fail(`${name}: best score not saved (${saved.best} vs ${st.last && st.last.score})`);
     else console.log(`${name}: wrecked at ${Math.round(st.last.dist)} m, score ${st.last.score} saved as best`);
-    // Share falls back to copy + download in a headless browser.
-    const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+    // Share falls back to copy + download in a headless browser. The card grabs the next frame,
+    // which software WebGL can take several seconds to draw at desktop size.
+    const dl = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
+    const t0 = Date.now();
     await page.click('#o-share');
     const file = await dl;
     if (!file) fail(`${name}: share did not produce a score card`);
-    else { await file.saveAs(path.join(out, `${name}-card.png`)); console.log(`${name}: score card saved`); }
+    else { await file.saveAs(path.join(out, `${name}-card.png`)); console.log(`${name}: score card saved (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
     await page.click('#o-retry');
     await page.waitForFunction(() => window.racer.state().state === 'play', null, { timeout: 15000 });
     console.log(`${name}: race again works`);

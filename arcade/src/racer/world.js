@@ -8,7 +8,10 @@ import {
 import {
   ZONES, ZONE_LEN, zoneAt, SKINS, col, BEND, bent, VERT_HEAD, neonEnvironment,
   makeCar, podGeometry, roadGeometry, barrierGeometry, rampGeometry, archGeometry, glowMaterial,
+  lampGeometry, signMaterial, JETS,
 } from './look.js';
+import { bake } from '../shared/proc/textures.js';
+import { bevelBox } from '../shared/proc/shapes.js';
 
 const VIEW = 330;                // how far ahead things are drawn (m)
 const TILES = Math.ceil(VIEW / TILE) + 3;
@@ -17,9 +20,15 @@ const SHIELDS = 3;
 const ARCH_EVERY = 150;
 const TOWERS = 132;
 const MAXP = 520;                // particles
+const LAMP_EVERY = 24;           // street lamps, both sides
+const LAMPS = Math.ceil(VIEW / LAMP_EVERY) * 2 + 4;
+const SIGNS = 40;
 const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CELL_GLOW = new THREE.Color(0.25, 0.9, 1.0);
+const BEACON = new THREE.Color(2.4, 0.25, 0.2);
+const WHITE = new THREE.Color(1, 1, 1);
+const HEAD = new THREE.Color(1.2, 1.35, 1.6);
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 export class World {
@@ -153,7 +162,9 @@ export class World {
     const g = roadGeometry();
     const p = this.pal;
     this.lineA = p.a; this.lineB = p.b;
-    const deckMat = bent(new THREE.MeshStandardMaterial({ color: col('#0a0912'), roughness: 0.42, metalness: 0.2, envMapIntensity: 0.08 }), 'deck', (sh) => {
+    // Wet asphalt: baked colour, normal and roughness (puddles are near-mirror), lane paint in emissive.
+    const asphalt = bake(this.renderer, 'asphalt', { a: '#0b0b0f', b: '#17161c', p: [0.08, 0, 0, 0], seed: 11, bump: 0.6 });
+    const deckMat = bent(new THREE.MeshStandardMaterial(asphalt.params({ roughness: 0.55, envMapIntensity: 0.7, normalScale: new THREE.Vector2(0.4, 0.4) })), 'deck', (sh) => {
       sh.uniforms.uS = this.carS; sh.uniforms.uA = { value: p.a }; sh.uniforms.uB = { value: p.b };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying float vRS; uniform float uS;')
@@ -163,19 +174,45 @@ export class World {
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           if (vLoc.y > -0.01 && vLoc.y < 0.01) {
             float ax = abs(vLoc.x);
-            float dash = step(fract(vRS / 9.0), 0.45);
-            float div = (1.0 - smoothstep(0.05, 0.09, abs(ax - 1.6))) * dash;
-            float edge = 1.0 - smoothstep(0.07, 0.13, abs(ax - ${(ROAD_HALF - 0.2).toFixed(2)}));
-            float grid = smoothstep(0.46, 0.5, abs(fract(vRS / 4.0) - 0.5)) * 0.18;
-            totalEmissiveRadiance += uB * div * 1.6 + uA * edge * 2.2 + uA * grid;
+            float fw = fwidth(vLoc.x) + 0.004;
+            float dash = smoothstep(0.43, 0.45, 1.0 - fract(vRS / 9.0)) * smoothstep(0.0, 0.02, fract(vRS / 9.0));
+            float div = (1.0 - smoothstep(0.06 - fw, 0.06 + fw, abs(ax - 1.6))) * dash;
+            float edge = 1.0 - smoothstep(0.08 - fw, 0.08 + fw, abs(ax - ${(ROAD_HALF - 0.2).toFixed(2)}));
+            float paint = max(div, edge);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), paint * 0.6);
+            totalEmissiveRadiance += uB * div * 1.4 + uA * edge * 2.0;
           }`);
     });
+    deckMat.extensions = { derivatives: true };
+    const concrete = bake(this.renderer, 'concrete', { a: '#3a3846', b: '#24232e', seed: 4 });
+    const wallMat = bent(new THREE.MeshStandardMaterial(concrete.params({ envMapIntensity: 0.4 })), 'wall');
+    const steel = bake(this.renderer, 'metal', { a: '#22232c', b: '#8a8e9a', c: '#3a2a22', p: [0.55, 0.92, 0.6, 0.4], seed: 9 });
+    const capMat = bent(new THREE.MeshStandardMaterial(steel.params({ envMapIntensity: 1.2 })), 'cap');
     this.deck = new THREE.InstancedMesh(g.deck, deckMat, TILES);
+    this.walls = new THREE.InstancedMesh(g.walls, wallMat, TILES);
+    this.caps = new THREE.InstancedMesh(g.caps, capMat, TILES);
     this.rails = new THREE.InstancedMesh(g.rails, bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'rail'), TILES);
     this.railColor = new THREE.Color();
-    this.pillars = new THREE.InstancedMesh(g.pillar, bent(new THREE.MeshStandardMaterial({ color: col('#100c1e'), roughness: 0.7, metalness: 0.3 }), 'pillar'), TILES);
-    for (const m of [this.deck, this.rails, this.pillars]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); }
+    this.pillars = new THREE.InstancedMesh(g.pillar, wallMat, TILES);
+    for (const m of [this.deck, this.walls, this.caps, this.rails, this.pillars]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); }
     this.rails.setColorAt(0, new THREE.Color());
+
+    // Street lamps: poles, glowing heads, a halo, and a pool of light on the wet road below.
+    const lg = lampGeometry();
+    const lampInst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, LAMPS); m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); return m; };
+    this.lampPoles = lampInst(lg.metal, capMat);
+    this.lampHeads = lampInst(lg.head, bent(new THREE.MeshBasicMaterial({ color: col('#fff1d6').multiplyScalar(3) }), 'lamphead'));
+    this.lampGlow = lampInst(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 3.2 }));
+    this.lampGlow.setColorAt(0, new THREE.Color());
+    const poolTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const x = c.getContext('2d'); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    })();
+    this.lampPool = lampInst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bent(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.2 }), 'pool'));
+    this.lampPool.setColorAt(0, new THREE.Color());
 
     this.arches = new THREE.InstancedMesh(archGeometry(), bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'arch'), 4);
     this.arches.frustumCulled = false;
@@ -185,13 +222,12 @@ export class World {
 
   // ---------------------------------------------------------------- city
   buildCity() {
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    box.translate(0, 0.5, 0);
+    const p = this.pal;
     const seeds = new Float32Array(TOWERS);
     for (let i = 0; i < TOWERS; i++) seeds[i] = Math.random();
-    box.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
-    const p = this.pal;
-    const mat = bent(new THREE.MeshStandardMaterial({ color: col('#07060f'), roughness: 0.75, metalness: 0.3 }), 'tower', (sh) => {
+    // Facades: anti-aliased window grids that fade to their average at a distance (no shimmer);
+    // seed < 0.45 are glass curtain walls that mirror the neon sky, the rest are concrete with punched windows.
+    const facade = (key) => bent(new THREE.MeshStandardMaterial({ color: col('#0b0a14'), roughness: 0.8, metalness: 0.3, envMapIntensity: 1 }), key, (sh) => {
       sh.uniforms.uWin = { value: p.win }; sh.uniforms.uA = { value: p.a }; sh.uniforms.uB = { value: p.b };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aSeed; varying vec3 vLoc; varying vec3 vN; varying float vSeed; varying float vH;')
@@ -199,24 +235,82 @@ export class World {
           vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
           vLoc = position * sc; vN = normal; vSeed = aSeed; vH = sc.y;`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uWin, uA, uB; varying vec3 vLoc; varying vec3 vN; varying float vSeed; varying float vH;\nfloat hh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }')
+        .replace('#include <common>', `#include <common>
+          uniform vec3 uWin, uA, uB; varying vec3 vLoc; varying vec3 vN; varying float vSeed;
+          varying float vH;
+          #define SEED (floor(vSeed * 4096.0 + 0.5) / 4096.0)
+          float hh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+          float band(float x, float a, float b, float w){ return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+          float gWin, gFar, gGlass, gMid;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          gGlass = step(SEED, 0.45);
+          {
+            float side = step(0.5, abs(vN.x));
+            float u = side > 0.5 ? vLoc.z : vLoc.x;
+            vec2 cs = gGlass > 0.5 ? vec2(1.4, 3.4) : vec2(1.5, 2.7);
+            vec2 g = vec2(u / cs.x, vLoc.y / cs.y);
+            vec2 f = fract(g), fw = fwidth(g);
+            gFar = smoothstep(0.08, 0.25, max(fw.x, fw.y));
+            gMid = smoothstep(0.025, 0.07, max(fw.x, fw.y));
+            float wx = gGlass > 0.5 ? band(f.x, 0.06, 0.94, fw.x) : band(f.x, 0.22, 0.78, fw.x);
+            float wy = gGlass > 0.5 ? band(f.y, 0.18, 0.92, fw.y) : band(f.y, 0.34, 0.82, fw.y);
+            gWin = mix(wx * wy, gGlass > 0.5 ? 0.66 : 0.3, gFar) * step(abs(vN.y), 0.5);
+            // concrete gets floor bands and a little colour per tower; glass is dark and blue-black
+            vec3 conc = mix(vec3(0.07, 0.065, 0.09), vec3(0.11, 0.1, 0.13), hh(vec2(SEED, 2.0)));
+            conc *= 0.85 + 0.15 * band(fract(vLoc.y / cs.y), 0.0, 0.12, fw.y);
+            vec3 glass = vec3(0.015, 0.02, 0.035);
+            diffuseColor.rgb = mix(conc, mix(conc, glass, gWin), gGlass);
+            if (gGlass < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.02), gWin);
+          }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, mix(0.55, 0.1, gWin), gGlass);
+          roughnessFactor = mix(roughnessFactor, 0.15, gWin * (1.0 - gGlass) * (1.0 - gFar));`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+          metalnessFactor = mix(metalnessFactor, 0.9, gGlass * gWin);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           if (abs(vN.y) < 0.5) {
-            float u = abs(vN.x) > 0.5 ? vLoc.z : vLoc.x;
-            vec2 cell = floor(vec2(u / 1.7, vLoc.y / 2.3));
-            vec2 f = fract(vec2(u / 1.7, vLoc.y / 2.3));
-            float inWin = step(0.22, f.x) * step(f.x, 0.78) * step(0.28, f.y) * step(f.y, 0.78);
-            float r = hh(cell + vSeed * 31.7);
-            float lit = step(0.7, r);
-            totalEmissiveRadiance += uWin * inWin * lit * (0.12 + 0.42 * hh(cell * 1.3 + 2.0));
-            float trim = smoothstep(0.6, 0.0, vH - vLoc.y);
-            totalEmissiveRadiance += mix(uA, uB, step(0.5, vSeed)) * trim * 1.8;
+            float side = step(0.5, abs(vN.x));
+            float u = side > 0.5 ? vLoc.z : vLoc.x;
+            vec2 cs = gGlass > 0.5 ? vec2(1.4, 3.4) : vec2(1.5, 2.7);
+            vec2 cell = floor(vec2(u / cs.x, vLoc.y / cs.y));
+            float r = hh(cell + SEED * 31.7 + side * 7.0);
+            float lit = step(gGlass > 0.5 ? 0.8 : 0.7, r);
+            float kind = hh(cell * 0.7 + 4.0);
+            vec3 tint = kind < 0.45 ? vec3(1.0, 0.72, 0.42) : kind < 0.8 ? vec3(0.62, 0.8, 1.0) : uWin;
+            float b = 0.12 + 0.7 * pow(hh(cell * 1.3 + 2.0), 2.0);
+            // inside each window: brighter at the bottom, like a lit room seen from below
+            vec2 f = fract(vec2(u / cs.x, vLoc.y / cs.y));
+            // blinds pulled to a random height, and a warm floor glow
+            float blind = step(f.y, 0.4 + 0.6 * hh(cell * 2.1 + 9.0));
+            float room = mix(1.0, (0.55 + 0.6 * (1.0 - f.y)) * mix(0.35, 1.0, blind), 1.0 - gMid);
+            vec3 near = tint * lit * b * room;
+            vec3 far = mix(uWin, vec3(1.0, 0.8, 0.6), 0.5) * (gGlass > 0.5 ? 0.06 : 0.09);
+            totalEmissiveRadiance += gWin * mix(near, far, gFar);
+            float trim = 1.0 - smoothstep(0.0, 0.45, vH - vLoc.y);
+            totalEmissiveRadiance += mix(uA, uB, step(0.5, fract(SEED * 7.0))) * trim * 2.0 * step(0.3, fract(SEED * 3.1));
           }`);
     });
-    this.towers = new THREE.InstancedMesh(box, mat, TOWERS);
-    this.towers.frustumCulled = false;
-    this.towers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.scene.add(this.towers);
+    const box = bevelBox(1, 1, 1, 0.012, 1).translate(0, 0.5, 0);
+    box.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
+    this.towers = new THREE.InstancedMesh(box, facade('tower'), TOWERS);
+    // Crowns: a narrower setback on top of most towers, with its own windows and trim.
+    const crown = bevelBox(1, 1, 1, 0.02, 1).translate(0, 0.5, 0);
+    crown.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds.map((v) => (v * 3.7) % 1), 1));
+    this.crowns = new THREE.InstancedMesh(crown, facade('crown'), TOWERS);
+    // Rooftop masts with blinking beacons.
+    this.masts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.14, 1, 6).translate(0, 0.5, 0), bent(new THREE.MeshStandardMaterial({ color: col('#20202a'), metalness: 0.8, roughness: 0.4 }), 'mast'), TOWERS);
+    this.beacons = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 3 }), TOWERS);
+    this.beacons.setColorAt(0, new THREE.Color());
+    // Neon signs hung on the near towers, facing the road.
+    const sg = new THREE.PlaneGeometry(1, 1);
+    const sSeeds = new Float32Array(SIGNS);
+    for (let i = 0; i < SIGNS; i++) sSeeds[i] = Math.random();
+    sg.setAttribute('aSeed', new THREE.InstancedBufferAttribute(sSeeds, 1));
+    this.signs = new THREE.InstancedMesh(sg, signMaterial(this.time), SIGNS);
+    this.signs.setColorAt(0, new THREE.Color());
+    for (const m of [this.towers, this.crowns, this.masts, this.beacons, this.signs]) {
+      m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m);
+    }
     this.towerData = [];
   }
 
@@ -227,7 +321,10 @@ export class World {
     const x = side * (near ? 17 + r() * 10 : 34 + r() * 34);
     const w = 6 + r() * (near ? 7 : 14), d = 6 + r() * 10;
     const h = near ? 26 + r() * 52 : 50 + r() * 110;
-    this.towerData[i] = { s, x, w, d, h };
+    const crown = r() < 0.7 ? { w: 0.45 + r() * 0.35, d: 0.45 + r() * 0.35, h: 6 + r() * 18 } : null;
+    const mast = r() < 0.55 ? 4 + r() * 10 : 0;
+    const sign = near && r() < 0.75 ? { y: 4 + r() * 18, w: 2.4 + r() * 1.8, h: 7 + r() * 9, z: (r() - 0.5) * 0.6, hue: (r() * 4) | 0 } : null;
+    this.towerData[i] = { s, x, w, d, h, crown, mast, sign };
   }
 
   // ---------------------------------------------------------------- obstacles
@@ -256,9 +353,11 @@ export class World {
     this.barriers = inst(barrierGeometry(), bmat, 64);
 
     const pg = podGeometry();
-    this.podBodies = inst(pg.body, bent(new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.5, roughness: 0.3, clearcoat: 1 }), 'pod'), 24);
-    this.podLights = inst(pg.lights, bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'podlight'), 24);
-    this.podBodies.setColorAt(0, new THREE.Color()); this.podLights.setColorAt(0, new THREE.Color());
+    const podMat = bent(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.6, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.4 }), 'pod');
+    const podLightMat = bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'podlight');
+    this.podBodies = pg.bodies.map((g) => inst(g, podMat, 24));
+    this.podLights = pg.lights.map((g) => inst(g, podLightMat, 24));
+    for (const m of [...this.podBodies, ...this.podLights]) m.setColorAt(0, new THREE.Color());
 
     this.cells = inst(new THREE.OctahedronGeometry(0.42, 0), bent(new THREE.MeshBasicMaterial({ color: col('#7ff9ff').multiplyScalar(2.4) }), 'cell'), 96);
     this.cellGlow = inst(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 3 }), 96);
@@ -302,9 +401,9 @@ export class World {
       this.glowUnder = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.6), bent(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 'under'));
       this.glowUnder.rotation.x = -Math.PI / 2;
       this.scene.add(this.blob, this.glowUnder);
-      this.jets = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 2.2 }), 2);
+      this.jets = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 2.2 }), 4);
       this.jets.frustumCulled = false;
-      this.jets.setColorAt(0, new THREE.Color()); this.jets.setColorAt(1, new THREE.Color());
+      for (let k = 0; k < 4; k++) this.jets.setColorAt(k, new THREE.Color());
       this.scene.add(this.jets);
     }
     this.glowUnder.material.color.set(skin.neon).multiplyScalar(0.55);
@@ -323,7 +422,7 @@ export class World {
 
     // Speed lines live in camera space (not bent).
     const SL = this.tier >= 1 ? 70 : 36;
-    this.lines = new THREE.InstancedMesh(new THREE.BoxGeometry(0.025, 0.025, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), SL);
+    this.lines = new THREE.InstancedMesh(new THREE.BoxGeometry(0.014, 0.014, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), SL);
     this.lines.frustumCulled = false;
     this.lineData = Array.from({ length: SL }, () => this.newLine({}, true));
     this.camera.add(this.lines);
@@ -698,13 +797,36 @@ export class World {
       const t = first + i, ts = t * TILE + TILE / 2;
       if (this.course.gapAt(ts)) continue;
       m.makeTranslation(0, 0, Z(ts));
-      this.deck.setMatrixAt(n, m); this.rails.setMatrixAt(n, m); this.rails.setColorAt(n, rc);
+      this.deck.setMatrixAt(n, m); this.walls.setMatrixAt(n, m); this.caps.setMatrixAt(n, m); this.rails.setMatrixAt(n, m); this.rails.setColorAt(n, rc);
       n++;
       if (t % 4 === 0) { this.pillars.setMatrixAt(np++, m); }
     }
-    this.deck.count = n; this.rails.count = n; this.pillars.count = np;
-    this.deck.instanceMatrix.needsUpdate = true; this.rails.instanceMatrix.needsUpdate = true; this.pillars.instanceMatrix.needsUpdate = true;
+    for (const mm of [this.deck, this.walls, this.caps, this.rails]) { mm.count = n; mm.instanceMatrix.needsUpdate = true; }
+    this.pillars.count = np; this.pillars.instanceMatrix.needsUpdate = true;
     this.rails.instanceColor.needsUpdate = true;
+
+    // Street lamps on both walls, skipping gaps.
+    let nl = 0;
+    const warm = this.lampCol || (this.lampCol = new THREE.Color());
+    warm.set('#ffd9a8').lerp(this.pal.b, 0.25);
+    for (let k = Math.ceil((s - 12) / LAMP_EVERY); k * LAMP_EVERY < s + VIEW && nl < LAMPS - 1; k++) {
+      const ls = k * LAMP_EVERY;
+      if (this.course.gapAt(ls)) continue;
+      for (const side of [-1, 1]) {
+        e3.set(0, side > 0 ? Math.PI : 0, 0);
+        m.compose(p.set(side * (ROAD_HALF + 0.3), 0.42, Z(ls)), q.setFromEuler(e3), one);
+        this.lampPoles.setMatrixAt(nl, m); this.lampHeads.setMatrixAt(nl, m);
+        const hx = side * (ROAD_HALF + 0.3 - 1.5);
+        m.compose(p.set(hx, 6.45, Z(ls)), q.identity(), sc.setScalar(2.6));
+        this.lampGlow.setMatrixAt(nl, m); this.lampGlow.setColorAt(nl, warm);
+        m.compose(p.set(hx * 0.9, 0.02, Z(ls)), q.identity(), sc.set(6.5, 1, 9));
+        this.lampPool.setMatrixAt(nl, m); this.lampPool.setColorAt(nl, warm);
+        nl++;
+      }
+    }
+    for (const mm of [this.lampPoles, this.lampHeads, this.lampGlow, this.lampPool]) {
+      mm.count = nl; mm.instanceMatrix.needsUpdate = true; if (mm.instanceColor) mm.instanceColor.needsUpdate = true;
+    }
 
     // Arches.
     let na = 0;
@@ -717,6 +839,10 @@ export class World {
     this.arches.count = na; this.arches.instanceMatrix.needsUpdate = true; if (this.arches.instanceColor) this.arches.instanceColor.needsUpdate = true;
 
     // City towers, recycled as they fall behind.
+    const T = this.time.value;
+    const signCols = this.signCols || (this.signCols = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()]);
+    signCols[0].copy(this.pal.a); signCols[1].copy(this.pal.b); signCols[2].set('#ffd23d'); signCols[3].set('#ff4d6d');
+    let ns = 0;
     let far = -1e9;
     for (const d of this.towerData) far = Math.max(far, d.s);
     for (let i = 0; i < TOWERS; i++) {
@@ -725,12 +851,30 @@ export class World {
       const t = this.towerData[i];
       m.compose(p.set(t.x, -46, Z(t.s)), q.identity(), sc.set(t.w, t.h, t.d));
       this.towers.setMatrixAt(i, m);
+      const top = -46 + t.h;
+      if (t.crown) m.compose(p.set(t.x, top, Z(t.s)), q.identity(), sc.set(t.w * t.crown.w, t.crown.h, t.d * t.crown.d));
+      else m.compose(p.set(t.x, top, Z(t.s)), q.identity(), sc.setScalar(0));
+      this.crowns.setMatrixAt(i, m);
+      const roof = top + (t.crown ? t.crown.h : 0);
+      m.compose(p.set(t.x, roof, Z(t.s)), q.identity(), t.mast ? sc.set(1, t.mast, 1) : sc.setScalar(0));
+      this.masts.setMatrixAt(i, m);
+      const blink = t.mast && Math.sin(T * 3 + i * 1.7) > 0.2 ? 2.2 : 0;
+      m.compose(p.set(t.x, roof + t.mast, Z(t.s)), q.identity(), sc.setScalar(blink));
+      this.beacons.setMatrixAt(i, m); this.beacons.setColorAt(i, BEACON);
+      if (t.sign && ns < SIGNS) {
+        const side = Math.sign(t.x);
+        m.compose(p.set(t.x - side * (t.w / 2 + t.sign.w / 2 + 0.4), t.sign.y, Z(t.s + t.sign.z * t.d)), q.identity(), sc.set(t.sign.w, t.sign.h, 1));
+        this.signs.setMatrixAt(ns, m);
+        this.signs.setColorAt(ns, signCols[t.sign.hue]);
+        ns++;
+      }
     }
-    this.towers.instanceMatrix.needsUpdate = true;
+    this.signs.count = ns;
+    for (const mm of [this.towers, this.crowns, this.masts, this.beacons, this.signs]) { mm.instanceMatrix.needsUpdate = true; if (mm.instanceColor) mm.instanceColor.needsUpdate = true; }
 
     // Obstacles and pickups.
-    let nb = 0, npod = 0, nc = 0, npad = 0, nr = 0;
-    const T = this.time.value;
+    let nb = 0, nc = 0, npad = 0, nr = 0;
+    const npod = [0, 0];
     const podCols = ['#ff4d6d', '#ffd23d', '#9b6bff', '#3dffb8'];
     for (const it of this.course.items) {
       if (it.e > s + VIEW) break;
@@ -743,14 +887,16 @@ export class World {
           break;
         case 'pod': {
           const ps = s + (1 - POD_F) * (it.e - s);
-          if (ps < s - 14 || npod >= 24) break;
+          const v = it.id % 2, k = npod[v];
+          if (ps < s - 14 || k >= 24) break;
           const bob = Math.sin(T * 3 + it.id) * 0.06;
-          m.makeTranslation(it.x, 0.32 + bob, Z(ps));
-          this.podBodies.setMatrixAt(npod, m); this.podLights.setMatrixAt(npod, m);
+          e3.set(0, 0, Math.sin(T * 1.7 + it.id) * 0.02);
+          m.compose(p.set(it.x, 0.3 + bob, Z(ps)), q.setFromEuler(e3), one);
+          this.podBodies[v].setMatrixAt(k, m); this.podLights[v].setMatrixAt(k, m);
           const c = col(podCols[it.hue % 4]);
-          this.podBodies.setColorAt(npod, c.clone().multiplyScalar(0.5));
-          this.podLights.setColorAt(npod, c.multiplyScalar(2.6));
-          npod++;
+          this.podBodies[v].setColorAt(k, c.clone().multiplyScalar(0.42));
+          this.podLights[v].setColorAt(k, c.lerp(WHITE, 0.25).multiplyScalar(2.8));
+          npod[v]++;
           break;
         }
         case 'cell':
@@ -780,7 +926,7 @@ export class World {
       mesh.count = count; mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     };
-    fin(this.barriers, nb); fin(this.podBodies, npod); fin(this.podLights, npod); fin(this.cells, nc); fin(this.cellGlow, nc); fin(this.pads, npad); fin(this.ramps, nr);
+    fin(this.barriers, nb); for (const v of [0, 1]) { fin(this.podBodies[v], npod[v]); fin(this.podLights[v], npod[v]); } fin(this.cells, nc); fin(this.cellGlow, nc); fin(this.pads, npad); fin(this.ramps, nr);
 
     this.placeCar(dt);
     this.placeFx(dt);
@@ -810,9 +956,15 @@ export class World {
     const sz = (this.state === 'over' ? 0 : 0.28 + this.v / 220 + (boosted ? 0.25 : 0)) * (0.9 + Math.random() * 0.2);
     const m = new THREE.Matrix4(), c = col(this.skin.neon).lerp(new THREE.Color(1, 1, 1), boosted ? 0.5 : 0.2).multiplyScalar(boosted ? 1.6 : 0.9);
     for (let k = 0; k < 2; k++) {
-      const v = new THREE.Vector3(k ? 0.95 : -0.95, 0.2, 2.05).applyEuler(g.rotation).add(g.position);
+      const v = new THREE.Vector3(k ? JETS.x : -JETS.x, JETS.y, JETS.z + 0.05).applyEuler(g.rotation).add(g.position);
       m.compose(v, new THREE.Quaternion(), new THREE.Vector3(sz, sz, sz));
       this.jets.setMatrixAt(k, m); this.jets.setColorAt(k, c);
+    }
+    const hl = this.state === 'over' ? 0 : 0.9;
+    for (let k = 0; k < 2; k++) {
+      const v = new THREE.Vector3(k ? 0.56 : -0.56, 0.27, -1.72).applyEuler(g.rotation).add(g.position);
+      m.compose(v, new THREE.Quaternion(), new THREE.Vector3(hl, hl, hl));
+      this.jets.setMatrixAt(2 + k, m); this.jets.setColorAt(2 + k, HEAD);
     }
     this.jets.instanceMatrix.needsUpdate = true; this.jets.instanceColor.needsUpdate = true;
     if (this.skin.rainbow) {
@@ -868,7 +1020,7 @@ export class World {
     }
 
     // Speed lines.
-    const fast = clamp((this.v - 30) / 26, 0, 1) * 0.35 + ((this.boosting || this.padT > 0) ? 0.45 : 0);
+    const fast = clamp((this.v - 30) / 26, 0, 1) * 0.18 + ((this.boosting || this.padT > 0) ? 0.25 : 0);
     this.lines.material.opacity = this.state === 'play' ? fast : 0;
     const len = 2 + this.v * 0.12;
     this.lineData.forEach((l, i) => {
@@ -883,12 +1035,12 @@ export class World {
     const pos = this.trail.geometry.attributes.position.array, N = this.trailN, H = this.hist;
     const now = this.time.value;
     for (let t = 0; t < 2; t++) {
-      const sx = t ? 0.95 : -0.95;
+      const sx = t ? JETS.x : -JETS.x;
       for (let i = 0; i < N; i++) {
         const age = i * 0.012;
         let h = H[0] || { x: this.x, y: this.y };
         for (let j = 0; j < H.length; j++) { if (now - H[j].t >= age) { h = H[j]; break; } h = H[j]; }
-        const z = 2.05 + this.v * age, y = h.y + 0.52, x = h.x + sx, wdt = 0.06 * (1 - i / N);
+        const z = JETS.z + 0.05 + this.v * age, y = h.y + 0.36 + JETS.y, x = h.x + sx, wdt = 0.07 * (1 - i / N);
         const o = (t * N * 2 + i * 2) * 3;
         pos[o] = x - wdt; pos[o + 1] = y; pos[o + 2] = z;
         pos[o + 3] = x + wdt; pos[o + 4] = y; pos[o + 5] = z;

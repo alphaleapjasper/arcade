@@ -2,6 +2,7 @@
 // crates and power-up tiles, all drawn in code. No model or image files.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { W, H } from './rules.js';
 
 export const col = (h) => new THREE.Color(h);
@@ -124,6 +125,18 @@ export function itemTexture(kind) {
   });
 }
 
+/** The glowing inlay on top of each pillar: a framed rune, white on black (tinted per instance). */
+export function capTexture() {
+  return canvasTex(128, 128, (g, w) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, w);
+    g.shadowColor = '#fff'; g.shadowBlur = 10;
+    g.strokeStyle = '#fff'; g.lineWidth = 7; roundRect(g, 14, 14, 100, 100, 16); g.stroke();
+    g.lineWidth = 5; g.beginPath(); g.moveTo(64, 34); g.lineTo(94, 64); g.lineTo(64, 94); g.lineTo(34, 64); g.closePath(); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 9, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 0.35; g.fillRect(20, 20, 88, 88);
+  });
+}
+
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
@@ -131,63 +144,86 @@ function roundRect(g, x, y, w, h, r) {
 }
 
 // ------------------------------------------------------------------ geometry
+/** Metal bands on a crate's twelve edges (and a plate on each corner). */
+function crateFrameGeometry(size, t) {
+  const h = size / 2 - t / 2, parts = [];
+  for (const a of [-h, h]) for (const b of [-h, h]) {
+    parts.push(new THREE.BoxGeometry(size + 0.01, t, t).translate(0, a, b));
+    parts.push(new THREE.BoxGeometry(t, size + 0.01, t).translate(a, 0, b));
+    parts.push(new THREE.BoxGeometry(t, t, size + 0.01).translate(a, b, 0));
+  }
+  for (const x of [-h, h]) for (const y of [-h, h]) for (const z of [-h, h]) parts.push(new THREE.BoxGeometry(t * 1.5, t * 1.5, t * 1.5).translate(x, y, z));
+  const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
+  g.translate(0, 0, 0);
+  return g;
+}
+
 export const GEO = {
-  wall: new RoundedBoxGeometry(0.98, 1, 0.98, 3, 0.1),
-  cap: new RoundedBoxGeometry(0.4, 0.05, 0.4, 2, 0.02),
+  wall: new RoundedBoxGeometry(0.98, 1, 0.98, 2, 0.1),
+  cap: new THREE.PlaneGeometry(0.7, 0.7).rotateX(-Math.PI / 2),
   crate: new RoundedBoxGeometry(0.86, 0.86, 0.86, 3, 0.09),
   tile: new RoundedBoxGeometry(0.62, 0.1, 0.62, 3, 0.05),
-  bomb: new THREE.SphereGeometry(0.34, 28, 18),
-  band: new THREE.TorusGeometry(0.33, 0.045, 10, 36),
+  bomb: new THREE.SphereGeometry(0.34, 48, 32),
+  band: new THREE.TorusGeometry(0.33, 0.045, 16, 64),
+  plate: new RoundedBoxGeometry(0.8, 0.06, 0.8, 1, 0.025),
+  crateFrame: crateFrameGeometry(0.88, 0.1),
+  rope: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.36, 0), new THREE.Vector3(0.04, 0.46, 0), new THREE.Vector3(0.13, 0.5, 0), new THREE.Vector3(0.19, 0.45, 0)]), 16, 0.02, 8),
   flame: new RoundedBoxGeometry(1, 0.62, 1, 3, 0.26),
 };
 GEO.band.rotateX(Math.PI / 2);
 
-/** A Fuseling: a glossy round bot with a visor, two glowing eyes, an antenna and little feet. */
+/** A Fuseling: a glossy round bot with a visor, blinking eyes, a metal belt, hands, an antenna and feet. */
 export function makeFuseling(look, env) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 20), new THREE.MeshPhysicalMaterial({
-    color: look.color, roughness: 0.28, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.15, envMap: env, envMapIntensity: 0.9,
-    emissive: col(look.color), emissiveIntensity: 0.08,
-  }));
+  const shell = new THREE.MeshPhysicalMaterial({
+    color: look.color, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: 1.1,
+    sheen: 0.4, sheenColor: col(look.glow), sheenRoughness: 0.4, emissive: col(look.color), emissiveIntensity: 0.05,
+  });
+  const metal = new THREE.MeshStandardMaterial({ color: '#d8dbe6', metalness: 1, roughness: 0.22, envMap: env, envMapIntensity: 1.3 });
+  const dark = new THREE.MeshPhysicalMaterial({ color: '#141022', roughness: 0.45, metalness: 0.3, clearcoat: 0.6, envMap: env, envMapIntensity: 0.8 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 48, 32), shell);
   body.scale.set(1, 0.92, 1);
   body.position.y = 0.42;
   body.castShadow = true;
-  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.345, 32, 16, -1.05, 2.1, 1.0, 0.85), new THREE.MeshPhysicalMaterial({
-    color: '#0a0518', roughness: 0.1, metalness: 0.3, clearcoat: 1, envMap: env, envMapIntensity: 1.4,
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.345, 48, 24, -1.05, 2.1, 1.0, 0.85), new THREE.MeshPhysicalMaterial({
+    color: '#05030c', roughness: 0.04, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0, envMap: env, envMapIntensity: 1.8,
   }));
   visor.position.copy(body.position);
   visor.rotation.y = Math.PI / 2;           // faces +z (the bot's front)
   visor.scale.set(1.02, 0.94, 1.02);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.03, 12, 64), metal);
+  belt.rotation.x = Math.PI / 2; belt.position.y = 0.3; belt.scale.set(1, 1, 0.9);
   const eyeMat = new THREE.MeshBasicMaterial({ color: col(look.glow).multiplyScalar(2.6) });
-  const eyes = new THREE.Group();
-  for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.07, 4, 8), eyeMat);
-    e.position.set(s * 0.1, 0.46, 0.33);
-    eyes.add(e);
-  }
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.2, 6), new THREE.MeshStandardMaterial({ color: '#ddd', metalness: 0.6, roughness: 0.3 }));
-  stalk.position.set(0, 0.82, -0.04);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), new THREE.MeshBasicMaterial({ color: col(look.color).multiplyScalar(3) }));
-  tip.position.set(0, 0.93, -0.04);
-  const footMat = new THREE.MeshStandardMaterial({ color: '#1a1030', roughness: 0.5, metalness: 0.2 });
+  const eyes = new THREE.Mesh(mergeGeometries([-1, 1].map((s) => new THREE.CapsuleGeometry(0.035, 0.07, 6, 12).translate(s * 0.1, 0, 0))), eyeMat);
+  eyes.position.set(0, 0.46, 0.33);
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.22, 10), metal);
+  stalk.position.set(0, 0.83, -0.04);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14), new THREE.MeshBasicMaterial({ color: col(look.color).multiplyScalar(3) }));
+  tip.position.set(0, 0.95, -0.04);
+  const ears = [new THREE.Mesh(mergeGeometries([-1, 1].map((s) => new THREE.CylinderGeometry(0.06, 0.07, 0.05, 20).rotateZ(s * Math.PI / 2).translate(s * 0.335, 0.45, 0))), dark)];
+  const hands = [-1, 1].map((s) => {
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), dark);
+    h.position.set(s * 0.4, 0.28, 0.02); h.castShadow = true; return h;
+  });
   const feet = [-1, 1].map((s) => {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), footMat);
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), dark);
     f.scale.set(1, 0.6, 1.3);
     f.position.set(s * 0.15, 0.07, 0.02);
     f.castShadow = true;
     return f;
   });
   const rig = new THREE.Group();          // bobs and squashes
-  rig.add(body, visor, eyes, stalk, tip);
+  rig.add(body, visor, belt, eyes, stalk, tip, ...ears, ...hands);
   g.add(rig, ...feet);
   // shield bubble
-  const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.55, 24, 16), new THREE.MeshBasicMaterial({
-    color: col('#29e7ff').multiplyScalar(0.6), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false,
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.55, 40, 24), new THREE.MeshPhysicalMaterial({
+    color: col('#29e7ff'), transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0, envMap: env, envMapIntensity: 2,
+    emissive: col('#29e7ff'), emissiveIntensity: 0.25, depthWrite: false, iridescence: 1, iridescenceIOR: 1.5,
   }));
   bubble.position.y = 0.45;
   bubble.visible = false;
   g.add(bubble);
-  g.userData = { rig, body, feet, tip, eyes, bubble };
+  g.userData = { rig, body, feet, hands, tip, eyes, bubble };
   return g;
 }
 

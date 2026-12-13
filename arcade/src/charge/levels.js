@@ -18,13 +18,13 @@ export const PALETTES = [
 
 // The card shown the first time something new appears.
 export const CARDS = {
-  stone: ['Stones', 'Stones soak up charge. Burst orbs next to a stone twice to break it.'],
-  ice: ['Frozen orbs', "Frozen orbs can't be tapped and don't fall. A burst next to one thaws it."],
-  holes: ['New shapes', 'Boards now come in different shapes. Orbs fall straight past the gaps.'],
-  spark: ['Sparks', 'Sparks fall with the orbs. Burst the orbs under them to bring them to the bottom.'],
+  stone: ['Stones', 'Stones soak up charge. Burst gems next to a stone twice to break it.'],
+  ice: ['Frozen gems', "Frozen gems can't be tapped and don't fall. A burst next to one thaws it."],
+  holes: ['New shapes', 'Boards now come in different shapes. Gems fall straight past the gaps.'],
+  spark: ['Sparks', 'Sparks fall with the gems. Burst the gems under them to bring them to the bottom.'],
   stone3: ['Thick stones', 'These dark stones take three bursts to break.'],
-  ice2: ['Double ice', 'Thick ice needs two bursts before the orb inside is free.'],
-  smog: ['Smog', "Smog creeps into a neighbouring orb after every move that doesn't clear any. Burst next to it to clear it."],
+  ice2: ['Double ice', 'Thick ice needs two bursts before the gem inside is free.'],
+  smog: ['Smog', "Smog creeps into a neighbouring gem after every move that doesn't clear any. Burst next to it to clear it."],
 };
 
 // Orb colours: [highlight, base, shade].

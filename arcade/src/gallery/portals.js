@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { audio, MusicPlayer } from '../shared/audio.js';
 import { Stage } from '../pulse/stage.js';
 import { Board } from '../charge/board.js';
-import { loadMeshes, zoneEnvironment } from '../charge/look.js';
+import { loadMeshes, zoneEnvironment, TIME as CHARGE_TIME } from '../charge/look.js';
+import { makeBackdrop } from '../charge/backdrop.js';
 import { PALETTES } from '../charge/levels.js';
 import { setSilent } from '../charge/sound.js';
 import { World } from '../racer/world.js';
@@ -16,7 +17,6 @@ import { Round, STEP as FUSE_STEP } from '../fuse/rules.js';
 import { Bot } from '../fuse/ai.js';
 import { LOOP as FUSE_LOOP } from '../fuse/sound.js';
 import { World as GuardWorld } from '../guard/world.js';
-import { setRoot as setGuardRoot } from '../guard/look.js';
 import { Game as GuardGame, STEP as GUARD_STEP, MAPS as GUARD_MAPS } from '../guard/rules.js';
 import { Planner } from '../guard/ai.js';
 import { LOOP as GUARD_LOOP } from '../guard/sound.js';
@@ -106,13 +106,12 @@ export async function pulseScene(renderer) {
 /** Charge: a small board playing its best move every beat or so, chains and all. */
 export async function chargeScene(renderer) {
   setSilent(true);
-  const [manifest] = await Promise.all([fetch('charge/manifest.json').then((r) => r.json()).catch(() => ({ music: {} })), loadMeshes('charge/models/pieces.glb')]);
+  const [manifest] = await Promise.all([fetch('charge/manifest.json').then((r) => r.json()).catch(() => ({ music: {} })), loadMeshes()]);
   const pal = PALETTES[0];
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
-  const bg = await new THREE.TextureLoader().loadAsync('charge/backdrops/dusk.jpg');
-  bg.colorSpace = THREE.SRGBColorSpace;
-  scene.background = bg;
+  const bg = makeBackdrop(scene, renderer);
+  bg.show(0, false);
   scene.environment = zoneEnvironment(renderer, pal.tile, pal.band);
   scene.environmentIntensity = 0.6;
   let board = null, wait = 1.2, size = [1, 1];
@@ -128,14 +127,13 @@ export async function chargeScene(renderer) {
     scene, camera,
     resize(w, h) {
       size = [w, h];
-      // the backdrop covers the portal (no stretching)
-      const imgA = bg.image.width / bg.image.height, a = w / h;
-      bg.repeat.set(a > imgA ? 1 : a / imgA, a > imgA ? imgA / a : 1);
-      bg.offset.set((1 - bg.repeat.x) / 2, (1 - bg.repeat.y) / 2);
+      bg.resize(w, h);
       if (board) board.fit({ x: w * 0.04, y: h * 0.12, w: w * 0.92, h: h * 0.8 }, w, h);
     },
     update(dt) {
       if (!board) newBoard();
+      CHARGE_TIME.value += dt;
+      bg.update(dt);
       board.update(dt);
       wait -= dt;
       if (wait <= 0 && !board.busy()) {
@@ -212,7 +210,6 @@ export async function fuseScene(renderer) {
 
 /** Glowguard: the auto-player defends a map on the real rules, sped up a little; a new map when it ends. */
 export async function guardScene(renderer) {
-  setGuardRoot('guard/');
   const world = new GuardWorld(renderer, { tier: Math.min(quality.tier, 1), preview: true });
   world.mode = 'show';
   let game, planner, acc = 0, rest = 0, map = (Math.random() * GUARD_MAPS.length) | 0;

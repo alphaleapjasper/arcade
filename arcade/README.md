@@ -108,13 +108,15 @@ The site is then at **https://alphaleapjasper.github.io/arcade/**.
 
 Sources and credits for the music, sound effects and fonts are in [SOURCES.md](SOURCES.md).
 
-## Art pipeline (Glowguard first)
+## Art made in code
 
-Glowguard is the pilot for a "stylised AAA" look: image-based lighting from a real HDR sky per map, PBR materials from CC0 texture sets, modelled towers and creatures, real props, soft shadows, screen-space ambient occlusion (N8AO, loaded only by games that ask for it) and a light colour grade.
+Nothing visual is downloaded: every game builds its look at load time from the kit in `src/shared/proc/`.
 
-```
-NODE_USE_ENV_PROXY=1 node tools/assets/fetch.mjs   # download the sources in tools/assets/assets.json (Poly Haven, CC0)
-node tools/assets/optimize.mjs                     # write public/guard/{tex,env,models}
-```
+- `textures.js` bakes tileable noise recipes (grass, cobble, stone, bark, planks, metal, asphalt, ice and more) on the GPU into colour, normal and roughness maps sized by quality tier.
+- `sky.js` draws a sky dome and turns it into image-based lighting with PMREM.
+- `shapes.js` makes bevelled parts, lathes, rocks, trees and instanced grass with wind.
+- `fx.js` provides particles, ribbon trails, shockwaves, fireballs, scorch decals and pooled flash lights.
 
-The outputs are committed, so the build doesn't need the network. Shared pieces for the other games: `src/shared/env.js` (HDR sky → environment), `src/shared/assets.js` (glTF + meshopt loading, PBR texture sets, instancing and merge helpers) and the `ao` and `grade` options of `makeComposer` in `src/shared/post.js`.
+Charge adds its own: `src/charge/meshes.js` cuts each colour's gem (heart, triangle, leaf, drop, star) from an outline, with table, crown and pavilion facets, and builds the stones, ice, smog, tiles and rail; `src/charge/backdrop.js` paints the five zone scenes live in one shader; the goal pictures are rendered from the gems at load.
+
+Sharpness comes from `src/shared/post.js` and `quality.js`: MSAA ×4/×2 plus SMAA, pixel density up to 2, and dynamic resolution that lowers render scale before it ever drops a quality tier.
