@@ -19,11 +19,11 @@ const merge = (parts) => mergeGeometries(parts.map(clean));
 function trussY(len, size = 0.3, rod = 0.025) {
   const parts = [], h = size / 2;
   for (const [x, z] of [[-h, -h], [h, -h], [h, h], [-h, h]]) {
-    const c = new THREE.CylinderGeometry(rod, rod, len, 6);
+    const c = new THREE.CylinderGeometry(rod, rod, len, 4);
     c.translate(x, len / 2, z);
     parts.push(c);
   }
-  const n = Math.max(1, Math.round(len / size));
+  const n = Math.max(1, Math.round(len / (size * 1.6)));
   const faces = [[[-h, -h], [h, -h]], [[h, -h], [h, h]], [[h, h], [-h, h]], [[-h, h], [-h, -h]]];
   for (const [a, b] of faces) {
     for (let i = 0; i < n; i++) {
@@ -31,7 +31,7 @@ function trussY(len, size = 0.3, rod = 0.025) {
       const p0 = new THREE.Vector3(...(i % 2 ? [a[0], y0, a[1]] : [b[0], y0, b[1]]));
       const p1 = new THREE.Vector3(...(i % 2 ? [b[0], y1, b[1]] : [a[0], y1, a[1]]));
       const d = p1.clone().sub(p0), l = d.length();
-      const br = new THREE.CylinderGeometry(rod * 0.7, rod * 0.7, l, 5);
+      const br = new THREE.CylinderGeometry(rod * 0.7, rod * 0.7, l, 3);
       br.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
       br.translate((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2);
       parts.push(br);
@@ -52,7 +52,7 @@ export function archGeometry(span, height) {
 
 /** A moving-head light: yoke and a can, hanging below y = 0, lens facing -y. */
 export function headGeometry() {
-  const can = new THREE.CylinderGeometry(0.16, 0.2, 0.42, 16).translate(0, -0.34, 0);
+  const can = new THREE.CylinderGeometry(0.16, 0.2, 0.42, 12).translate(0, -0.34, 0);
   const yoke = bevelBox(0.5, 0.06, 0.14, 0.02, 1).translate(0, -0.06, 0);
   const arms = [-1, 1].map((s) => bevelBox(0.05, 0.32, 0.12, 0.015, 1).translate(s * 0.24, -0.22, 0));
   return merge([can, yoke, ...arms]);
@@ -93,7 +93,7 @@ export function beamMaterial() {
 // ------------------------------------------------------------------ speakers
 /** One cabinet: a bevelled box, front at +z. */
 export function cabinetGeometry() {
-  const box = bevelBox(1.2, 1.0, 0.8, 0.05, 2);
+  const box = bevelBox(1.2, 1.0, 0.8, 0.05, 1);
   const grille = bevelBox(1.04, 0.86, 0.04, 0.015, 1).translate(0, 0, 0.39);
   const feet = [-1, 1].map((s) => bevelBox(0.14, 0.04, 0.6, 0.01, 1).translate(s * 0.45, -0.52, 0));
   return merge([box, grille, ...feet]);
@@ -102,7 +102,7 @@ export function cabinetGeometry() {
 export function coneGeometry() {
   const prof = [[0.4, 0], [0.37, 0.005], [0.3, -0.06], [0.14, -0.13], [0.1, -0.135], [0.1, -0.11], [0.06, -0.085], [0.0, -0.075]]
     .map(([r, y]) => new THREE.Vector2(r, y));
-  const g = new THREE.LatheGeometry(prof, 32);
+  const g = new THREE.LatheGeometry(prof, 24);
   g.rotateX(-Math.PI / 2);
   g.translate(0, 0, 0.42);
   return g;
@@ -162,7 +162,7 @@ export function towerMaterial() {
 // ------------------------------------------------------------------ notes
 /** A glass capsule lying across its lane. */
 export function capsuleGeometry() {
-  const g = new THREE.CapsuleGeometry(0.17, 0.46, 6, 18);
+  const g = new THREE.CapsuleGeometry(0.17, 0.46, 4, 14);
   g.rotateZ(Math.PI / 2);
   g.scale(1, 0.85, 1);
   g.translate(0, 0.13, 0);

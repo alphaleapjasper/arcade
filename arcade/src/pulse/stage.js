@@ -438,6 +438,14 @@ export class Stage {
     if (this.renderer) { try { this.scene.environment = this._envFor(this.theme); } catch { /* lit without reflections */ } }
   }
 
+  /** Compile every shader up front (hidden effects included) so the first beats never hitch. */
+  prewarm() {
+    const hidden = [];
+    this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    try { this.renderer.compile(this.scene, this.camera); } catch { /* compiled on first use instead */ }
+    for (const o of hidden) o.visible = false;
+  }
+
   laneColor(l) { return l === 0 || l === 3 ? this.theme.a : this.theme.b; }
 
   /** Build the select-screen emblem for a song id. */

@@ -85,6 +85,8 @@ async function boot() {
   bar.style.width = '100%';
   applyVolumes();
   buildSelect();
+  selectSong(songIndex, false);
+  stage.prewarm();
   $('loader').classList.add('done');
   const direct = params.get('song');
   if (direct && charts.has(direct)) {
