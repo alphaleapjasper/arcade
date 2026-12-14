@@ -53,7 +53,7 @@ svg:not(.g-svg) { width: 60%; height: 60%; fill: none; stroke: currentColor; str
 .chest-bar img { width: 34px; height: 34px; }
 .meter { flex: 1; height: 14px; border-radius: 8px; background: rgba(0,0,0,.35); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 8px; background: var(--gold); box-shadow: 0 0 12px rgba(255,207,77,.6); transition: width .6s; }
-.play-next { position: fixed; z-index: 4; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: max(22px, env(safe-area-inset-bottom)); }
+body.g-kit .play-next { position: fixed; z-index: 4; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: max(22px, env(safe-area-inset-bottom)); }
 
 /* ---------- game ---------- */
 .game {
