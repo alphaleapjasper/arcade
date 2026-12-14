@@ -36,9 +36,17 @@ const post = makeComposer(renderer, world.scene, world.camera, { bloom: { intens
 
 let touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
+const useDpad = () => (Save.data.settings.controls ?? 'dpad') === 'dpad';
+const closeView = () => touch && (Save.data.settings.view ?? 'close') === 'close';
+function applyControls() {
+  document.body.classList.toggle('use-dpad', useDpad());
+  document.body.classList.toggle('close-view', closeView());
+}
 function resize() {
   const w = innerWidth, h = innerHeight;
   post.setSize(w, h);
+  applyControls();
+  world.setFollow(closeView());
   world.resize(w, h, touch && (screen === 'hud' || screen === 'paused'));
 }
 addEventListener('resize', resize);
@@ -323,7 +331,7 @@ const STICK_R = 44;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' || screen !== 'hud') return;
   if (!touch) { touch = true; document.body.classList.add('touch'); resize(); }
-  if (stick) return;
+  if (stick || useDpad()) return;
   canvas.setPointerCapture(e.pointerId);
   stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
   const el = $('#stick');
@@ -358,6 +366,43 @@ canvas.addEventListener('pointerup', endStick);
 canvas.addEventListener('pointercancel', endStick);
 $('#bomb').addEventListener('pointerdown', (e) => { e.preventDefault(); queueBomb(); });
 
+// D-pad: fixed under the board; the direction is the arm under the thumb (slide round without lifting)
+let dpad = null;
+const dpadEl = $('#dpad');
+function dpadAim(e) {
+  const r = dpadEl.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const dead = r.width * 0.09;
+  let main = null, alt = null;
+  if (Math.hypot(dx, dy) > dead) {
+    if (Math.abs(dx) >= Math.abs(dy)) { main = [Math.sign(dx), 0]; if (Math.abs(dy) > Math.abs(dx) * 0.5) alt = [0, Math.sign(dy)]; }
+    else { main = [0, Math.sign(dy)]; if (Math.abs(dx) > Math.abs(dy) * 0.5) alt = [Math.sign(dx), 0]; }
+  }
+  const name = main ? (main[0] > 0 ? 'right' : main[0] < 0 ? 'left' : main[1] > 0 ? 'down' : 'up') : '';
+  if (name !== dpad.name) {
+    dpadEl.dataset.dir = name;
+    if (name) vibrate(6);
+  }
+  Object.assign(dpad, { main, alt, name });
+}
+dpadEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (screen !== 'hud' || dpad) return;
+  if (!touch) { touch = true; document.body.classList.add('touch'); resize(); }
+  dpadEl.setPointerCapture(e.pointerId);
+  dpad = { id: e.pointerId, main: null, alt: null, name: '' };
+  dpadAim(e);
+});
+dpadEl.addEventListener('pointermove', (e) => { if (dpad && e.pointerId === dpad.id) dpadAim(e); });
+const endDpad = (e) => {
+  if (!dpad || e.pointerId !== dpad.id) return;
+  dpad = null;
+  dpadEl.dataset.dir = '';
+};
+dpadEl.addEventListener('pointerup', endDpad);
+dpadEl.addEventListener('pointercancel', endDpad);
+dpadEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
 // gamepad
 let padBomb = false, padPause = false;
 function readPad() {
@@ -379,11 +424,14 @@ function readPad() {
 }
 
 /** Pick the move: the main direction, or the other one if the main way is shut and the other is open. */
+let lastDir = null;
 function humanInput() {
   const p = round.players[HUMAN];
   let main = null, alt = null;
   const pad = readPad();
-  if (stick && (stick.dx || stick.dy)) {
+  const steer = !!(dpad && dpad.main) || !!(stick && (stick.dx || stick.dy));
+  if (dpad && dpad.main) { main = dpad.main; alt = dpad.alt; }
+  else if (stick && (stick.dx || stick.dy)) {
     const { dx, dy } = stick;
     if (Math.abs(dx) >= Math.abs(dy)) { main = [Math.sign(dx), 0]; if (Math.abs(dy) > 0.35) alt = [0, Math.sign(dy)]; }
     else { main = [0, Math.sign(dy)]; if (Math.abs(dx) > 0.35) alt = [Math.sign(dx), 0]; }
@@ -397,11 +445,13 @@ function humanInput() {
     else { main = [0, Math.sign(dy)]; if (Math.abs(dx) > 0.35) alt = [Math.sign(dx), 0]; }
   }
   let dir = main || [0, 0];
-  if (main && alt) {
-    const cx = Math.round(p.x), cy = Math.round(p.y);
-    const shut = (d) => round.blocked(cx + d[0], cy + d[1], p);
-    if (shut(main) && !shut(alt)) dir = alt;
-  }
+  const cx = Math.round(p.x), cy = Math.round(p.y);
+  const shut = (d) => round.blocked(cx + d[0], cy + d[1], p);
+  if (main && alt && shut(main) && !shut(alt)) dir = alt;
+  // turn buffer (touch): asked to turn where there is no gap yet, keep going the way we were and
+  // take the turn at the next opening
+  else if (steer && main && shut(main) && lastDir && (lastDir[0] === 0) !== (main[0] === 0) && !shut(lastDir)) dir = lastDir;
+  if (dir[0] || dir[1]) lastDir = dir; else if (!main) lastDir = null;
   const bomb = bombQueued;
   bombQueued = false;
   return { dx: dir[0], dy: dir[1], bomb };
@@ -458,6 +508,8 @@ function renderSettings() {
     <button data-k="music">Music ${on(s.music)}</button>
     ${canVibrate ? `<button data-k="vibrate">Vibration ${on(s.vibrate)}</button>` : ''}
     ${settingsRows().map(([k, l, v]) => `<button data-k="${k}">${l} ${on(v)}</button>`).join('')}
+    ${touch ? `<button data-k="controls">Controls <b>${(s.controls ?? 'dpad') === 'dpad' ? 'D-pad' : 'Floating stick'}</b></button>
+    <button data-k="view">View <b>${(s.view ?? 'close') === 'close' ? 'Close' : 'Whole board'}</b></button>` : ''}
     <button data-k="lefty">Bomb button <b>${s.lefty ? 'Left' : 'Right'}</b></button>
     <button data-k="quality">Graphics <b>${quality.mode}</b></button>
     <button data-k="reset" class="danger">Reset stats</button>`;
@@ -468,11 +520,14 @@ $('#set-list').addEventListener('click', (e) => {
   const k = b.dataset.k, s = Save.data.settings;
   if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
+  else if (k === 'controls') s.controls = (s.controls ?? 'dpad') === 'dpad' ? 'stick' : 'dpad';
+  else if (k === 'view') s.view = (s.view ?? 'close') === 'close' ? 'whole' : 'close';
   else if (k === 'reset') { if (confirm('Reset matches, wins and knock-outs?')) { Save.reset(); toast('Stats reset'); } }
   else s[k] = !s[k];
   Save.write();
   setPrefs(s);
   document.body.classList.toggle('lefty', !!s.lefty);
+  resize();
   renderSettings();
 });
 $('#open-settings').addEventListener('click', () => { renderSettings(); show('settings'); });
@@ -509,7 +564,8 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   if (!quality.pace(now, screen === 'paused' ? 10 : screen === 'hud' ? 0 : quality.menuFps)) return;
-  const dt = Math.min(0.1, (now - last) / 1000);
+  // (bots-only test runs may take bigger steps, so a slow software renderer can still speed them up)
+  const dt = Math.min(AUTO && TIMESCALE > 1 ? 0.4 : 0.1, (now - last) / 1000);
   last = now;
   quality.sample();
   if (screen === 'loading') return;
@@ -535,9 +591,21 @@ function frame(now) {
   }
   world.update(dt);
   if (screen === 'hud') renderClock();
+  // minimap (close-up view): the whole board, about 10 times a second
+  if (screen === 'hud' && closeView() && (miniT -= dt) <= 0) { miniT = 0.1; drawMini(); }
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
   post.render(dt);
+}
+
+// ------------------------------------------------------------------ minimap
+let miniT = 0;
+const mini = $('#minimap'), miniCtx = mini.getContext('2d');
+function drawMini() {
+  const cell = 6, dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(15 * cell * dpr), h = Math.round(13 * cell * dpr);
+  if (mini.width !== w) { mini.width = w; mini.height = h; }
+  miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  world.drawMinimap(miniCtx, cell);
 }
 
 // ------------------------------------------------------------------ test hooks
@@ -548,6 +616,7 @@ window.fuse = {
     me: round && match ? (({ x, y, alive, bombs, range, speed }) => ({ x, y, alive, bombs, range, speed }))(round.players[HUMAN]) : null,
   }),
   start: startMatch, world, get round() { return round; },
+  setControls(v) { Save.data.settings.controls = v; resize(); },
   hold: false,                      // tests: freeze the simulation (the view keeps animating)
   press(dir, ms = 300) { const k = { left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown' }[dir]; held.push(k); setTimeout(() => { const i = held.indexOf(k); if (i >= 0) held.splice(i, 1); }, ms); },
   bomb: queueBomb,

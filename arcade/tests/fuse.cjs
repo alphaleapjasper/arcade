@@ -77,20 +77,39 @@ const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swifts
     const bombBtn = await page.isVisible('#bomb');
     if (bombBtn !== (name === 'phone')) fail(`${name}: bomb button visible=${bombBtn}`);
     if (name === 'phone') {
-      // drag the stick up (back toward the open start corner): the Fuseling moves
-      const before = await page.evaluate(() => window.fuse.state().me);
-      await page.evaluate(() => window.fuse.hold = false);
+      // take back the bomb from the key check, so it can't knock us out during the touch checks
+      await page.evaluate(() => { const r = window.fuse.round; r.bombs = r.bombs.filter((b) => b.owner !== 0); window.fuse.hold = false; });
       const cdp = await ctx.newCDPSession(page);
       const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-      await touch('touchStart', 120, 600);
-      for (let i = 1; i <= 5; i++) await touch('touchMove', 120, 600 - i * 12);
-      await page.waitForTimeout(800);
-      await touch('touchEnd');
-      const after = await page.evaluate(() => window.fuse.state().me);
-      const moved = Math.abs(after.x - before.x) + Math.abs(after.y - before.y);
-      if (!after.alive) console.log(`note ${name}: knocked out before the stick check`);
-      else if (moved < 0.2) fail(`${name}: touch stick did not move the Fuseling`);
-      else console.log(`ok   ${name}: touch stick moved ${moved.toFixed(2)} cells`);
+      const me = () => page.evaluate(() => window.fuse.state().me);
+      const moveCheck = async (label, act) => {
+        const before = await me();
+        await act();
+        const after = await me();
+        const moved = Math.abs(after.x - before.x) + Math.abs(after.y - before.y);
+        if (!after.alive) console.log(`note ${name}: knocked out before the ${label} check`);
+        else if (moved < 0.2) fail(`${name}: ${label} did not move the Fuseling`);
+        else console.log(`ok   ${name}: ${label} moved ${moved.toFixed(2)} cells`);
+      };
+      // the D-pad (the default): hold its up arm (back toward the open start corner)
+      if (!(await page.isVisible('#dpad'))) fail(`${name}: D-pad not shown`);
+      const r = await page.evaluate(() => { const b = document.querySelector('#dpad').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, s: b.width }; });
+      await moveCheck('D-pad', async () => {
+        await touch('touchStart', r.x, r.y - r.s * 0.32);
+        await page.waitForTimeout(800);
+        await touch('touchEnd');
+      });
+      if (!(await page.isVisible('#minimap'))) fail(`${name}: minimap not shown in the close-up view`);
+      // the floating stick, from Settings: drag down anywhere on the arena (the D-pad took us up to the wall)
+      await page.evaluate(() => window.fuse.setControls('stick'));
+      if (await page.isVisible('#dpad')) fail(`${name}: D-pad still shown with the floating stick`);
+      await moveCheck('touch stick', async () => {
+        await touch('touchStart', 120, 420);
+        for (let i = 1; i <= 5; i++) await touch('touchMove', 120, 420 + i * 12);
+        await page.waitForTimeout(800);
+        await touch('touchEnd');
+      });
+      await page.evaluate(() => window.fuse.setControls('dpad'));
     }
     await page.screenshot({ path: path.join(out, `${name}-battle.png`) });
     await page.keyboard.press('Escape');
