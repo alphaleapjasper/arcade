@@ -34,6 +34,9 @@ const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swifts
     const ok = r && Math.max(...r.wins) === 2 && r.rounds >= 2;
     console.log(`${ok ? 'ok  ' : 'BAD '} autoplay match: ${r.rounds} rounds, wins ${r.wins.join('-')}, ${r.won ? 'won' : 'lost'}, ${Math.round((Date.now() - t0) / 1000)} s`);
     if (!ok) fail('autoplay match did not finish properly');
+    // the results play out (podium, counted stats) and end on the Rematch button
+    await page.waitForSelector('#o-again.g-pop.on', { timeout: 20000 }).then(() => console.log('ok   results sequence ends on Rematch'))
+      .catch(() => fail('results sequence did not finish'));
     await page.screenshot({ path: path.join(out, 'results.png') });
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.fuse')));
     if (!saved || saved.matches !== 1) fail(`match not saved: ${JSON.stringify(saved)}`);
@@ -51,6 +54,17 @@ const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swifts
     await page.screenshot({ path: path.join(out, `${name}-title.png`) });
     await page.click('#start', { force: true });
     await page.waitForSelector('#setup:not(.hidden)');
+    // native-style navigation: the settings sheet closes with Back, Back from setup returns to the title
+    await page.click('#open-settings');
+    await page.waitForSelector('#settings:not(.hidden) .g-row[role="switch"]');
+    await page.goBack();
+    await page.waitForSelector('#setup:not(.hidden)', { timeout: 5000 }).catch(() => fail(`${name}: Back did not close the settings sheet`));
+    await page.goBack();
+    await page.waitForSelector('#title:not(.hidden)', { timeout: 5000 }).catch(() => fail(`${name}: Back from setup did not return to the title`));
+    if (!page.url().includes('/fuse/')) fail(`${name}: Back left the game (${page.url()})`);
+    await page.click('#start', { force: true });
+    await page.waitForSelector('#setup:not(.hidden)');
+    console.log(`ok   ${name}: Back steps up through the screens`);
     // choices stick
     await page.click('#looks .chip[data-look="2"]');
     await page.click('#levels .chip[data-level="easy"]');

@@ -28,6 +28,10 @@ const svg = (pad, round) => `
   </g>
 </svg>`;
 
+// [CSS width, CSS height, pixel ratio] of iPhones in use; index.html links each with a media query.
+const SPLASH = [[440, 956, 3], [430, 932, 3], [402, 874, 3], [393, 852, 3], [390, 844, 3], [375, 812, 3], [414, 896, 2], [375, 667, 2]];
+const FONT = require('fs').readFileSync(path.join(__dirname, '..', 'public', 'fonts', 'Fredoka-Bold.woff2')).toString('base64');
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
@@ -40,6 +44,24 @@ const svg = (pad, round) => `
     await page.setViewportSize({ width: size, height: size });
     await page.setContent(`<style>html,body{margin:0;background:transparent}svg{width:${size}px;height:${size}px;display:block}</style>${svg(pad, round)}`);
     await page.screenshot({ path: path.join(out, name), omitBackground: true });
+    console.log('wrote', name);
+  }
+  // iPhone launch screens (shown while the installed app opens): the icon and the wordmark on the
+  // night background, one per screen size, portrait. Not precached (see vite.config.js).
+  const splashDir = path.join(__dirname, '..', 'public', 'splash');
+  require('fs').mkdirSync(splashDir, { recursive: true });
+  for (const [w, h, dpr] of SPLASH) {
+    const p2 = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
+    await p2.setContent(`<style>
+      @font-face { font-family: F; src: url('data:font/woff2;base64,${FONT}') format('woff2'); }
+      html,body{margin:0;height:100%;background:#07041a}
+      body{display:grid;place-content:center;justify-items:center;gap:26px}
+      svg{width:132px;height:132px;display:block}
+      b{font:700 22px F,sans-serif;letter-spacing:.5em;padding-left:.5em;color:#cfc3f2}</style>${svg(0.06, true)}<b>ARCADE</b>`);
+    await p2.waitForTimeout(100);
+    const name = `splash-${w * dpr}x${h * dpr}.png`;
+    await p2.screenshot({ path: path.join(splashDir, name) });
+    await p2.close();
     console.log('wrote', name);
   }
   await browser.close();

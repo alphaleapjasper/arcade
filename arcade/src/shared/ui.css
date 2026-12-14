@@ -1,0 +1,221 @@
+/* Arcade game UI kit: the shared look of every menu, button, sheet and HUD chip.
+   Chunky neon: bevelled buttons with a thick bottom edge that press down, framed panels with an
+   inner glow, bottom sheets, native-style switches. Each game sets only its accent pair:
+     --accent    the main colour (bottom of primary buttons, glows)
+     --accent-2  the light colour (top of primary buttons, values)
+     --on-accent text on primary buttons
+   Class names start with g- so they never clash with a game's own styles. */
+:root {
+  --accent: #ff3df2; --accent-2: #ffd23d; --on-accent: #22042e;
+  --ink: #f6f2ff; --ink-2: #d6cbf5; --ink-3: #a597d4;
+  --panel-1: rgba(48, 22, 104, .94); --panel-2: rgba(20, 8, 50, .96);
+  --edge-dark: #0d0526;
+  --sat: max(12px, env(safe-area-inset-top)); --sar: max(14px, env(safe-area-inset-right));
+  --sab: max(14px, env(safe-area-inset-bottom)); --sal: max(14px, env(safe-area-inset-left));
+  --spring: cubic-bezier(.2, 1.35, .35, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+}
+
+/* ------------------------------------------------------------------ buttons */
+.g-btn {
+  --edge: 5px; --lip: color-mix(in srgb, #2a1060 60%, #000);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; min-width: 120px; padding: 0 24px; border-radius: 18px; isolation: isolate;
+  font: 700 18px/1 'Fredoka', ui-rounded, system-ui, sans-serif; letter-spacing: .04em; color: var(--ink); text-decoration: none;
+  background: linear-gradient(180deg, #4a2694, #2a1263);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.25), inset 0 -2px 0 rgba(0,0,0,.22), 0 var(--edge) 0 var(--lip), 0 calc(var(--edge) + 6px) 16px rgba(0,0,0,.38);
+  transform: translateY(0); transition: transform .09s ease-out, box-shadow .09s ease-out, filter .2s;
+  text-shadow: 0 2px 0 rgba(0,0,0,.25); white-space: nowrap;
+}
+.g-btn::before { /* glossy top highlight */
+  content: ''; position: absolute; z-index: -1; left: 6px; right: 6px; top: 3px; height: 46%; border-radius: 14px 14px 10px 10px;
+  background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,.04)); pointer-events: none;
+}
+.g-btn:hover { filter: brightness(1.1); }
+.g-btn:active, .g-btn.is-pressed {
+  transform: translateY(calc(var(--edge) - 1px));
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.22), 0 1px 0 var(--lip), 0 3px 8px rgba(0,0,0,.35);
+}
+.g-btn.primary {
+  --lip: color-mix(in srgb, var(--accent) 45%, #12021f);
+  color: var(--on-accent); text-shadow: 0 1px 0 rgba(255,255,255,.35);
+  background: linear-gradient(180deg, var(--accent-2), var(--accent) 88%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.14), 0 var(--edge) 0 var(--lip),
+    0 calc(var(--edge) + 6px) 18px rgba(0,0,0,.35), 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.g-btn.primary:active, .g-btn.primary.is-pressed {
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(0,0,0,.14), 0 1px 0 var(--lip), 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.g-btn.danger { --lip: #5a0820; background: linear-gradient(180deg, #ff6a86, #d81b4a); }
+.g-btn.ghost {
+  background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); --edge: 0px; text-shadow: none;
+}
+.g-btn.ghost::before { display: none; }
+.g-btn.ghost:active, .g-btn.ghost.is-pressed { transform: scale(.96); box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); }
+.g-btn.xl { --edge: 7px; min-height: 66px; padding: 0 44px; border-radius: 24px; font-size: 27px; letter-spacing: .08em; text-transform: uppercase; }
+.g-btn.xl::before { border-radius: 20px 20px 12px 12px; }
+.g-btn.sm { --edge: 4px; min-height: 44px; min-width: 0; padding: 0 16px; border-radius: 14px; font-size: 15px; }
+.g-btn.wide { width: 100%; }
+.g-btn[disabled] { filter: grayscale(.9) brightness(.7); pointer-events: none; }
+.g-btn .g-svg { width: 1.15em; height: 1.15em; }
+.g-btn.xl.breathe { animation: g-breathe 1.8s ease-in-out infinite; }
+@keyframes g-breathe { 50% { transform: translateY(0) scale(1.045); } }
+
+/* round icon buttons (back, pause, settings, share) */
+.g-icon {
+  position: relative; display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; flex: none;
+  color: var(--ink); text-decoration: none; font-size: 0;
+  background: linear-gradient(180deg, rgba(74, 38, 148, .92), rgba(36, 16, 84, .92));
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 4px 0 var(--edge-dark), 0 8px 14px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.08);
+  transition: transform .09s ease-out, box-shadow .09s ease-out;
+}
+.g-icon:active, .g-icon.is-pressed { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,.2), 0 1px 0 var(--edge-dark), 0 2px 6px rgba(0,0,0,.35); }
+.g-icon .g-svg { width: 24px; height: 24px; }
+.g-svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.g-svg .fill { fill: currentColor; stroke: none; }
+.g-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ------------------------------------------------------------------ panels and text */
+.g-panel {
+  position: relative; border-radius: 26px; padding: 18px;
+  background: linear-gradient(180deg, var(--panel-1), var(--panel-2));
+  border: 2px solid rgba(255,255,255,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 34px color-mix(in srgb, var(--accent) 14%, transparent),
+    0 0 0 1px rgba(0,0,0,.45), 0 20px 44px rgba(0,0,0,.5);
+}
+.g-title {
+  margin: 0; font-weight: 700; font-size: 30px; letter-spacing: .07em; text-transform: uppercase; line-height: 1.05;
+  text-shadow: 0 0 20px color-mix(in srgb, var(--accent) 70%, transparent), 0 3px 0 rgba(0,0,0,.4);
+}
+.g-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.g-sub { margin: 0; color: var(--ink-2); font-size: 17px; }
+
+/* ------------------------------------------------------------------ choices */
+.g-chip {
+  min-height: 44px; padding: 6px 14px; border-radius: 14px; font-size: 15px; color: var(--ink);
+  background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.04));
+  border: 2px solid rgba(255,255,255,.08);
+  box-shadow: 0 3px 0 rgba(0,0,0,.4); transition: transform .09s, box-shadow .09s, background .15s, border-color .15s;
+}
+.g-chip:active, .g-chip.is-pressed { transform: translateY(2px) scale(.97); box-shadow: 0 1px 0 rgba(0,0,0,.4); }
+.g-chip[aria-checked="true"] {
+  border-color: var(--c, var(--accent-2)); background: linear-gradient(180deg, rgba(255,255,255,.24), rgba(255,255,255,.1));
+  box-shadow: 0 3px 0 rgba(0,0,0,.4), 0 0 18px color-mix(in srgb, var(--c, var(--accent-2)) 55%, transparent);
+  animation: g-chosen .32s var(--spring);
+}
+@keyframes g-chosen { 0% { transform: scale(.92); } 100% { transform: scale(1); } }
+.g-chip small { display: block; font-size: 11px; color: var(--ink-3); }
+
+/* ------------------------------------------------------------------ settings rows and switches */
+.g-list { display: grid; gap: 8px; width: 100%; }
+.g-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px 8px 16px;
+  border-radius: 16px; font-size: 17px; text-align: left; color: var(--ink);
+  background: rgba(255,255,255,.07); box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+  transition: background .15s, transform .09s;
+}
+.g-row:active, .g-row.is-pressed { background: rgba(255,255,255,.13); transform: scale(.985); }
+.g-row.danger { justify-content: center; color: #ff8aa0; }
+.g-head { margin: 10px 4px 0; }
+.g-val { padding: 6px 12px; border-radius: 999px; background: rgba(0,0,0,.3); color: var(--accent-2); font-size: 15px; white-space: nowrap; }
+.g-toggle {
+  position: relative; flex: none; width: 54px; height: 32px; border-radius: 999px; background: rgba(0,0,0,.45);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,.45), inset 0 0 0 2px rgba(255,255,255,.1); transition: background .2s;
+}
+.g-toggle i {
+  position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%;
+  background: linear-gradient(180deg, #fff, #d9d0f2); box-shadow: 0 2px 4px rgba(0,0,0,.45); transition: transform .26s var(--spring);
+}
+[aria-checked="true"] > .g-toggle { background: linear-gradient(180deg, var(--accent-2), var(--accent)); box-shadow: inset 0 2px 3px rgba(0,0,0,.2), 0 0 14px color-mix(in srgb, var(--accent) 50%, transparent); }
+[aria-checked="true"] > .g-toggle i { transform: translateX(22px); }
+
+/* ------------------------------------------------------------------ screens, scrims and sheets */
+/* A screen animates in each time it is shown (display:none to shown restarts the animation). */
+.g-screen:not(.hidden) { animation: g-screen-in .34s var(--ease-out) both; }
+@keyframes g-screen-in { from { opacity: 0; } }
+.g-rise > * { animation: g-rise .5s var(--spring) both; }
+.g-rise > :nth-child(2) { animation-delay: .05s; } .g-rise > :nth-child(3) { animation-delay: .1s; }
+.g-rise > :nth-child(4) { animation-delay: .15s; } .g-rise > :nth-child(5) { animation-delay: .2s; }
+.g-rise > :nth-child(6) { animation-delay: .25s; } .g-rise > :nth-child(n+7) { animation-delay: .3s; }
+@keyframes g-rise { from { opacity: 0; transform: translateY(22px) scale(.96); } }
+
+.g-scrim { background: radial-gradient(120% 90% at 50% 40%, rgba(20, 6, 48, .55), rgba(5, 2, 15, .82)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.g-card { width: min(340px, 100%); display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; animation: g-pop-in .42s var(--spring) both; }
+@keyframes g-pop-in { from { opacity: 0; transform: scale(.82); } }
+
+/* Bottom sheet: slides up from the bottom; drag it down or tap outside to close. */
+.g-sheet-wrap { justify-content: flex-end !important; padding: 0 !important; }
+.g-sheet {
+  position: relative; width: min(560px, 100%); max-height: min(88vh, 88dvh); overflow: auto; overscroll-behavior: contain;
+  margin: 0 auto; padding: 26px 18px calc(var(--sab) + 12px); border-radius: 28px 28px 0 0; text-align: left;
+  display: flex; flex-direction: column; gap: 10px; border-bottom: 0;
+  animation: g-sheet-in .42s var(--ease-out) both; touch-action: pan-y;
+}
+.g-sheet::before { content: ''; position: absolute; left: 50%; top: 9px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: rgba(255,255,255,.3); }
+.g-sheet .g-title { text-align: center; font-size: 24px; margin-bottom: 4px; }
+@keyframes g-sheet-in { from { transform: translateY(100%); } }
+@media (orientation: landscape) and (max-height: 560px) {
+  .g-sheet { width: min(520px, 100%); max-height: 100vh; border-radius: 28px 28px 0 0; padding-top: 22px; }
+}
+
+/* ------------------------------------------------------------------ HUD pieces */
+.g-counter {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 5px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, rgba(40, 16, 90, .85), rgba(14, 5, 36, .85)); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 3px 0 rgba(0,0,0,.35);
+}
+.g-counter .g-coin { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: var(--on-accent); }
+.g-counter .g-coin .g-svg { width: 15px; height: 15px; stroke-width: 3; }
+.g-bump { animation: g-bump .34s var(--spring); }
+@keyframes g-bump { 40% { transform: scale(1.25); } }
+
+/* ------------------------------------------------------------------ results */
+.g-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.g-stats > div { padding: 10px 6px 8px; border-radius: 16px; background: rgba(0,0,0,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); text-align: center; }
+.g-stats b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.g-stats span { font-size: 12px; color: var(--ink-3); }
+.g-pop { opacity: 0; transform: scale(.3); }
+.g-pop.on { opacity: 1; transform: none; transition: transform .45s var(--spring), opacity .15s; }
+.g-star { width: 46px; height: 46px; color: rgba(255,255,255,.14); }
+.g-star.on { color: #ffd23d; filter: drop-shadow(0 0 10px rgba(255, 210, 61, .8)); }
+.g-best {
+  display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 700; letter-spacing: .12em; font-size: 15px; color: #2a1600;
+  background: linear-gradient(180deg, #fff3a8, #ffc81f); box-shadow: 0 3px 0 #8a5a00, 0 0 22px rgba(255, 200, 31, .7);
+  animation: g-best .7s var(--spring) both, g-shine 1.6s ease-in-out .7s infinite alternate;
+}
+@keyframes g-best { from { opacity: 0; transform: scale(2.2) rotate(-8deg); } }
+@keyframes g-shine { to { box-shadow: 0 3px 0 #8a5a00, 0 0 34px rgba(255, 200, 31, 1); } }
+.g-confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 70; pointer-events: none; }
+
+/* ------------------------------------------------------------------ toast and dialog */
+.g-toast {
+  position: fixed; left: 50%; top: calc(var(--sat) + 8px); z-index: 80; max-width: min(92vw, 420px); padding: 12px 18px; border-radius: 18px;
+  text-align: center; font-size: 16px; pointer-events: none; opacity: 0; transform: translate(-50%, -24px) scale(.94);
+  background: linear-gradient(180deg, var(--panel-1), var(--panel-2)); border: 2px solid rgba(255,255,255,.14); box-shadow: 0 12px 30px rgba(0,0,0,.5);
+  transition: opacity .25s, transform .4s var(--spring);
+}
+.g-toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.g-dialog { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; }
+.g-dialog .g-card { gap: 16px; }
+.g-dialog .g-btns { display: flex; gap: 10px; } .g-dialog .g-btns .g-btn { flex: 1; min-width: 0; }
+
+/* ------------------------------------------------------------------ boot screen */
+.loader { background: radial-gradient(120% 80% at 50% 32%, color-mix(in srgb, var(--accent) 22%, #12052e), #05030f 70%); gap: 22px; }
+.loader::before {
+  content: 'ARCADE'; font-weight: 700; font-size: 13px; letter-spacing: .5em; padding-left: .5em; color: var(--ink-3); order: -1;
+}
+.loader .logo { animation: g-boot 1.4s ease-in-out infinite; }
+@keyframes g-boot { 50% { transform: scale(1.04); filter: brightness(1.15); } }
+.loader .bar { width: min(240px, 62vw); height: 14px; border-radius: 10px; padding: 3px; background: rgba(0,0,0,.45); box-shadow: inset 0 2px 4px rgba(0,0,0,.5), 0 0 0 2px rgba(255,255,255,.1); }
+.loader .bar i { border-radius: 7px; background: linear-gradient(180deg, var(--accent-2), var(--accent)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+/* ------------------------------------------------------------------ the round back button on every game */
+.back-link.g-icon { padding: 0; gap: 0; min-height: 0; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.back-link.g-icon:hover { background: linear-gradient(180deg, rgba(90, 48, 170, .95), rgba(44, 20, 100, .95)); }
+
+@media (max-height: 600px) {
+  .g-btn.xl { min-height: 56px; font-size: 23px; padding: 0 36px; }
+  .g-row { min-height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-btn.xl.breathe, .loader .logo, .g-best { animation: none !important; }
+}

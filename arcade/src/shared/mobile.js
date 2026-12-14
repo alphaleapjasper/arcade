@@ -41,13 +41,25 @@ function enterFullscreen() {
   if (!prefs.fullscreen || !canFullscreen || standalone() || document.fullscreenElement) return;
   // only inside a tap or key press; the browser refuses otherwise
   if (navigator.userActivation && !navigator.userActivation.isActive) return;
-  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(lockOrientation).catch(() => {});
+}
+
+// ------------------------------------------------------------------ orientation
+// Each game names the way it is best held; the lock only takes where the browser allows it
+// (Android in full screen or installed). Elsewhere it does nothing.
+let orientation = null;
+/** 'portrait', 'landscape' or null (any). */
+export function setOrientation(o) { orientation = o; }
+function lockOrientation() {
+  const so = screen.orientation;
+  if (!orientation || !so || typeof so.lock !== 'function') return;
+  so.lock(orientation).catch(() => {});
 }
 
 /** Call when a run starts (true) and when it pauses or ends (false). */
 export function setPlaying(on) {
   playing = !!on;
-  if (playing) enterFullscreen();
+  if (playing) { enterFullscreen(); if (standalone()) lockOrientation(); }
   syncWake();
 }
 
