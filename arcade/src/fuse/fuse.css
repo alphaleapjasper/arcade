@@ -57,7 +57,7 @@ body.fuse { background: #10042a; }
 .card .nm { line-height: 1; }
 .clock { display: flex; flex-direction: column; align-items: center; text-shadow: 0 2px 10px rgba(0,0,0,.7); min-width: 88px; }
 .clock b { font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
-.clock span { font-size: 11px; color: #d9cfff; white-space: nowrap; }
+.clock span { font-size: 12px; color: #d9cfff; white-space: nowrap; }
 .clock.hot b { color: #ff4d6d; animation: hot .5s ease-in-out infinite alternate; }
 @keyframes hot { to { text-shadow: 0 0 18px #ff2a4a; } }
 .pause-btn { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
@@ -124,3 +124,6 @@ body.touch .bomb-btn { display: grid; place-items: center; }
   .panel h3 { display: none; }
   .bomb-btn { width: 88px; height: 88px; }
 }
+
+/* left-handed: the bomb button on the left, the stick on the right */
+body.lefty .bomb-btn { right: auto; left: max(22px, env(safe-area-inset-left)); }

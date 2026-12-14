@@ -20,7 +20,7 @@ const fresh = {
   levels: {},                                // kind -> level
   missions: [{ k: 'dist', p: 0 }, { k: 'near', p: 0 }, { k: 'cells', p: 0 }],
   skin: 0,
-  settings: { sound: true, music: true, vibrate: true, tilt: false },
+  settings: { sound: true, music: true, vibrate: true, tilt: false, steer: 1, lefty: false },
 };
 
 export const Save = {

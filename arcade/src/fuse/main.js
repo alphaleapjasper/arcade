@@ -4,6 +4,7 @@
 //   ?autoplay        your Fuseling is a bot too, and a match starts at once (tests, previews)
 //   ?seed=N          fixed rounds     ?target=N  round wins per match     ?timescale=N  faster sim
 //   ?tier=0|1|2      force a graphics tier       ?fps  frame stats overlay
+import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
 import '../shared/base.css';
 import './fuse.css';
 import { audio } from '../shared/audio.js';
@@ -51,6 +52,7 @@ function show(name, { keepHud = false } = {}) {
   $('#back').classList.toggle('hidden', !(name === 'title' || name === 'setup'));
   const wasPlay = screen === 'hud' || screen === 'paused';
   screen = name;
+  setPlaying(name === 'hud');
   const isPlay = name === 'hud' || name === 'paused';
   if (wasPlay !== isPlay) resize();
 }
@@ -296,6 +298,7 @@ const KEYDIR = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], 
 function queueBomb() {
   if (phase !== 'play') return;
   bombQueued = true;
+  vibrate(8);
   const b = $('#bomb');
   b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
   setTimeout(() => b.classList.remove('hit'), 120);
@@ -453,7 +456,9 @@ function renderSettings() {
   $('#set-list').innerHTML = `
     <button data-k="sound">Sound ${on(s.sound)}</button>
     <button data-k="music">Music ${on(s.music)}</button>
-    <button data-k="vibrate">Vibration ${on(s.vibrate)}</button>
+    ${canVibrate ? `<button data-k="vibrate">Vibration ${on(s.vibrate)}</button>` : ''}
+    ${settingsRows().map(([k, l, v]) => `<button data-k="${k}">${l} ${on(v)}</button>`).join('')}
+    <button data-k="lefty">Bomb button <b>${s.lefty ? 'Left' : 'Right'}</b></button>
     <button data-k="quality">Graphics <b>${quality.mode}</b></button>
     <button data-k="reset" class="danger">Reset stats</button>`;
 }
@@ -461,11 +466,13 @@ $('#set-list').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const k = b.dataset.k, s = Save.data.settings;
+  if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
   else if (k === 'reset') { if (confirm('Reset matches, wins and knock-outs?')) { Save.reset(); toast('Stats reset'); } }
   else s[k] = !s[k];
   Save.write();
   setPrefs(s);
+  document.body.classList.toggle('lefty', !!s.lefty);
   renderSettings();
 });
 $('#open-settings').addEventListener('click', () => { renderSettings(); show('settings'); });
@@ -501,6 +508,7 @@ addEventListener('blur', () => pause());
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!quality.pace(now, screen === 'paused' ? 10 : screen === 'hud' ? 0 : quality.menuFps)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   quality.sample();
@@ -561,6 +569,7 @@ async function boot() {
   bar.style.width = '100%';
   $('#loader').classList.add('done');
   setPrefs(Save.data.settings);
+  document.body.classList.toggle('lefty', !!Save.data.settings.lefty);
   if (!touch) $('#title-help').textContent = 'Arrows or WASD to move · Space to drop a bomb';
   else $('#title-help').textContent = 'Drag anywhere to move · tap BOMB to drop one';
   if (AUTO) startMatch(); else show('title');

@@ -1,5 +1,6 @@
 // Sound effects and zone music, the same names, levels and behaviour as the Godot build
 // (scripts/autoload/sfx.gd and music.gd). Files come from public/charge/{sfx,music}.
+import * as shared from '../shared/mobile.js';
 import { audio, MusicPlayer } from '../shared/audio.js';
 import { Save } from './save.js';
 
@@ -59,8 +60,7 @@ export const Music = {
 };
 
 // Vibration where the browser has it (Android); a no-op elsewhere.
-const canBuzz = typeof navigator !== 'undefined' && 'vibrate' in navigator;
-const buzz = (p) => { if (canBuzz && !silent && Save.data.haptics) try { navigator.vibrate(p); } catch { /* ignore */ } };
+const buzz = (p) => { if (!silent && Save.data.haptics) shared.buzz(p); };
 export const Haptics = {
   tap: () => buzz(10),
   burst: (step) => buzz(14 + Math.min(step, 8) * 4),

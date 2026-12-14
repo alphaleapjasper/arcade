@@ -83,7 +83,7 @@ svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2
   background: #6a45d6; border: 2px solid rgba(255,255,255,.25); border-bottom: 5px solid #2c1678; transition: background .3s;
 }
 .moves b { font-size: 30px; -webkit-text-stroke: 4px var(--outline); paint-order: stroke fill; }
-.moves span { font-size: 10px; opacity: .85; letter-spacing: .06em; margin-top: 2px; }
+.moves span { font-size: 12px; opacity: .85; letter-spacing: .06em; margin-top: 2px; }
 .moves.low { background: #e8455f; border-bottom-color: #8f1530; animation: throb .9s ease-in-out infinite; }
 @keyframes throb { 50% { transform: scale(1.06); } }
 .goals { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

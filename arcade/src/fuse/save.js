@@ -8,7 +8,7 @@ const fresh = {
   target: 3,             // round wins to take the match
   matches: 0, wins: 0, rounds: 0, kos: 0, streak: 0, bestStreak: 0,
   beat: { easy: 0, normal: 0, hard: 0 },   // matches won per level
-  settings: { sound: true, music: true, vibrate: true },
+  settings: { sound: true, music: true, vibrate: true, lefty: false },
 };
 
 export const Save = {
