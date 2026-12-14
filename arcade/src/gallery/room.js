@@ -169,7 +169,7 @@ function columnGeometry(H, seed) {
 
 /** Stone lit from below by coloured light: a wash term on top of the physical lighting. */
 function washStone(color, rough = 0.42) {
-  const m = new THREE.MeshPhysicalMaterial({ color, roughness: rough, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.3 });
+  const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.05 });
   m.userData.wash = { value: new THREE.Color('#7a3cff') };
   m.onBeforeCompile = (s) => {
     s.uniforms.uWash = m.userData.wash;
@@ -213,14 +213,15 @@ function shaftMaterial(color) {
 // ------------------------------------------------------------------ sculptures
 function sculptures(tier) {
   const out = [];
+  const ir = (v) => (tier >= 2 ? v : 0);
   const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 0), new THREE.MeshPhysicalMaterial({
-    color: '#b04ad8', metalness: 0.65, roughness: 0.12, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.7,
+    color: '#b04ad8', metalness: 0.65, roughness: 0.12, clearcoat: 1, iridescence: ir(1), iridescenceIOR: 1.7,
     emissive: '#ff3df2', emissiveIntensity: 0.08, flatShading: true, envMapIntensity: 3.2,
   }));
   out.push({ mesh: gem, pos: [-11.4, 7.2, -6.5], spin: [0.12, 0.18] });
 
   const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1, 0.3, tier >= 2 ? 220 : 120, tier >= 2 ? 24 : 14), new THREE.MeshPhysicalMaterial({
-    color: '#bfefff', metalness: 1, roughness: 0.12, clearcoat: 1, envMapIntensity: 2.4, iridescence: 0.5,
+    color: '#bfefff', metalness: 1, roughness: 0.12, clearcoat: 1, envMapIntensity: 2.4, iridescence: ir(0.5),
   }));
   out.push({ mesh: knot, pos: [12.2, 7.6, -7], spin: [0.08, 0.14] });
 
@@ -235,7 +236,7 @@ function sculptures(tier) {
   }
   const crystal = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshPhysicalMaterial({
     color: '#ffd77a', metalness: 0, roughness: 0.08, clearcoat: 1, emissive: '#ff9a1f', emissiveIntensity: 0.55,
-    flatShading: true, iridescence: 0.6, envMapIntensity: 1.8,
+    flatShading: true, iridescence: ir(0.6), envMapIntensity: 1.8,
   }));
   out.push({ mesh: crystal, pos: [-13.5, 0, -2.5], spin: [0, 0.2] });
 
@@ -282,7 +283,7 @@ export function buildRoom({ renderer, scene, TIME, portals, tier }) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 70), new THREE.ShaderMaterial({
     uniforms: floorU,
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: floorShader(n, tier >= 1 ? 5 : 1),
+    fragmentShader: floorShader(n, tier >= 2 ? 5 : 1),
   }));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
@@ -321,7 +322,9 @@ export function buildRoom({ renderer, scene, TIME, portals, tier }) {
   colonnade.position.set(0, 0, -9.5);
 
   // plinths: dark polished stone, with a glowing inset along the front
-  const plinthMat = new THREE.MeshPhysicalMaterial({ color: '#1c1630', roughness: 0.22, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.4 });
+  const plinthMat = tier >= 2
+    ? new THREE.MeshPhysicalMaterial({ color: '#1c1630', roughness: 0.22, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.4 })
+    : new THREE.MeshStandardMaterial({ color: '#1c1630', roughness: 0.18, metalness: 0.3, envMapIntensity: 1.4 });
   const plinths = portals.map((p) => {
     const g = new THREE.Group();
     const body = new THREE.Mesh(bevelBox(1, 1, 1, 0.06), plinthMat);

@@ -86,7 +86,7 @@ const portals = GAMES.map((game, k) => {
   }));
   screen.userData.id = game.id;
   group.add(screen);
-  const frameMat = new THREE.MeshPhysicalMaterial({ color: '#2a2040', metalness: 0.9, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.6, iridescence: 0.25 });
+  const frameMat = new THREE.MeshPhysicalMaterial({ color: '#2a2040', metalness: 0.9, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.6, iridescence: quality.tier >= 2 ? 0.25 : 0 });
   const neonMat = new THREE.ShaderMaterial({
     uniforms: { uA: { value: A }, uB: { value: B }, uTime: TIME, uHover: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
