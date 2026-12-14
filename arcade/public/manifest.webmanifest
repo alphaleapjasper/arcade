@@ -1,7 +1,7 @@
 {
   "name": "Arcade: free 3D games",
   "short_name": "Arcade",
-  "description": "Free, high-quality 3D games that run in your browser: Pulse, Charge and Skyline Rush.",
+  "description": "Free 3D games that play like an app: Pulse, Charge, Skyline Rush, Fuse and Glowguard. Works offline once installed.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -9,15 +9,89 @@
   "orientation": "any",
   "background_color": "#07041a",
   "theme_color": "#07041a",
-  "categories": ["games", "entertainment"],
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Pulse", "url": "pulse/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Charge", "url": "charge/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Skyline Rush", "url": "racer/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    {
+      "name": "Pulse",
+      "short_name": "Pulse",
+      "url": "pulse/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Charge",
+      "short_name": "Charge",
+      "url": "charge/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Skyline Rush",
+      "short_name": "Skyline Rush",
+      "url": "racer/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Fuse",
+      "short_name": "Fuse",
+      "url": "fuse/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Glowguard",
+      "short_name": "Glowguard",
+      "url": "guard/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone"
   ]
 }

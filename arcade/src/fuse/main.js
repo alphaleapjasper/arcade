@@ -4,8 +4,10 @@
 //   ?autoplay        your Fuseling is a bot too, and a match starts at once (tests, previews)
 //   ?seed=N          fixed rounds     ?target=N  round wins per match     ?timescale=N  faster sim
 //   ?tier=0|1|2      force a graphics tier       ?fps  frame stats overlay
-import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
+import { setPlaying, settingsRows, toggleSetting, canVibrate, setOrientation } from '../shared/mobile.js';
 import '../shared/base.css';
+import * as ui from '../shared/ui.js';
+import { played } from '../shared/resume.js';
 import './fuse.css';
 import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
@@ -27,6 +29,10 @@ const TARGET = params.has('target') ? Math.max(1, +params.get('target') | 0) : n
 const TIMESCALE = Math.min(16, Math.max(0.1, +(params.get('timescale') || 1)));   // tests only
 const HUMAN = 0;
 const LEVEL_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+
+ui.configure({ haptics: () => Save.data.settings.vibrate !== false });
+setOrientation('portrait');
+ui.hydrateIcons();
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('#stage');
@@ -61,12 +67,24 @@ function show(name, { keepHud = false } = {}) {
   const wasPlay = screen === 'hud' || screen === 'paused';
   screen = name;
   setPlaying(name === 'hud');
+  ui.screenChanged();
   const isPlay = name === 'hud' || name === 'paused';
   if (wasPlay !== isPlay) resize();
 }
 
-let toastT = 0;
-function toast(msg) { $('#toast').textContent = msg; $('#toast').classList.add('show'); toastT = 2.4; }
+const toast = (msg) => ui.toast(msg);
+// The phone's Back gesture goes up one screen: settings → setup → title; in a match it pauses,
+// and on the pause card it resumes.
+ui.navigation({
+  isRoot: () => screen === 'title' || screen === 'loading',
+  back() {
+    if (screen === 'settings') $('#close-settings').click();
+    else if (screen === 'setup') show('title');
+    else if (screen === 'hud') pause();
+    else if (screen === 'paused') resume();
+    else if (screen === 'over') leave();
+  },
+});
 
 function pop(text, color = '#ff8a3d') {
   const el = document.createElement('div');
@@ -126,6 +144,7 @@ function startMatch() {
     level: d.level, arena: d.arena, target: TARGET ?? d.target, looks: lookOrder(),
     wins: [0, 0, 0, 0], kos: [0, 0, 0, 0], items: 0, rounds: 0, draws: 0, startArena: null,
   };
+  played('fuse', `${LEVEL_NAMES[match.level]} bots · ${match.arena >= 0 ? ARENAS[match.arena].name : 'Mixed arenas'}`);
   show('hud');
   startRound();
 }
@@ -169,8 +188,8 @@ let lastResult = null;
 function endMatch() {
   phase = 'done';
   const w = match.wins;
-  const best = Math.max(...w);
-  const champ = w.indexOf(best);
+  const top = Math.max(...w);
+  const champ = w.indexOf(top);
   const won = champ === HUMAN;
   const res = Save.finishMatch({ won, rounds: w[HUMAN], kos: match.kos[HUMAN], level: match.level });
   lastResult = { won, champ, wins: [...w], kos: [...match.kos], level: match.level, arena: match.arena >= 0 ? ARENAS[match.arena].name : 'mixed arenas', looks: match.looks, items: match.items, rounds: match.rounds, streak: res.streak };
@@ -181,6 +200,8 @@ function endMatch() {
   $('#o-sub').textContent = won
     ? `You beat three ${LEVEL_NAMES[match.level].toLowerCase()} bots, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}`
     : `${FUSELINGS[match.looks[champ]].name} took the match`;
+  const best = $('#o-best');
+  best.textContent = res.streak > 1 && won ? `${res.streak} WINS IN A ROW` : 'MATCH WON';
   const order = [0, 1, 2, 3].sort((a, b) => w[b] - w[a] || match.kos[b] - match.kos[a]);
   $('#o-podium').innerHTML = order.map((i) => {
     const lk = FUSELINGS[match.looks[i]];
@@ -189,9 +210,17 @@ function endMatch() {
   $('#o-stats').innerHTML = [
     [w[HUMAN], 'rounds won'], [match.kos[HUMAN], 'knock-outs'], [match.items, 'power-ups'],
     [match.rounds, 'rounds played'], [res.streak, 'win streak'], [Save.data.wins, 'matches won'],
-  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  ].map(([v, l], i) => `<div><b data-v="${v}">${i < 3 ? 0 : v}</b><span>${l}</span></div>`).join('');
   if (won) { sfx('win', { volume: 1 }); vibrate([30, 40, 30, 40, 80]); }
-  setTimeout(() => show('over'), 300);
+  setTimeout(() => {
+    show('over');
+    ui.reward({
+      pops: $('#o-podium').children,
+      counts: [...$('#o-stats').querySelectorAll('b')].slice(0, 3).map((b) => [b, +b.dataset.v]),
+      best: won ? best : null, win: won, colors: ['#ffd23d', '#ff5e3a', '#ff3df2', '#29e7ff', '#ffffff'],
+      after: [$('#o-again'), $('#o-setup').parentElement],
+    });
+  }, 300);
 }
 
 // ------------------------------------------------------------------ HUD
@@ -476,7 +505,7 @@ function leave() {
 
 // ------------------------------------------------------------------ setup
 function chips(el, items, cur, attr) {
-  $(el).innerHTML = items.map((it) => `<button class="chip" role="radio" aria-checked="${it.v === cur}" data-${attr}="${it.v}" style="--c:${it.c || 'rgba(255,255,255,.35)'}">${it.html}</button>`).join('');
+  $(el).innerHTML = items.map((it) => `<button class="chip g-chip" role="radio" aria-checked="${it.v === cur}" data-${attr}="${it.v}" ${it.c ? ` style="--c:${it.c}"` : ''}>${it.html}</button>`).join('');
 }
 function renderSetup() {
   const d = Save.data;
@@ -502,17 +531,20 @@ $('#setup .panel').addEventListener('click', (e) => {
 // ------------------------------------------------------------------ settings
 function renderSettings() {
   const s = Save.data.settings;
-  const on = (v) => `<b>${v ? 'On' : 'Off'}</b>`;
-  $('#set-list').innerHTML = `
-    <button data-k="sound">Sound ${on(s.sound)}</button>
-    <button data-k="music">Music ${on(s.music)}</button>
-    ${canVibrate ? `<button data-k="vibrate">Vibration ${on(s.vibrate)}</button>` : ''}
-    ${settingsRows().map(([k, l, v]) => `<button data-k="${k}">${l} ${on(v)}</button>`).join('')}
-    ${touch ? `<button data-k="controls">Controls <b>${(s.controls ?? 'dpad') === 'dpad' ? 'D-pad' : 'Floating stick'}</b></button>
-    <button data-k="view">View <b>${(s.view ?? 'close') === 'close' ? 'Close' : 'Whole board'}</b></button>` : ''}
-    <button data-k="lefty">Bomb button <b>${s.lefty ? 'Left' : 'Right'}</b></button>
-    <button data-k="quality">Graphics <b>${quality.mode}</b></button>
-    <button data-k="reset" class="danger">Reset stats</button>`;
+  ui.settingsList($('#set-list'), [
+    { head: 'Sound' },
+    { k: 'sound', label: 'Sound effects', on: !!s.sound },
+    { k: 'music', label: 'Music', on: !!s.music },
+    canVibrate && { k: 'vibrate', label: 'Vibration', on: !!s.vibrate },
+    { head: 'Controls' },
+    touch && { k: 'controls', label: 'Move with', value: (s.controls ?? 'dpad') === 'dpad' ? 'D-pad' : 'Floating stick' },
+    touch && { k: 'view', label: 'View', value: (s.view ?? 'close') === 'close' ? 'Close-up' : 'Whole board' },
+    { k: 'lefty', label: 'Bomb button', value: s.lefty ? 'Left' : 'Right' },
+    { head: 'Device' },
+    ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
+    { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'reset', label: 'Reset stats', danger: true },
+  ]);
 }
 $('#set-list').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -522,7 +554,10 @@ $('#set-list').addEventListener('click', (e) => {
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
   else if (k === 'controls') s.controls = (s.controls ?? 'dpad') === 'dpad' ? 'stick' : 'dpad';
   else if (k === 'view') s.view = (s.view ?? 'close') === 'close' ? 'whole' : 'close';
-  else if (k === 'reset') { if (confirm('Reset matches, wins and knock-outs?')) { Save.reset(); toast('Stats reset'); } }
+  else if (k === 'reset') {
+    ui.confirmBox('Reset your matches, wins and knock-outs?', { yes: 'Reset' }).then((ok) => { if (ok) { Save.reset(); toast('Stats reset'); renderSettings(); } });
+    return;
+  }
   else s[k] = !s[k];
   Save.write();
   setPrefs(s);
@@ -531,7 +566,8 @@ $('#set-list').addEventListener('click', (e) => {
   renderSettings();
 });
 $('#open-settings').addEventListener('click', () => { renderSettings(); show('settings'); });
-$('#close-settings').addEventListener('click', () => { renderSetup(); show('setup'); });
+$('#close-settings').addEventListener('click', () => { if (screen !== 'settings') return; renderSetup(); show('setup'); });
+ui.sheet($('#settings'), () => $('#close-settings').click());
 
 // ------------------------------------------------------------------ buttons
 $('#start').addEventListener('click', () => { audio.unlock(); setPrefs(Save.data.settings); playMusic(); renderSetup(); show('setup'); });
@@ -539,6 +575,7 @@ $('#play').addEventListener('click', startMatch);
 $('#pause').addEventListener('click', pause);
 $('#resume').addEventListener('click', resume);
 $('#quit').addEventListener('click', leave);
+$('#restart').addEventListener('click', () => { if (screen === 'paused') startMatch(); });
 $('#skip').addEventListener('click', () => { fast = true; $('#skip').classList.add('hidden'); });
 $('#o-again').addEventListener('click', startMatch);
 $('#o-setup').addEventListener('click', leave);
@@ -594,7 +631,6 @@ function frame(now) {
   // minimap (close-up view): the whole board, about 10 times a second
   if (screen === 'hud' && closeView() && (miniT -= dt) <= 0) { miniT = 0.1; drawMini(); }
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
   post.render(dt);
 }
 
@@ -640,7 +676,7 @@ async function boot() {
   setPrefs(Save.data.settings);
   document.body.classList.toggle('lefty', !!Save.data.settings.lefty);
   if (!touch) $('#title-help').textContent = 'Arrows or WASD to move · Space to drop a bomb';
-  else $('#title-help').textContent = 'Drag anywhere to move · tap BOMB to drop one';
+  else $('#title-help').textContent = useDpad() ? 'Move with the D-pad · tap BOMB to drop one' : 'Drag anywhere to move · tap BOMB to drop one';
   if (AUTO) startMatch(); else show('title');
   requestAnimationFrame((t) => { last = t; frame(t); });
 }

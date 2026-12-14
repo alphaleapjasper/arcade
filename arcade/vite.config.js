@@ -18,7 +18,7 @@ function serviceWorker() {
       const all = createHash('sha256');
       for (const full of walk(outDir).sort()) {
         const r = relative(outDir, full).split(sep).join('/');
-        if (r === 'sw.js' || r.startsWith('og/') || r.endsWith('.txt')) continue;
+        if (r === 'sw.js' || r.startsWith('og/') || r.startsWith('splash/') || r.endsWith('.txt')) continue;
         const buf = readFileSync(full);
         const h = createHash('sha256').update(buf).digest('hex').slice(0, 12);
         all.update(r).update(h);
