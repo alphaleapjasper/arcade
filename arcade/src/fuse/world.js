@@ -2,7 +2,8 @@
 // it, and it turns the round's events into effects (bursts, shake, falling blocks).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { W, H, WALL, CRATE, FLAME, STEP } from './rules.js';
+import { W, H, WALL, CRATE, FLAME, STEP, FUSE } from './rules.js';
+import { dangerMap } from './ai.js';
 import { Particles, dotTexture, glowTexture } from '../shared/particles.js';
 import { bake } from '../shared/proc/textures.js';
 import { FX, Blasts, Decals, Flashes, SPRITE } from '../shared/proc/fx.js';
@@ -34,6 +35,9 @@ export class World {
     this.envs = {};
     this.mats = {};
     this.view = { w: 1, h: 1, touch: false };
+    this.follow = false;         // close-up camera that follows the human (phones)
+    this.zoomK = 0;              // 0: whole board, 1: close-up
+    this.target = new THREE.Vector3();
     this.build();
   }
 
@@ -115,9 +119,20 @@ export class World {
     this.itemPool = {};
     this.players = [];
 
-    this.youRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // "you": a thick ring drawn over everything (so a crate edge never hides it) and an arrow overhead
+    this.youRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.56, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
     this.youRing.position.y = 0.02;
-    this.youArrow = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 3).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    this.youRing.renderOrder = 10;
+    this.youArrow = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.32, 3).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+
+    // blast preview: the squares a lit bomb will burn, brighter as its fuse runs down (chains included)
+    this.danger = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, map: dangerTexture(),
+    }), N);
+    this.danger.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
+    this.danger.count = 0;
+    this.danger.frustumCulled = false;
+    s.add(this.danger);
     s.add(this.youRing, this.youArrow);
 
     this.particles = new Particles(this.tier >= 2 ? 900 : this.tier === 1 ? 600 : 360);
@@ -359,6 +374,26 @@ export class World {
     this.marks.count = m;
     this.marks.instanceMatrix.needsUpdate = true;
 
+    // blast preview
+    let dn = 0;
+    if (r.bombs.length) {
+      const d = dangerMap(r);
+      const c = new THREE.Color();
+      for (let k = 0; k < N; k++) {
+        const when = d.start[k];
+        if (when === Infinity || r.flames[k] > 0 || r.grid[k] === WALL) continue;
+        const near = Math.max(0, 1 - when / FUSE);                  // 0 when just lit, 1 when about to go
+        const flash = near > 0.6 ? 0.75 + Math.sin(t * 22) * 0.25 : 1;
+        const a = (0.16 + near * 0.6) * flash;
+        tmp.position.set(gx(k % W), 0.012, gz(Math.floor(k / W))); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1);
+        tmp.updateMatrix();
+        this.danger.setMatrixAt(dn, tmp.matrix);
+        this.danger.setColorAt(dn++, c.setRGB(1.6 * a, 0.35 * a, 0.18 * a));
+      }
+    }
+    this.danger.count = dn;
+    if (dn) { this.danger.instanceMatrix.needsUpdate = true; this.danger.instanceColor.needsUpdate = true; }
+
     this.updateBombs(dt);
     this.updateItems(dt);
     this.updatePlayers(dt);
@@ -530,12 +565,41 @@ export class World {
       const p = r.players[this.human], g = this.players[this.human];
       const show = p.alive;
       this.youRing.visible = show;
-      this.youArrow.visible = show && (this.t < 4 || this.mode !== 'play');
+      this.youArrow.visible = show && (this.t < 4 || this.mode !== 'play' || this.follow);
       this.youRing.position.set(g.position.x, 0.02, g.position.z);
       this.youRing.scale.setScalar(1 + Math.sin(this.t * 5) * 0.06);
       this.youArrow.position.set(g.position.x, 1.35 + Math.sin(this.t * 6) * 0.1, g.position.z);
       this.youArrow.rotation.y = this.t * 2;
     }
+  }
+
+  // ---------------------------------------------------------------- minimap
+  /** Draw the whole board, small: walls, crates, bombs, items and every player (for the close-up view). */
+  drawMinimap(ctx, cell) {
+    const r = this.round;
+    if (!r) return;
+    const css = (c) => '#' + col(c).getHexString();
+    ctx.clearRect(0, 0, W * cell, H * cell);
+    ctx.fillStyle = 'rgba(10, 6, 30, .75)';
+    ctx.fillRect(0, 0, W * cell, H * cell);
+    for (let k = 0; k < N; k++) {
+      const g = r.grid[k], x = (k % W) * cell, y = Math.floor(k / W) * cell;
+      if (r.flames[k] > 0) { ctx.fillStyle = '#ff7a2a'; ctx.fillRect(x, y, cell, cell); }
+      else if (g === WALL) { ctx.fillStyle = 'rgba(120, 200, 230, .55)'; ctx.fillRect(x, y, cell, cell); }
+      else if (g === CRATE) { ctx.fillStyle = 'rgba(214, 160, 90, .8)'; ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1); }
+      else if (r.items[k]) { ctx.fillStyle = css(ITEM_LOOK[r.items[k]].color); ctx.fillRect(x + cell * 0.3, y + cell * 0.3, cell * 0.4, cell * 0.4); }
+    }
+    for (const b of r.bombs) {
+      ctx.fillStyle = b.t < 0.8 && Math.floor(this.t * 10) % 2 ? '#ffffff' : '#ff3a5a';
+      ctx.beginPath(); ctx.arc((b.x + 0.5) * cell, (b.y + 0.5) * cell, cell * 0.38, 0, Math.PI * 2); ctx.fill();
+    }
+    r.players.forEach((p, i) => {
+      if (!p.alive) return;
+      const x = (p.x + 0.5) * cell, y = (p.y + 0.5) * cell;
+      ctx.fillStyle = css(this.lookOf(i).color);
+      ctx.beginPath(); ctx.arc(x, y, cell * (i === this.human ? 0.62 : 0.48), 0, Math.PI * 2); ctx.fill();
+      if (i === this.human) { ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, cell * 0.2); ctx.stroke(); }
+    });
   }
 
   // ---------------------------------------------------------------- camera
@@ -545,53 +609,102 @@ export class World {
     this.fit();
   }
 
-  /** Frame the whole board in the space the HUD and touch controls leave free. */
+  /** Close-up camera (phones): frame about 9 squares around the human player during play. */
+  setFollow(on) { this.follow = !!on; }
+
+  /** Frame the whole board in the space the HUD and touch controls leave free, and work out the close-up. */
   fit() {
     const { w, h, touch } = this.view;
     const cam = this.camera;
     const portrait = h > w * 1.05;
-    this.elev = portrait ? 1.08 : 0.98;          // radians above the horizon
     cam.fov = portrait ? 24 : 27;
     // free window, in pixels: top HUD, bottom controls (portrait touch), sides (landscape touch)
-    let top = portrait ? 92 : 64;
-    let bottom = portrait ? (touch ? Math.max(200, h * 0.3) : 28) : 28;
-    let side = !portrait && touch ? Math.min(190, w * 0.16) : 12;
+    let top = portrait ? (touch ? 118 : 92) : 64;
+    let bottom = portrait ? (touch ? Math.min(264, Math.max(236, h * 0.28)) : 28) : 28;   // D-pad, Bomb and the map above it
+    // sideways: the D-pad and the Bomb button take the two sides (with the notch)
+    let side = !portrait && touch ? Math.min(250, w * 0.29) : 12;
     if (this.preview) { top = bottom = h * 0.06; side = w * 0.05; }   // gallery portal: no HUD
     const win = { x0: side, x1: w - side, y0: top, y1: h - bottom };
-    cam.position.set(0, 0, 0);
-    this.lens = [0, 0];
-    const corners = [];
-    for (const x of [-W / 2, W / 2]) for (const z of [-H / 2, H / 2]) for (const y of [0, 1]) corners.push(new THREE.Vector3(x, y, z));
-    const bounds = (dist) => {
-      this.placeCam(dist, 0);
-      cam.updateProjectionMatrix();
-      cam.updateMatrixWorld();
-      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-      for (const c of corners) {
-        v3.copy(c).project(cam);
-        x0 = Math.min(x0, v3.x); x1 = Math.max(x1, v3.x); y0 = Math.min(y0, v3.y); y1 = Math.max(y1, v3.y);
-      }
-      return { x0, x1, y0, y1 };
-    };
+    this.win = win;
     const availW = ((win.x1 - win.x0) / w) * 2, availH = ((win.y1 - win.y0) / h) * 2;
-    let lo = 5, hi = 120;
-    for (let i = 0; i < 40; i++) {
-      const mid = (lo + hi) / 2, b = bounds(mid);
-      if (b.x1 - b.x0 <= availW && b.y1 - b.y0 <= availH) hi = mid; else lo = mid;
-    }
-    this.dist = hi;
-    const b = bounds(hi);
-    // shift the image so the board's centre lands on the free window's centre
     const wantX = ((win.x0 + win.x1) / 2 / w) * 2 - 1, wantY = 1 - ((win.y0 + win.y1) / 2 / h) * 2;
-    this.lens = [wantX - (b.x0 + b.x1) / 2, wantY - (b.y0 + b.y1) / 2];
+    // fit a box (half sizes hx, hz, centred on the origin) into the window; `only` limits the test to one axis
+    const solve = (elev, hx, hz, only) => {
+      this.elev = elev;
+      this.lens = [0, 0];
+      const corners = [];
+      for (const x of [-hx, hx]) for (const z of [-hz, hz]) for (const y of [0, 1]) corners.push(new THREE.Vector3(x, y, z));
+      const bounds = (dist) => {
+        this.placeCam(dist, 0);
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld();
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (const c of corners) {
+          v3.copy(c).project(cam);
+          x0 = Math.min(x0, v3.x); x1 = Math.max(x1, v3.x); y0 = Math.min(y0, v3.y); y1 = Math.max(y1, v3.y);
+        }
+        return { x0, x1, y0, y1 };
+      };
+      let lo = 3, hi = 120;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2, b = bounds(mid);
+        const okX = b.x1 - b.x0 <= availW, okY = b.y1 - b.y0 <= availH;
+        if (only === 'x' ? okX : only === 'y' ? okY : okX && okY) hi = mid; else lo = mid;
+      }
+      const b = bounds(hi);
+      // shift the image so the box's centre lands on the free window's centre
+      return { elev, dist: hi, lens: [wantX - (b.x0 + b.x1) / 2, wantY - (b.y0 + b.y1) / 2] };
+    };
+    this.whole = solve(portrait ? 1.08 : 0.98, W / 2, H / 2);
+    this.close = null;
+    if (touch && !this.preview) {
+      // about 9 squares across upright, 7 rows tall sideways; a steeper look so crates hide less
+      const c = portrait ? solve(1.22, 4.6, 1, 'x') : solve(1.15, 1, 3.6, 'y');
+      // what the close-up shows on the floor, relative to its target, to keep it inside the walls
+      this.elev = c.elev; this.lens = c.lens; this.placeCam(c.dist, 0); this.applyLens(); cam.updateMatrixWorld();
+      const ray = new THREE.Ray(), hit = new THREE.Vector3(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (const nx of [win.x0 / w * 2 - 1, win.x1 / w * 2 - 1]) for (const ny of [1 - win.y0 / h * 2, 1 - win.y1 / h * 2]) {
+        ray.origin.copy(cam.position);
+        ray.direction.set(nx, ny, 0.5).unproject(cam).sub(cam.position).normalize();
+        if (!ray.intersectPlane(floor, hit)) continue;
+        x0 = Math.min(x0, hit.x); x1 = Math.max(x1, hit.x); z0 = Math.min(z0, hit.z); z1 = Math.max(z1, hit.z);
+      }
+      c.span = { x0, x1, z0, z1 };
+      this.close = c;
+    }
+    this.applyView(this.zoomK);
+  }
+
+  /** Blend the camera between the whole board (k = 0) and the close-up (k = 1). */
+  applyView(k) {
+    const a = this.whole, c = this.close;
+    if (!a) return;
+    if (!c || k <= 0) { this.elev = a.elev; this.dist = a.dist; this.lens = a.lens.slice(); }
+    else {
+      const m = (p, q) => p + (q - p) * k;
+      this.elev = m(a.elev, c.elev); this.dist = m(a.dist, c.dist); this.lens = [m(a.lens[0], c.lens[0]), m(a.lens[1], c.lens[1])];
+    }
     this.applyLens();
   }
 
-  placeCam(dist, yaw) {
-    const e = this.elev;
-    this.camera.position.set(Math.sin(yaw) * Math.cos(e) * dist, Math.sin(e) * dist, Math.cos(yaw) * Math.cos(e) * dist);
+  /** Where the close-up looks: the human player, kept far enough in that the view stays on the board. */
+  followTarget(out) {
+    const c = this.close, g = this.players[this.human];
+    out.set(g ? g.position.x : 0, 0, g ? g.position.z : 0);
+    if (!c) return out;
+    const { x0, x1, z0, z1 } = c.span, ex = (W - 1) / 2 + 0.5, ez = (H - 1) / 2 + 0.5;
+    const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+    out.x = clamp(out.x, -ex - x0, ex - x1);
+    out.z = clamp(out.z, -ez - z0, ez - z1);
+    return out;
+  }
+
+  placeCam(dist, yaw, at = null) {
+    const e = this.elev, tx = at ? at.x : 0, tz = at ? at.z : 0;
+    this.camera.position.set(tx + Math.sin(yaw) * Math.cos(e) * dist, Math.sin(e) * dist, tz + Math.cos(yaw) * Math.cos(e) * dist);
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.lookAt(tx, 0, tz);
   }
 
   applyLens() {
@@ -605,11 +718,24 @@ export class World {
   updateCamera(dt) {
     if (this.dist == null) return;
     if (this.mode === 'show') {
+      this.zoomK = 0; this.applyView(0); this.target.set(0, 0, 0);
       this.orbit += dt * 0.12;
       this.placeCam(this.dist * 1.04, Math.sin(this.orbit) * 0.35);
     } else {
       this.orbit = 0;
-      this.placeCam(this.dist, 0);
+      const p = this.human >= 0 && this.round ? this.round.players[this.human] : null;
+      const want = this.follow && this.close && p && p.alive ? 1 : 0;
+      const was = this.zoomK;
+      this.zoomK += (want - this.zoomK) * Math.min(1, dt * 2.6);
+      if (Math.abs(want - this.zoomK) < 0.002) this.zoomK = want;
+      if (this.zoomK !== was) this.applyView(this.zoomK);
+      if (this.zoomK > 0) {
+        const goal = this.followTarget(v3);
+        const k = this.zoomK < 1 ? 1 : Math.min(1, dt * 7);
+        this.target.x += (goal.x * this.zoomK - this.target.x) * k;
+        this.target.z += (goal.z * this.zoomK - this.target.z) * k;
+      } else this.target.set(0, 0, 0);
+      this.placeCam(this.dist, 0, this.target);
     }
     if (this.shakeAmt > 0.001) {
       const a = this.shakeAmt;
@@ -622,6 +748,17 @@ export class World {
 }
 
 // ------------------------------------------------------------------ small textures
+let dangerTex;
+function dangerTexture() {
+  if (dangerTex) return dangerTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 6, 32, 32, 34);
+  grad.addColorStop(0, 'rgba(255,255,255,.55)'); grad.addColorStop(1, 'rgba(255,255,255,1)');
+  g.fillStyle = grad; g.fillRect(4, 4, 56, 56);
+  g.clearRect(0, 0, 64, 4); g.clearRect(0, 60, 64, 4); g.clearRect(0, 0, 4, 64); g.clearRect(60, 0, 4, 64);
+  return (dangerTex = new THREE.CanvasTexture(c));
+}
 let markTex;
 function markTexture() {
   if (markTex) return markTex;

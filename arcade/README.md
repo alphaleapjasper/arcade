@@ -46,7 +46,11 @@ Every game is built for touch on iPhone and Android, upright or sideways, and ke
 - **Full screen:** on Android, starting a game hides the browser bars. On iPhone, add the Arcade to the home screen for the same effect.
 - **Vibration** (Android): short buzzes for hits, misses and blasts, including on-beat taps in Pulse.
 - **Skyline Rush:** Steering (Gentle, Normal, Quick), a Boost button on the left or right, and tilt steering that resets to how you hold the phone at the start of each run.
-- **Fuse:** the Bomb button can sit on the left.
+- **Fuse:**
+  - **Close-up view:** the camera follows your Fuseling, about 9 squares across, with a map of the whole arena under the board. Settings, View, switches back to Whole board.
+  - **Controls:** a fixed D-pad; hold a direction and you take the turn at the next gap. Settings, Controls, switches to the floating stick.
+  - **Blast preview:** squares a lit bomb will burn glow red, brighter as the fuse runs down. This is on for everyone, desktop included.
+  - **Left-handed:** the Bomb button can sit on the left, which moves the D-pad to the right.
 - **Glowguard:** pinch to zoom in on the board and drag with one finger to look around.
 - **Pulse:** a reminder to calibrate timing for wireless headphones.
 

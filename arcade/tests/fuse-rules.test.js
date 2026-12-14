@@ -133,6 +133,21 @@ test('danger map: a bomb about to blow marks its whole cross', () => {
   assert.equal(d.start[5 * W + 8], Infinity);
 });
 
+test('blast preview: the squares shown in danger are exactly the ones the bomb burns (crates stop it)', () => {
+  const r = bare();
+  r.grid[5 * W + 7] = CRATE;                       // stops the blast going right, and is not marked itself
+  r.bombs.push({ id: 1, x: 5, y: 5, cx: 5, cy: 5, owner: 1, range: 3, t: 0.2, pass: new Set(), vx: 0, vy: 0 });
+  const d = dangerMap(r);
+  const shown = new Set();
+  for (let k = 0; k < W * H; k++) if (d.start[k] !== Infinity) shown.add(`${k % W},${(k / W) | 0}`);
+  let burnt = null;
+  for (let i = 0; i < 40 && !burnt; i++) for (const e of r.step(idle)) if (e.type === 'explode') burnt = e.cells;
+  assert.ok(burnt, 'the bomb went off');
+  const hit = new Set(burnt.filter(([x, y]) => !(x === 7 && y === 5)).map(([x, y]) => `${x},${y}`));
+  assert.deepEqual([...shown].sort(), [...hit].sort());
+  assert.ok(!shown.has('7,5') && !shown.has('8,5'), 'nothing past the crate');
+});
+
 for (const level of ['easy', 'normal', 'hard']) {
   test(`${level} bots: rounds end in time and nobody blows up in the opening seconds`, () => {
     let early = 0, total = 0;
