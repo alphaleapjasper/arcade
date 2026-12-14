@@ -50,6 +50,40 @@
     <p id="install-ios" hidden>On iPhone or iPad: tap <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M6 11H5v9h14v-9h-1"/></svg> then <b>Add to Home Screen</b>.</p>
   </div>
 
+  <!-- Phones: the Arcade as a game lobby (swipe the portals, Play, tabs). Shown by main.js on touch screens. -->
+  <div class="lobby-ui" id="lobby" hidden>
+    <header class="lobby-top">
+      <b class="wordmark">ARCADE</b>
+      <button class="g-icon" id="l-about" aria-label="About the Arcade" data-icon="info"></button>
+    </header>
+    <button class="continue g-tap" id="continue" hidden>
+      <span class="c-play" data-icon="play"></span>
+      <span class="c-text"><small>Continue</small><b id="c-title"></b><span id="c-label"></span></span>
+    </button>
+    <div class="lobby-card" id="l-card" aria-live="polite">
+      <span class="kind" id="l-kind"></span>
+      <h2 id="l-title"></h2>
+      <p id="l-tag"></p>
+      <p class="l-best" id="l-best"></p>
+      <a class="g-btn primary xl" id="l-play" href="pulse/" data-icon="play">Play</a>
+      <div class="dots" id="l-dots" role="tablist" aria-label="Games"></div>
+    </div>
+    <nav class="tabbar" aria-label="Arcade">
+      <button class="tab on" id="t-games" data-icon="games">Games</button>
+      <button class="tab" id="t-progress" data-icon="chart">Progress</button>
+      <button class="tab" id="t-settings" data-icon="settings">Settings</button>
+    </nav>
+  </div>
+  <section class="g-screen g-scrim g-sheet-wrap lobby-sheet hidden" id="s-progress">
+    <div class="g-sheet g-panel" role="dialog" aria-label="Progress"><h2 class="g-title">Progress</h2><div id="p-list" class="p-list"></div></div>
+  </section>
+  <section class="g-screen g-scrim g-sheet-wrap lobby-sheet hidden" id="s-settings">
+    <div class="g-sheet g-panel" role="dialog" aria-label="Settings"><h2 class="g-title">Settings</h2><div id="set-list"></div></div>
+  </section>
+  <section class="g-screen g-scrim g-sheet-wrap lobby-sheet hidden" id="s-about">
+    <div class="g-sheet g-panel" role="dialog" aria-label="About the Arcade"><h2 class="g-title">About</h2><div id="about-body" class="about-body"></div></div>
+  </section>
+
   <main>
     <section class="hero">
       <h1>Arcade</h1>

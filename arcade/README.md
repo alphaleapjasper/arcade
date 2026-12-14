@@ -42,6 +42,11 @@ The service worker only runs on the built site (`npm run build`, then `npm run p
 
 Every game is built for touch on iPhone and Android, upright or sideways, and keeps clear of notches and the home bar.
 
+- **Home screen as a game lobby:** on a touch screen the Arcade opens like a game's home screen.
+  - Swipe the 3D portals left and right; the game in the middle plays its music.
+  - Tap Play to fly in. A Continue card takes you back to the last game you played.
+  - A tab bar opens Progress (your records in every game, and Save for offline) and Settings as sheets. The phone's Back gesture closes them.
+- **Feels like an app:** buttons press in with a click and a light buzz, settings open as bottom sheets, and Back steps up through a game's screens. Pages fade into each other instead of flashing white. Results play out: scores count up, then confetti on a win. Fuse is the first game on this look, and the others follow.
 - **Keep screen on:** the screen doesn't dim while you play; menus and pause let it sleep again.
 - **Full screen:** on Android, starting a game hides the browser bars. On iPhone, add the Arcade to the home screen for the same effect.
 - **Vibration** (Android): short buzzes for hits, misses and blasts, including on-beat taps in Pulse.
@@ -66,7 +71,7 @@ With the dev server (or `npm run preview`) running, from `arcade/`:
 node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots, Glowguard rules
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
 node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards and saved stars
-node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game, no console errors
+node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game; phone lobby swipe, sheets, Continue
 node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no hit; title, garage, pause, crash, best, share
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
 node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause

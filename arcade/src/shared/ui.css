@@ -144,7 +144,8 @@
 @keyframes g-pop-in { from { opacity: 0; transform: scale(.82); } }
 
 /* Bottom sheet: slides up from the bottom; drag it down or tap outside to close. */
-.g-sheet-wrap { justify-content: flex-end !important; padding: 0 !important; }
+.g-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end !important; padding: 0 !important; }
+.g-sheet-wrap.hidden { display: none; }
 .g-sheet {
   position: relative; width: min(560px, 100%); max-height: min(88vh, 88dvh); overflow: auto; overscroll-behavior: contain;
   margin: 0 auto; padding: 26px 18px calc(var(--sab) + 12px); border-radius: 28px 28px 0 0; text-align: left;
