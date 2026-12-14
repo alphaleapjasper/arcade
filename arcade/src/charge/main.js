@@ -1,6 +1,7 @@
 // Charge: the app. Backdrop, map, level cards, the game, win/lose/so-close, chest, streak, daily
 // gift, settings and toasts; a port of game/charge/scripts/main.gd, game_screen.gd and map_screen.gd.
 // Test hooks (window.chargeState/chargeAction/chargeStart/chargeTap) match the Godot web build.
+import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
 import '../shared/base.css';
 import './charge.css';
 import * as THREE from 'three';
@@ -161,6 +162,7 @@ function showMap() {
   closeModal();
   endBoard();
   screen = 'map';
+  setPlaying(false);
   buildMap();
   show('#map', true); show('#map-top', true); show('#play-next', true); show('#game', false);
   backdrop.dim(1);
@@ -243,6 +245,7 @@ function startLevel(n) {
   extraUsed = false;
   ended = false;
   screen = 'game';
+  setPlaying(true);
   setPalette(n);
   Music.forZone(zoneOf(n));
   show('#map', false); show('#map-top', false); show('#play-next', false); show('#game', true);
@@ -422,7 +425,8 @@ function showSettings() {
   const card = showCard(`<h2>Settings</h2><div class="stack">
       <button class="btn" data-s="sound">Sound: ${on(Save.data.sound)}</button>
       <button class="btn" data-s="music">Music: ${on(Save.data.music)}</button>
-      ${'vibrate' in navigator ? `<button class="btn" data-s="haptics">Vibration: ${on(Save.data.haptics)}</button>` : ''}
+      ${canVibrate ? `<button class="btn" data-s="haptics">Vibration: ${on(Save.data.haptics)}</button>` : ''}
+      ${settingsRows().map(([k, l, v]) => `<button class="btn" data-s="${k}">${l}: ${on(v)}</button>`).join('')}
       <button class="btn" data-s="quality">Graphics: ${quality.mode}</button>
       <button class="btn" data-s="reset">Reset progress</button>
     </div>
@@ -432,6 +436,7 @@ function showSettings() {
   card.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => {
     clickSound();
     const s = b.dataset.s;
+    if (toggleSetting(s)) { const row = settingsRows().find((r) => r[0] === s); b.textContent = `${row[1]}: ${on(row[2])}`; return; }
     if (s === 'sound') { Save.data.sound = !Save.data.sound; Save.write(); b.textContent = `Sound: ${on(Save.data.sound)}`; }
     else if (s === 'music') { Music.setEnabled(!Save.data.music); b.textContent = `Music: ${on(Save.data.music)}`; }
     else if (s === 'haptics') { Save.data.haptics = !Save.data.haptics; Save.write(); b.textContent = `Vibration: ${on(Save.data.haptics)}`; }
@@ -491,6 +496,7 @@ quality.onChange(() => layout());
 
 let last = performance.now();
 function frame(now) {
+  if (!quality.pace(now, screen === 'game' ? 0 : quality.menuFps)) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   TIME.value += dt;

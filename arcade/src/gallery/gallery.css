@@ -31,6 +31,7 @@ main a, main button, main .card { pointer-events: auto; }
 }
 .portal-label p { margin: 0; font-size: .92em; color: #e9e2ff; font-weight: 600; text-shadow: 0 1px 8px #000; }
 .portal-label.compact .kind, .portal-label.compact p { display: none; }
+.portal-label.bare h2 { display: none; }
 .play {
   display: inline-block; margin-top: .45em; padding: .55em 1.5em; border-radius: 999px; color: #12021f; font-weight: 700; text-decoration: none; font-size: 1em;
   background: linear-gradient(90deg, var(--a), var(--b)); box-shadow: 0 0 18px color-mix(in srgb, var(--a) 50%, transparent), 0 0 34px color-mix(in srgb, var(--b) 30%, transparent);
@@ -96,3 +97,15 @@ body.gallery canvas.stage { opacity: 0; transition: opacity .8s; }
 body.hall-on canvas.stage { opacity: 1; }
 body.hall-on .poster { opacity: 0; pointer-events: none; }
 body.no-hall .poster { opacity: .55; }
+
+/* ---- phones ---- */
+.scroll-hint { width: 44px; height: 44px; display: grid; place-items: center; }
+@media (pointer: coarse) {
+  .play { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; min-width: 7.5em; }
+}
+/* a phone held sideways: a compact header so the portals get the height */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero { padding: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); }
+  .hero h1 { margin-top: 0; font-size: clamp(30px, 12vh, 56px); }
+  .hero p { margin-top: 2px; font-size: 13px; }
+}

@@ -2,6 +2,7 @@
 // sound, saving and test hooks (window.racer). The world itself is in world.js.
 //   ?autopilot      drive itself (tests, previews)      ?seed=N   a fixed course
 //   ?tier=0|1|2     force a graphics tier              ?fps      frame stats overlay
+import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
 import '../shared/base.css';
 import './racer.css';
 import { audio } from '../shared/audio.js';
@@ -45,6 +46,7 @@ function show(name, { keepHud = false } = {}) {
   for (const s of screens) $('#' + s).classList.toggle('hidden', !(s === name || (keepHud && s === 'hud')));
   $('#back').classList.toggle('hidden', !(name === 'title' || name === 'garage'));
   screen = name;
+  setPlaying(name === 'hud');
 }
 
 let toastT = 0;
@@ -88,6 +90,7 @@ function toGarage() {
 let counting = false;
 function race() {
   if (!AUTO) audio.unlock();
+  zeroTilt();
   world.reset(SEED ?? ((Math.random() * 2 ** 31) | 0));
   show('hud');
   $('#hud').classList.remove('hidden');
@@ -183,8 +186,10 @@ canvas.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x0;
   drag.moved = Math.max(drag.moved, Math.abs(dx));
-  // A drag across about 60% of the screen moves the car across the whole road.
-  const k = (ROAD_HALF * 2) / (innerWidth * 0.6);
+  // A drag across part of the screen moves the car across the whole road: measured on the
+  // shorter side, so a phone held sideways doesn't need a long swipe. Sensitivity is a setting.
+  const span = Math.min(innerWidth, innerHeight * 1.1, 640) * [0.75, 0.55, 0.4][Save.data.settings.steer ?? 1];
+  const k = (ROAD_HALF * 2) / span;
   input.targetX = Math.max(-ROAD_HALF, Math.min(ROAD_HALF, drag.car0 + dx * k));
 });
 const endDrag = (e) => {
@@ -213,8 +218,23 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
 // Optional tilt steering.
-let tilt = null;
-function onTilt(e) { if (e.gamma != null) tilt = Math.max(-1, Math.min(1, e.gamma / 22)); }
+let tilt = null, tiltRaw = 0, tiltZero = null;
+// left/right lean of the phone, whichever way up it is held
+function lean(e) {
+  const a = (window.screen.orientation && window.screen.orientation.angle) ?? window.orientation ?? 0;
+  if (a === 90) return e.beta;
+  if (a === -90 || a === 270) return -e.beta;
+  if (a === 180) return -e.gamma;
+  return e.gamma;
+}
+function onTilt(e) {
+  if (e.gamma == null || e.beta == null) return;
+  tiltRaw = lean(e);
+  if (tiltZero == null) tiltZero = tiltRaw;
+  tilt = Math.max(-1, Math.min(1, (tiltRaw - tiltZero) / 22));
+}
+// the way the phone is held when a race starts counts as straight ahead
+function zeroTilt() { tiltZero = null; }
 async function enableTilt(on) {
   if (!on) { removeEventListener('deviceorientation', onTilt); tilt = null; return true; }
   if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
@@ -242,8 +262,11 @@ function renderSettings() {
   $('#set-list').innerHTML = `
     <button data-k="sound">Sound ${on(s.sound)}</button>
     <button data-k="music">Music ${on(s.music)}</button>
-    <button data-k="vibrate">Vibration ${on(s.vibrate)}</button>
+    ${canVibrate ? `<button data-k="vibrate">Vibration ${on(s.vibrate)}</button>` : ''}
+    ${settingsRows().map(([k, l, v]) => `<button data-k="${k}">${l} ${on(v)}</button>`).join('')}
     <button data-k="tilt">Tilt to steer ${on(s.tilt)}</button>
+    <button data-k="steer">Steering <b>${['Gentle', 'Normal', 'Quick'][s.steer ?? 1]}</b></button>
+    <button data-k="lefty">Boost button <b>${s.lefty ? 'Left' : 'Right'}</b></button>
     <button data-k="quality">Graphics <b>${quality.mode}</b></button>
     <button data-k="reset" class="danger">Reset progress</button>`;
 }
@@ -251,8 +274,11 @@ $('#set-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const k = b.dataset.k, s = Save.data.settings;
+  if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
   else if (k === 'reset') { if (confirm('Reset best score, missions and colours?')) { Save.reset(); world.setSkin(0); toast('Progress reset'); } }
+  else if (k === 'steer') s.steer = ((s.steer ?? 1) + 1) % 3;
+  else if (k === 'lefty') { s.lefty = !s.lefty; document.body.classList.toggle('lefty', s.lefty); }
   else if (k === 'tilt') { const want = !s.tilt; if (await enableTilt(want)) s.tilt = want; else toast('Tilt is not available on this device'); }
   else s[k] = !s[k];
   Save.write();
@@ -287,6 +313,7 @@ let last = performance.now();
 let orbit = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!quality.pace(now, screen === 'paused' ? 10 : screen === 'hud' ? 0 : quality.menuFps)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   quality.sample();
@@ -340,6 +367,7 @@ async function boot() {
   $('#loader').classList.add('done');
   setPrefs(Save.data.settings);
   if (Save.data.settings.tilt) enableTilt(true);
+  document.body.classList.toggle('lefty', !!Save.data.settings.lefty);
   if (AUTO) race(); else show('title');
   requestAnimationFrame((t) => { last = t; frame(t); });
 }

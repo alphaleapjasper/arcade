@@ -57,7 +57,7 @@
 .hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; text-align: center; }
 .progress { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,.08); }
 .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--a), var(--b)); box-shadow: 0 0 10px var(--b); }
-.hud-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; align-items: center; gap: 12px; }
+.hud-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; align-items: center; gap: 12px; }
 .hud-top .icon-btn { pointer-events: auto; font-size: 13px; flex: none; }
 .life { flex: 1; max-width: 220px; height: 8px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
 .life i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #7dffb2, #29e7ff); transition: width .2s, background .3s; }
@@ -128,3 +128,7 @@ kbd { font: inherit; padding: 6px 12px; border-radius: 10px; background: rgba(25
 .counts b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .counts .perfect span { color: var(--gold); } .counts .great span { color: var(--b); } .counts .good span { color: #9fb8ff; } .counts .miss span { color: #ff5f7a; }
 @media (max-height: 640px) { .grade { font-size: 76px; } .panel { gap: 8px; padding: 18px; } }
+
+/* phones: no keyboard keys in the first-play hint; a tip for wireless headphones instead */
+.hint .bt { display: none; font-size: 14px; opacity: .85; }
+@media (pointer: coarse) { .hint .keys { display: none; } .hint .bt { display: block; } }

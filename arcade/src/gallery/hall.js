@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
-import { quality } from '../shared/quality.js';
+import { quality, coarse } from '../shared/quality.js';
 import { load, save } from '../shared/store.js';
 import { GAMES } from './games.js';
 import { SCENES } from './portals.js';
@@ -121,6 +121,14 @@ function buildFrame(p) {
 }
 
 // ------------------------------------------------------------------ layout
+// The safe-area insets (notch, rounded corners) in CSS pixels, read through a probe element.
+const probe = document.createElement('div');
+probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.body.appendChild(probe);
+function safeInsets() {
+  const s = getComputedStyle(probe);
+  return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 };
+}
 let view = { portrait: false };
 const camBase = new THREE.Vector3(), lookBase = new THREE.Vector3();
 
@@ -147,13 +155,31 @@ function layout() {
   const bw = portrait ? pw + 0.6 : n * pw + (n - 1) * gap + 0.8;
   const bh = portrait ? n * ph + (n - 1) * gap + 0.6 : ph + 0.6;
   const cy = portrait ? 0.45 + (n * ph + (n - 1) * gap) / 2 : 0.45 + ph / 2;
-  const top = portrait ? (n > 4 ? 0.25 : 0.235) : 0.33, bottom = 0.035;                   // screen fractions kept free
-  const fy = 1 - top - bottom;
+  let top = portrait ? (n > 4 ? 0.25 : 0.235) : 0.33, bottom = 0.035;                   // screen fractions kept free
+  // short landscape (a phone on its side): keep just the header's real height free
+  const tag = document.querySelector('.hero p');
+  if (!portrait && H < 500 && tag) top = Math.max(0.16, Math.min(0.4, (tag.getBoundingClientRect().bottom + window.scrollY + 8) / H));
+  // the notch and rounded corners: fit the portals between the side safe areas
+  const inset = safeInsets();
+  const aspectFit = aspect * Math.max(0.5, (W - inset.left - inset.right - (inset.left + inset.right ? 24 : 0)) / W);
   const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const d = Math.max(bh / 2 / (tv * fy), bw / 2 / (tv * aspect * 0.94));
-  const centreNdc = 1 - 2 * (top + fy / 2);                          // centre of the kept band, in NDC
-  camBase.set(0, cy - centreNdc * d * tv, d);
-  lookBase.set(0, camBase.y - 0.08 * d, 0);
+  // portrait: the camera looks slightly down, so the top of the stack lands higher than the band says;
+  // measure where it lands and push it below the subtitle (which wraps to more lines on narrow phones)
+  const tagBottom = portrait && tag ? (tag.getBoundingClientRect().bottom + window.scrollY + 8) / H : 0;
+  const v = new THREE.Vector3(), stackTop = cy + bh / 2 - 0.3;
+  let d = 1;
+  for (let i = 0; i < 4; i++) {
+    const fy = 1 - top - bottom;
+    d = Math.max(bh / 2 / (tv * fy), bw / 2 / (tv * aspectFit * 0.94));
+    const centreNdc = 1 - 2 * (top + fy / 2);                          // centre of the kept band, in NDC
+    camBase.set(0, cy - centreNdc * d * tv, d);
+    lookBase.set(0, camBase.y - 0.08 * d, 0);
+    if (!tagBottom) break;
+    camera.position.copy(camBase); camera.lookAt(lookBase); camera.updateMatrixWorld();
+    const y = (1 - v.set(0, stackTop, 0).project(camera).y) / 2;      // screen fraction from the top
+    if (y >= tagBottom - 0.003 || top > 0.4) break;
+    top += tagBottom - y;
+  }
   // portal render targets: the screen's size in pixels (capped)
   const pxPerUnit = H / (2 * d * tv) * Math.min(window.devicePixelRatio || 1, quality.tier >= 2 ? 1.5 : 1);
   for (const p of portals) {
@@ -197,9 +223,21 @@ function placeLabels() {
     el.style.width = `${w}px`;
     // fit the label in the portal: by width, and by height when the portals are short (stacked)
     // very short portals (five stacked on a phone) keep just the name and the Play button
-    const compact = h < 150;
+    // (and narrow ones, such as a row of five on a phone held sideways)
+    const compact = h < 150 || w < 190;
     el.classList.toggle('compact', compact);
-    el.style.fontSize = `${Math.max(10, Math.min(17, w / 20, compact ? h / 7 : h / 12))}px`;
+    el.style.fontSize = `${Math.max(12, Math.min(17, w / 20, compact ? h / 7 : h / 12))}px`;
+    // a long name in a narrow portal: shrink the title until it fits inside the frame
+    const t = el.querySelector('h2');
+    const key = `${Math.round(w / 2)}:${Math.round(h / 2)}:${el.style.fontSize}`;
+    if (t && el._fit !== key) {
+      el._fit = key;
+      t.style.fontSize = '';
+      el.classList.remove('bare');
+      if (t.scrollWidth > w * 0.94) t.style.fontSize = `${parseFloat(getComputedStyle(t).fontSize) * w * 0.94 / t.scrollWidth}px`;
+      // still taller than the portal: the Play button already names the game, so drop the title
+      if (view.portrait && el.offsetHeight > h * 0.95) el.classList.add('bare');
+    }
   });
 }
 
@@ -267,6 +305,9 @@ const look = new THREE.Vector2();
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 let last = performance.now(), frameN = 0;
 function frame(now) {
+  // phones run the hall at 30 fps; once it is scrolled away it only ticks over
+  const away = window.scrollY >= window.innerHeight * 0.98;
+  if (!quality.pace(now, flying ? 0 : away ? 4 : quality.menuFps)) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   frameN++;
@@ -301,12 +342,14 @@ function frame(now) {
   }
   room.update(dt, TIME.value);
   updateMusic();
-  // the portals' live scenes: every frame on fast machines, every other frame on slow ones
+  // the portals' live scenes: every frame on fast machines, every other frame on slow ones; on
+  // phones the one you touch every frame and two of the others in turn (none once scrolled away)
   const every = quality.tier >= 2 ? 1 : 2;
+  const turn = coarse ? new Set([0, 1].map((i) => (frameN * 2 + i) % portals.length)) : null;
   for (const p of portals) {
     if (!p.mini) continue;
     p.accum = (p.accum || 0) + dt;
-    if ((frameN + p.index) % every !== 0 && !(p === active)) continue;
+    if (p !== active && (away || (turn ? !turn.has(p.index) : (frameN + p.index) % every !== 0))) continue;
     p.mini.update(p.accum);
     p.accum = 0;
     renderer.setRenderTarget(p.rt);

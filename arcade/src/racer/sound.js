@@ -1,4 +1,5 @@
 // Skyline Rush sound: the music loop, effects (ElevenLabs), a synthesized engine and countdown.
+import { buzz } from '../shared/mobile.js';
 import { audio, MusicPlayer } from '../shared/audio.js';
 
 const FILES = ['boost', 'crash', 'pickup', 'whoosh', 'gameover'];
@@ -29,8 +30,7 @@ export function sfx(name, { volume = 1, rate = 1 } = {}) {
 }
 
 export function vibrate(ms) {
-  // Browsers refuse (and log) vibration before the first tap.
-  if (prefs.vibrate && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms);
+  if (prefs.vibrate) buzz(ms);
 }
 
 export function playMusic() { music.play('skyline', 'music/skyline.mp3', null, LOOP.end, LOOP.start); }

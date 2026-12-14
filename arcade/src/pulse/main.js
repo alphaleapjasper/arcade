@@ -5,6 +5,7 @@
 //   ?song=<id>&diff=<easy|normal|hard>  jump straight into a song
 //   ?autoplay                           the game plays itself (every note Perfect)
 //   ?simclock=<rate>                    run on a simulated clock without audio, rate x real time
+import { setPlaying, settingsRows, toggleSetting, canVibrate, buzz } from '../shared/mobile.js';
 import '../shared/base.css';
 import './pulse.css';
 import { audio } from '../shared/audio.js';
@@ -25,7 +26,7 @@ const SIM = params.has('simclock') ? Math.max(0.1, parseFloat(params.get('simclo
 const DIFFS = ['easy', 'normal', 'hard'];
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, KeyS: 0, KeyL: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
 
-const settings = load('pulse.settings', { speed: 5, music: 0.85, sfx: 0.8, inputOffset: 0, hitSounds: true, earlyLate: true });
+const settings = load('pulse.settings', { speed: 5, music: 0.85, sfx: 0.8, inputOffset: 0, hitSounds: true, earlyLate: true, vibrate: true });
 const bests = load('pulse.best', {});
 const prefs = load('pulse.prefs', { song: 0, diff: 'normal', played: 0 });
 
@@ -61,6 +62,7 @@ const sfx = {};
 function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
 function setScreen(name) {
   screen = name;
+  setPlaying(name === 'play');
   show('title', name === 'title');
   show('select', name === 'select');
   show('hud', name === 'play' || name === 'paused');
@@ -319,9 +321,10 @@ let judgeTimer = 0;
 function onJudge(n, kind, part) {
   if (kind === 'miss') {
     stage.miss(n.lane);
-    if (part === 'head') play('miss', { volume: 0.35 });
+    if (part === 'head') { play('miss', { volume: 0.35 }); if (settings.vibrate && !SIM) buzz([18]); }
   } else {
     stage.burst(n.lane, kind);
+    if (settings.vibrate && !SIM && part === 'head') buzz(kind === 'perfect' ? 6 : 4);
     if (n.chord && part === 'head') stage.shake = Math.max(stage.shake, 0.5);
   }
   if (part === 'tail' && kind === 'perfect') return updateHud();
@@ -338,7 +341,7 @@ function onJudge(n, kind, part) {
 
 function onFever(on) {
   $('h-fever').classList.toggle('on', on);
-  if (on) { play('fever', { volume: 0.7 }); stage.shake = 1; }
+  if (on) { play('fever', { volume: 0.7 }); stage.shake = 1; if (settings.vibrate && !SIM) buzz('success'); }
 }
 
 function onFail() {
@@ -458,6 +461,9 @@ function syncSettings() {
   $('i-offset').value = settings.inputOffset; $('o-offset').textContent = fmtOffset(settings.inputOffset);
   $('t-hits').textContent = 'Hit sounds: ' + (settings.hitSounds ? 'on' : 'off');
   $('t-el').textContent = 'Early/late: ' + (settings.earlyLate ? 'on' : 'off');
+  $('t-vib').classList.toggle('hidden', !canVibrate);
+  $('t-vib').textContent = 'Vibration: ' + (settings.vibrate ? 'on' : 'off');
+  $('t-mobile').innerHTML = settingsRows().map(([k, l, v]) => `<button class="btn small" data-m="${k}">${l}: ${v ? 'on' : 'off'}</button>`).join('');
   $('t-quality').textContent = 'Graphics: ' + quality.mode;
 }
 function saveSettings() { save('pulse.settings', settings); clock.inputOffset = settings.inputOffset / 1000; applyVolumes(); syncSettings(); }
@@ -467,6 +473,8 @@ for (const [id, key, num] of [['i-speed', 'speed', 1], ['i-music', 'music', 1], 
   $(id).addEventListener('input', (e) => { settings[key] = num ? parseFloat(e.target.value) : e.target.value; saveSettings(); });
 }
 $('t-hits').onclick = () => { settings.hitSounds = !settings.hitSounds; saveSettings(); };
+$('t-vib').onclick = () => { settings.vibrate = !settings.vibrate; saveSettings(); if (settings.vibrate) buzz('hit'); };
+$('t-mobile').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b && toggleSetting(b.dataset.m)) syncSettings(); };
 $('t-el').onclick = () => { settings.earlyLate = !settings.earlyLate; saveSettings(); };
 $('t-quality').onclick = () => { quality.setMode({ auto: 'high', high: 'low', low: 'auto' }[quality.mode]); syncSettings(); };
 
@@ -520,6 +528,7 @@ const spec = new Float32Array(64);
 let lastT = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!quality.pace(now, screen === 'paused' ? 10 : screen === 'play' || screen === 'calib' ? 0 : quality.menuFps)) return;
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
   quality.sample(dt);

@@ -39,6 +39,9 @@ export class World {
     this.shakeAmt = 0;
     this.mode = 'play';
     this.orbit = 0;
+    // touch zoom and pan (play view only): 1 = the whole board fitted to the screen
+    this.zoom = 1;
+    this.pan = new THREE.Vector3();
     this.view = { w: 1, h: 1, margins: null };
     this.mapGroup = null;
     this.build();
@@ -128,6 +131,7 @@ export class World {
 
   // ---------------------------------------------------------------- per game
   load(game) {
+    this.zoom = 1; this.pan.set(0, 0, 0);
     this.game = game;
     this.t = 0;
     const pal = PALETTES[game.map.id] || PALETTES.valley;
@@ -750,10 +754,27 @@ export class World {
     this.applyLens();
   }
 
-  placeCam(dist, yaw) {
-    const e = this.elev;
-    this.camera.position.set(Math.sin(yaw) * Math.cos(e) * dist, Math.sin(e) * dist, Math.cos(yaw) * Math.cos(e) * dist);
-    this.camera.lookAt(0, 0, 0);
+  placeCam(dist, yaw, zoomed = false) {
+    const e = this.elev, z = zoomed ? this.zoom : 1, px = zoomed ? this.pan.x : 0, pz = zoomed ? this.pan.z : 0;
+    const d = dist / z;
+    this.camera.position.set(px + Math.sin(yaw) * Math.cos(e) * d, Math.sin(e) * d, pz + Math.cos(yaw) * Math.cos(e) * d);
+    this.camera.lookAt(px, 0, pz);
+  }
+
+  /** Zoom (1 to 2.6) and pan for touch play; the view never leaves the board. */
+  setView(zoom, panX = this.pan.x, panZ = this.pan.z) {
+    this.zoom = Math.max(1, Math.min(2.6, zoom));
+    const k = 1 - 1 / this.zoom;
+    this.pan.set(Math.max(-W / 2 * k, Math.min(W / 2 * k, panX)), 0, Math.max(-H / 2 * k, Math.min(H / 2 * k, panZ)));
+  }
+
+  /** The point on the ground under a screen position (not limited to the board). */
+  groundAt(px, py) {
+    const ndc = new THREE.Vector2((px / this.view.w) * 2 - 1, 1 - (py / this.view.h) * 2);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit) ? hit : null;
   }
 
   applyLens() {
@@ -769,7 +790,7 @@ export class World {
     if (this.mode === 'show') {
       this.orbit += dt * 0.1;
       this.placeCam(this.dist * 1.03, this.yaw + Math.sin(this.orbit) * 0.3);
-    } else this.placeCam(this.dist, this.yaw);
+    } else this.placeCam(this.dist, this.yaw, true);
     if (this.shakeAmt > 0.001) {
       const a = this.shakeAmt;
       this.camera.position.x += (Math.random() - 0.5) * a;

@@ -1,4 +1,5 @@
 // Glowguard sound: the battle music loop and effects (ElevenLabs), plus a synthesized tick.
+import { buzz } from '../shared/mobile.js';
 import { audio, MusicPlayer } from '../shared/audio.js';
 
 const FILES = ['bolt', 'arc', 'blast', 'beam', 'build', 'pop', 'leak', 'wave', 'win', 'lose'];
@@ -38,7 +39,7 @@ export function tick(freq = 1200, volume = 0.18) {
 }
 
 export function vibrate(ms) {
-  if (prefs.vibrate && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms);
+  if (prefs.vibrate) buzz(ms);
 }
 
 export function playMusic() { music.play('guard', 'music/guard.mp3', null, LOOP.end, LOOP.start); }

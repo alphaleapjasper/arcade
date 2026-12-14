@@ -4,6 +4,7 @@
 //   ?autoplay        the auto-player builds and calls waves, and a game starts at once (tests, previews)
 //   ?map=N           map for ?autoplay (0-3)      ?timescale=N  faster sim (tests)
 //   ?tier=0|1|2      force a graphics tier        ?fps  frame stats overlay
+import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
 import '../shared/base.css';
 import './guard.css';
 import { audio } from '../shared/audio.js';
@@ -64,6 +65,7 @@ function show(name, { keepHud = false } = {}) {
   for (const s of screens) $('#' + s).classList.toggle('hidden', !(s === name || (keepHud && s === 'hud')));
   $('#back').classList.toggle('hidden', !(name === 'title' || name === 'maps'));
   screen = name;
+  setPlaying(name === 'hud');
   resize();
 }
 
@@ -139,6 +141,11 @@ function startGame(i = mapIndex) {
   const m = MAPS[i];
   banner(`${m.name}<small>${m.waves} waves · build, then start</small>`, PALETTES[m.id].edge);
   updateHud();
+  // small screens: say once that the board can be zoomed
+  if (!AUTO && Math.min(innerWidth, innerHeight) < 520 && matchMedia('(pointer: coarse)').matches && !localStorage.getItem('guard.pinchHint')) {
+    localStorage.setItem('guard.pinchHint', '1');
+    setTimeout(() => toast('Pinch to zoom in on the board'), 2600);
+  }
 }
 
 function endGame(won) {
@@ -399,14 +406,54 @@ canvas.addEventListener('pointermove', (e) => {
   refreshHover();
 });
 canvas.addEventListener('pointerleave', () => { if (!touch) { hoverCell = null; refreshHover(); } });
+// Touch: pinch to zoom, drag to pan once zoomed in (the ground stays under the finger).
+const touches = new Map();
+let pinch = null, panFrom = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse' && !touch) { touch = true; document.body.classList.add('touch'); }
   if (e.pointerType === 'mouse' && touch) { touch = false; document.body.classList.remove('touch'); }
-  down = { x: e.clientX, y: e.clientY, id: e.pointerId, button: e.button };
+  if (e.pointerType !== 'mouse') {
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ }
+    if (touches.size === 2 && screen === 'hud') {
+      const [a, b] = [...touches.values()];
+      pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: world.zoom };
+      if (down) down.multi = true;
+      panFrom = null;
+      return;
+    }
+  }
+  down = { x: e.clientX, y: e.clientY, id: e.pointerId, button: e.button, multi: touches.size > 1 };
+  panFrom = null;
 });
+canvas.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId) || screen !== 'hud') return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && touches.size >= 2) {
+    const [a, b] = [...touches.values()];
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const before = world.groundAt(mx, my);
+    world.setView(pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0);
+    world.updateCamera(0);
+    const after = world.groundAt(mx, my);
+    if (before && after) { world.setView(world.zoom, world.pan.x + before.x - after.x, world.pan.z + before.z - after.z); world.updateCamera(0); }
+    return;
+  }
+  if (down && e.pointerId === down.id && world.zoom > 1.02 && (panFrom || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14)) {
+    const g = world.groundAt(e.clientX, e.clientY);
+    if (!g) return;
+    if (!panFrom) { panFrom = g; return; }
+    world.setView(world.zoom, world.pan.x + panFrom.x - g.x, world.pan.z + panFrom.z - g.z);
+    world.updateCamera(0);
+    down.moved = true;
+  }
+});
+const liftTouch = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (!touches.size) panFrom = null; };
+canvas.addEventListener('pointercancel', (e) => { liftTouch(e); if (down && e.pointerId === down.id) down = null; });
 canvas.addEventListener('pointerup', (e) => {
+  liftTouch(e);
   if (!down || e.pointerId !== down.id) return;
-  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14;
+  const moved = down.moved || down.multi || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14;
   const btn = down.button;
   down = null;
   if (moved || screen !== 'hud' || phase !== 'play') return;
@@ -530,7 +577,8 @@ function renderSettings() {
   $('#set-list').innerHTML = `
     <button data-k="sound">Sound ${on(s.sound)}</button>
     <button data-k="music">Music ${on(s.music)}</button>
-    <button data-k="vibrate">Vibration ${on(s.vibrate)}</button>
+    ${canVibrate ? `<button data-k="vibrate">Vibration ${on(s.vibrate)}</button>` : ''}
+    ${settingsRows().map(([k, l, v]) => `<button data-k="${k}">${l} ${on(v)}</button>`).join('')}
     <button data-k="quality">Graphics <b>${quality.mode}</b></button>
     <button data-k="reset" class="danger">Reset progress</button>`;
 }
@@ -538,6 +586,7 @@ $('#set-list').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const k = b.dataset.k, s = Save.data.settings;
+  if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
   else if (k === 'reset') { if (confirm('Reset stars, unlocked maps and totals?')) { Save.reset(); toast('Progress reset'); } }
   else s[k] = !s[k];
@@ -576,6 +625,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!quality.pace(now, screen === 'paused' ? 10 : screen === 'hud' ? 0 : quality.menuFps)) return;
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   quality.sample();

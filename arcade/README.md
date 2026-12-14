@@ -38,6 +38,22 @@ Useful URL flags:
 
 The service worker only runs on the built site (`npm run build`, then `npm run preview`), never in `npm run dev`. `vite.config.js` writes `dist/sw.js` from `src/pwa/sw.js` with the list of built files.
 
+## On phones
+
+Every game is built for touch on iPhone and Android, upright or sideways, and keeps clear of notches and the home bar.
+
+- **Keep screen on:** the screen doesn't dim while you play; menus and pause let it sleep again.
+- **Full screen:** on Android, starting a game hides the browser bars. On iPhone, add the Arcade to the home screen for the same effect.
+- **Vibration** (Android): short buzzes for hits, misses and blasts, including on-beat taps in Pulse.
+- **Skyline Rush:** Steering (Gentle, Normal, Quick), a Boost button on the left or right, and tilt steering that resets to how you hold the phone at the start of each run.
+- **Fuse:** the Bomb button can sit on the left.
+- **Glowguard:** pinch to zoom in on the board and drag with one finger to look around.
+- **Pulse:** a reminder to calibrate timing for wireless headphones.
+
+Each one can be turned off in the game's Settings. On phones, each game makes a first guess at its quality level from the graphics chip and memory, caps screen sharpness, runs menus at 30 frames a second, and draws only the gallery portals you are near, to save battery and heat.
+
+Options for `tests/mobile.cjs`: `PAGES=pulse,guard` limits the pages, `PROFILES=iphone15-land` limits the phones, and `STRICT=1` fails on any finding. Results go to `report.md` beside the screenshots.
+
 ## Tests
 
 With the dev server (or `npm run preview`) running, from `arcade/`:
@@ -51,6 +67,7 @@ node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no 
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
 node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier
+node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 15 (portrait, sideways, notch), budget Android
 ```
 
 Against the built site (`npm run build && npm run preview`):

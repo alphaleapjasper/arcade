@@ -1,5 +1,6 @@
 // Fuse sound: the battle music loop and effects (ElevenLabs), plus synthesized countdown, alarm
 // and shield blips.
+import { buzz } from '../shared/mobile.js';
 import { audio, MusicPlayer } from '../shared/audio.js';
 
 const FILES = ['boom', 'place', 'pickup', 'ko', 'win', 'crate'];
@@ -34,7 +35,7 @@ export function sfx(name, { volume = 1, rate = 1 } = {}) {
 }
 
 export function vibrate(ms) {
-  if (prefs.vibrate && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms);
+  if (prefs.vibrate) buzz(ms);
 }
 
 export function playMusic() { music.play('fuse', 'music/fuse.mp3', null, LOOP.end, LOOP.start); }

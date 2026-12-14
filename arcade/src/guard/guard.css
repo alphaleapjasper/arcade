@@ -1,6 +1,6 @@
 /* Glowguard UI: a resource bar on top, the tower dock at the bottom, a panel for the chosen tower. */
 body.guard { background: #071226; }
-.logo { margin: 0; font-weight: 700; letter-spacing: .06em; line-height: .92; text-align: center; font-size: clamp(60px, 17vw, 128px);
+.logo { margin: 0; font-weight: 700; letter-spacing: .06em; line-height: .92; text-align: center; font-size: clamp(40px, min(13vw, 24vh), 128px);
   background: linear-gradient(180deg, #fff 0%, #bff8ff 38%, #29e7ff 58%, #3dffb8 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 20px rgba(41, 231, 255, .5)) drop-shadow(0 5px 0 rgba(2, 10, 30, .85)); }
 .logo.small { font-size: 36px; }
@@ -146,7 +146,7 @@ body.touch .tw .key { display: none; }
   .next-btn { order: 0; height: 46px; flex-direction: row; gap: 10px; align-self: center; min-width: 200px; border-radius: 14px; }
   .bar-towers { justify-content: space-between; }
   .tw { flex: 1; width: auto; height: 64px; }
-  .tw .nm { font-size: 11px; }
+  .tw .nm { font-size: 12px; }
   .res > span { padding: 5px 9px; font-size: 13px; } .res b { font-size: 16px; }
   .res { flex-direction: column; gap: 4px; align-items: flex-start; }
   .wave b { font-size: 17px; }

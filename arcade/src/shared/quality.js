@@ -5,12 +5,37 @@ import { load, save } from './store.js';
 
 const prefs = load('quality', { mode: 'auto' });   // 'auto' | 'high' | 'low'
 
+// The GPU's name, read once (and cached per browser) to spot phones with weak graphics.
+function gpuName() {
+  const key = 'arcade.gpu';
+  try { const c = sessionStorage.getItem(key); if (c != null) return c; } catch { /* private mode */ }
+  let name = '';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch { /* no WebGL */ }
+  try { sessionStorage.setItem(key, name); } catch { /* ignore */ }
+  return name;
+}
+// Older and budget mobile GPUs: Mali-4xx/T-series/G31-G72, Adreno 3xx-5xx and 6xx below 640, PowerVR.
+const WEAK_GPU = /Mali-(4|T|G3\d|G5[0-2]|G7[0-2]\b)|Adreno \(TM\) ([345]\d\d|6[0-3]\d)\b|PowerVR/i;
+
+export const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const mobileUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1100);
+
 function guess() {
-  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1100);
   const cores = navigator.hardwareConcurrency || 4;
-  if (!mobile && cores >= 8) return 2;
-  if (mobile && cores < 6) return 1;
-  return mobile ? 1 : 2;
+  if (!mobileUA) return 2;
+  // phones and tablets never start on high: heat and battery matter more than the last bit of shine
+  const mem = navigator.deviceMemory || 4;
+  // (Safari reports a fixed small core count, so the core check is for Android only)
+  const android = /Android/i.test(navigator.userAgent);
+  if (WEAK_GPU.test(gpuName()) || mem <= 3 || (android && cores < 6)) return 0;
+  return 1;
 }
 
 function forced() {
@@ -30,7 +55,9 @@ export const quality = {
 
   pixelRatio() {
     const dpr = window.devicePixelRatio || 1;
-    return Math.max(0.5, Math.min(dpr, [1.25, 1.75, 2][this.tier]) * this.scale);
+    // phones get a lower ceiling: their screens are small and pixels cost heat
+    const caps = mobileUA ? [1.15, 1.5, 2] : [1.25, 1.75, 2];
+    return Math.max(0.5, Math.min(dpr, caps[this.tier]) * this.scale);
   },
 
   /** Max MSAA samples for the tier (0 on low, where SMAA alone does the edges). */
@@ -55,7 +82,25 @@ export const quality = {
   // compiles, decoding) and single long stalls (tab switches) are ignored. A tier forced in the
   // URL never adapts.
   _acc: 0, _n: 0, _drops: 0, _warm: 2, _slow: 0,
+
+  /** Frame rate for menus and title screens: 30 on touch devices (battery, heat), full elsewhere. */
+  menuFps: coarse ? 30 : 0,
+  /**
+   * Frame pacing: call first thing in a frame with the wanted rate (0 = every frame). Returns
+   * false when this frame should be skipped. Paced frames are not counted by sample(), so a
+   * menu running at 30 fps on purpose never lowers the quality.
+   */
+  pace(now, fps = 0) {
+    if (!fps) { this._idle = false; return true; }
+    if (!this._idle) { this._idle = true; this._paceT = 0; }
+    this._last = 0; this._acc = 0; this._n = 0;
+    if (now - this._paceT < 1000 / fps - 3) return false;
+    this._paceT = now;
+    return true;
+  },
+
   sample() {
+    if (this._idle) return;
     // Real elapsed time: pages clamp their own dt for animation, which would hide slowness.
     const now = performance.now(), dt = this._last ? (now - this._last) / 1000 : 0;
     this._last = now;
