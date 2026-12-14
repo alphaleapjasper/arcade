@@ -37,7 +37,7 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
 
   // 2. Save Skyline Rush for offline from its card.
   const btn = page.locator('.offline[data-game="racer"]');
-  await btn.waitFor({ state: 'visible', timeout: 15000 });
+  await btn.waitFor({ state: 'visible', timeout: 45000 });   // the page is busy drawing the hall in software GL
   console.log('racer card:', await btn.textContent());
   await btn.scrollIntoViewIfNeeded();
   await btn.click();

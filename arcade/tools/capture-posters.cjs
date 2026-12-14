@@ -52,6 +52,7 @@ const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !
       setup: async (page) => {
         await page.evaluate(() => window.chargeStart(45));
         await page.waitForFunction(() => window.chargeState().screen === 'game' && !window.chargeState().modal, null, { timeout: 30000 }).catch(() => {});
+        await page.waitForTimeout(6000);   // let the backdrop finish crossfading into the level's zone
         await page.evaluate(() => { const { board } = window.chargeDebug(); const i = board.bestMove(); if (i >= 0) window.chargeTap(i); });
       }, wait: 900,
     });

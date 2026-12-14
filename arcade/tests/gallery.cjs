@@ -29,7 +29,7 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
       await page.goto(base);
       await page.waitForFunction(() => window.gallery, null, { timeout: 30000 });
       await page.click(`.portal-label a[href="${id}/"]`);
-      await page.waitForURL(new RegExp(`/${id}/`), { timeout: 15000 });
+      await page.waitForURL(new RegExp(`/${id}/`), { timeout: 15000, waitUntil: "commit" });   // the URL is the check; the game may still be loading
       console.log(`${name}: Play ${id} opened ${new URL(page.url()).pathname}`);
     }
     if (errors.length) fail(`${name}: console errors:\n  ${errors.join('\n  ')}`);

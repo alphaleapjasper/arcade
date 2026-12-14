@@ -7,6 +7,7 @@ import { quality } from '../shared/quality.js';
 import { load, save } from '../shared/store.js';
 import { GAMES } from './games.js';
 import { SCENES } from './portals.js';
+import { buildRoom } from './room.js';
 
 const $ = (s) => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,39 +23,6 @@ const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 const post = makeComposer(renderer, scene, camera, { bloom: { intensity: 1.25, threshold: 0.72, radius: 0.75 }, vignette: 0.6, noise: 0.045 });
 const TIME = { value: 0 };
 
-// sky
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(90, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { uTime: TIME },
-  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float uTime; varying vec3 vP;
-    void main(){
-      vec3 d = normalize(vP);
-      float y = d.y;
-      vec3 c = mix(vec3(0.05, 0.02, 0.12), vec3(0.012, 0.008, 0.04), smoothstep(-0.05, 0.6, y));
-      c += vec3(0.45, 0.12, 0.6) * exp(-abs(y - 0.02) * 14.0) * 0.35;
-      c += vec3(0.1, 0.4, 0.6) * exp(-abs(y - 0.08) * 6.0) * 0.08 * (0.6 + 0.4 * sin(d.x * 3.0 + uTime * 0.2));
-      gl_FragColor = vec4(c, 1.0);
-    }`,
-})));
-
-// stars and drifting dust
-{
-  const N = 700, p = new Float32Array(N * 3), s = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 0.9 + 0.1 - 0.05);
-    p.set([Math.sin(ph) * Math.cos(th) * 80, Math.cos(ph) * 80, Math.sin(ph) * Math.sin(th) * 80 - 10], i * 3);
-    s[i] = Math.random();
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  g.setAttribute('aS', new THREE.BufferAttribute(s, 1));
-  scene.add(new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { uTime: TIME, px: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    vertexShader: 'attribute float aS; uniform float uTime, px; varying float vA; void main(){ vA = 0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * (0.6 + aS * 2.0) + aS * 40.0)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = (1.0 + aS * 2.2) * px; }',
-    fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(vec3(0.8, 0.85, 1.0) * vA * (1.0 - smoothstep(0.2, 0.5, d)), 1.0); }',
-  })));
-}
 const dust = (() => {
   const N = 220, p = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) p.set([(Math.random() - 0.5) * 24, Math.random() * 9, (Math.random() - 0.5) * 14], i * 3);
@@ -74,41 +42,6 @@ const dust = (() => {
   scene.add(m);
   return m;
 })();
-
-// floor: a fading neon grid with pools of light under the portals
-const floorU = {
-  uTime: TIME, uP: { value: GAMES.map(() => new THREE.Vector3()) },
-  uC: { value: GAMES.map(() => new THREE.Color()) }, uK: { value: GAMES.map(() => 0) },
-};
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 60), new THREE.ShaderMaterial({
-  uniforms: floorU,
-  vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragmentShader: `uniform float uTime; uniform vec3 uP[${GAMES.length}]; uniform vec3 uC[${GAMES.length}]; uniform float uK[${GAMES.length}]; varying vec3 vW;
-    void main(){
-      vec2 g = abs(fract(vW.xz * 0.5) - 0.5) / fwidth(vW.xz * 0.5);
-      float line = 1.0 - min(min(g.x, g.y), 1.0);
-      float fade = exp(-length(vW.xz - vec2(0.0, 2.0)) * 0.09);
-      vec3 c = vec3(0.012, 0.006, 0.03) + vec3(0.35, 0.18, 0.9) * line * fade * 0.55;
-      for (int i = 0; i < ${GAMES.length}; i++) {
-        vec2 d = (vW.xz - uP[i].xz) * vec2(0.55, 0.8);
-        float pool = exp(-dot(d, d) * 0.9) * uK[i];
-        c += uC[i] * pool * (0.6 + line * 1.4);
-      }
-      gl_FragColor = vec4(c, 1.0);
-    }`,
-}));
-floor.rotation.x = -Math.PI / 2;
-scene.add(floor);
-
-// slow floating shapes in the distance
-const shapes = [];
-[[new THREE.IcosahedronGeometry(1.4, 0), -9, 6, -12, '#ff3df2'], [new THREE.TorusKnotGeometry(1, 0.28, 90, 10), 10, 5.5, -14, '#29e7ff'],
-  [new THREE.OctahedronGeometry(1.1, 0), -13, 2.5, -8, '#ffcf4d'], [new THREE.TorusGeometry(1.2, 0.08, 8, 60), 12, 1.8, -7, '#ff4d6d']].forEach(([geo, x, y, z, c]) => {
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), wireframe: true, transparent: true, opacity: 0.55 }));
-  m.position.set(x, y, z);
-  scene.add(m);
-  shapes.push(m);
-});
 
 // ------------------------------------------------------------------ portals
 function roundedRect(w, h, r) {
@@ -153,7 +86,7 @@ const portals = GAMES.map((game, k) => {
   }));
   screen.userData.id = game.id;
   group.add(screen);
-  const frameMat = new THREE.MeshPhysicalMaterial({ color: '#17112c', metalness: 0.7, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.15 });
+  const frameMat = new THREE.MeshPhysicalMaterial({ color: '#2a2040', metalness: 0.9, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.6, iridescence: quality.tier >= 2 ? 0.25 : 0 });
   const neonMat = new THREE.ShaderMaterial({
     uniforms: { uA: { value: A }, uB: { value: B }, uTime: TIME, uHover: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -167,13 +100,16 @@ const portals = GAMES.map((game, k) => {
   return { game, group, rt, screen, frameMat, neonMat, A, B, light, hover: 0, mini: null, w: 3, h: 4, frame: null, neon: null, index: k };
 });
 
+const room = buildRoom({ renderer, scene, TIME, portals, tier: quality.tier });
+const floorU = room.floorU;
+
 function buildFrame(p) {
   if (p.frame) { p.group.remove(p.frame, p.neon); p.frame.geometry.dispose(); p.neon.geometry.dispose(); }
   const { w, h } = p;
   const outer = roundedRect(w + 0.34, h + 0.34, 0.42);
   outer.holes.push(roundedRect(w - 0.02, h - 0.02, 0.22));
-  const fg = new THREE.ExtrudeGeometry(outer, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 3, curveSegments: 16 });
-  fg.translate(0, 0, -0.16);
+  const fg = new THREE.ExtrudeGeometry(outer, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 5, curveSegments: 20 });
+  fg.translate(0, 0, -0.26);
   p.frame = new THREE.Mesh(fg, p.frameMat);
   const pts = roundedRect(w + 0.17, h + 0.17, 0.33).getPoints(24).map((v) => new THREE.Vector3(v.x, v.y, 0.1));
   const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.1);
@@ -205,9 +141,8 @@ function layout() {
     if (portrait) p.group.position.set(0, 0.45 + ph / 2 + (n - 1 - k) * (ph + gap), 0);
     else p.group.position.set((k - (n - 1) / 2) * (pw + gap), 0.45 + ph / 2, 0);
     buildFrame(p);
-    floorU.uP.value[k].copy(p.group.position);
-    floorU.uC.value[k].copy(p.A).lerp(p.B, 0.5);
   });
+  room.layout(view);
   // Frame every portal, leaving the top of the screen for the title.
   const bw = portrait ? pw + 0.6 : n * pw + (n - 1) * gap + 0.8;
   const bh = portrait ? n * ph + (n - 1) * gap + 0.6 : ph + 0.6;
@@ -363,9 +298,8 @@ function frame(now) {
     p.screen.material.uniforms.uHover.value = p.hover;
     p.neonMat.uniforms.uHover.value = p.hover;
     p.light.intensity = 5 + p.hover * 8;
-    floorU.uK.value[p.index] = 0.55 + p.hover * 0.6;
   }
-  shapes.forEach((m, i) => { m.rotation.x += dt * (0.1 + i * 0.03); m.rotation.y += dt * (0.15 + i * 0.02); m.position.y += Math.sin(TIME.value * 0.5 + i) * dt * 0.15; });
+  room.update(dt, TIME.value);
   updateMusic();
   // the portals' live scenes: every frame on fast machines, every other frame on slow ones
   const every = quality.tier >= 2 ? 1 : 2;
