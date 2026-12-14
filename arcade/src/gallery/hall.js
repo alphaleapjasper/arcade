@@ -132,6 +132,35 @@ function safeInsets() {
 let view = { portrait: false };
 const camBase = new THREE.Vector3(), lookBase = new THREE.Vector3();
 
+// Phones (the lobby, see lobby.js): the portals stand in a row and the camera frames one at a time,
+// between the header and the game's card, sliding along as you swipe.
+const lobby = window.lobby?.on ? window.lobby : null;
+let step = 0;
+function layoutLobby(W, H, portrait) {
+  const n = portals.length;
+  const pw = portrait ? 3.3 : 4.0, ph = portrait ? 3.9 : 2.8, gap = portrait ? 0.9 : 1.1;
+  step = pw + gap;
+  portals.forEach((p, k) => {
+    p.w = pw; p.h = ph;
+    p.group.position.set((k - (n - 1) / 2) * step, 0.45 + ph / 2, 0);
+    buildFrame(p);
+  });
+  room.layout({ portrait: false });
+  // the free band: below the header (and the Continue card), above the game's card
+  const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+  const cont = r('#continue'), headB = Math.max(r('.lobby-top')?.bottom || 0, cont && cont.height ? cont.bottom : 0);
+  const cardT = r('#l-kind')?.top ?? H * 0.62;
+  const top = Math.min(0.4, (headB + 10) / H), bottom = Math.min(0.55, Math.max(0.08, (H - cardT + 4) / H));
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const fy = Math.max(0.2, 1 - top - bottom);
+  const d = Math.max((ph / 2 + 0.3) / (tv * fy), (pw / 2 + 0.35) / (tv * camera.aspect));
+  // the camera looks straight ahead, so the portal's centre lands exactly in the middle of the band
+  const cy = 0.45 + ph / 2 - 0.12, centreNdc = 1 - 2 * (top + fy / 2);
+  camBase.set(0, cy - centreNdc * d * tv, d);
+  lookBase.set(0, camBase.y, 0);
+  return d;
+}
+
 function layout() {
   const W = window.innerWidth, H = window.innerHeight;
   post.setSize(W, H);
@@ -141,6 +170,7 @@ function layout() {
   camera.aspect = aspect;
   camera.fov = portrait ? 50 : 40;
   camera.updateProjectionMatrix();
+  if (lobby) { sizeTargets(H, layoutLobby(W, H, portrait)); return; }
   const n = portals.length;
   // in portrait the portals stack, so with more of them each one gets shorter (and so wider on screen)
   const pw = portrait ? 3.3 : 3.1, ph = portrait ? (n > 4 ? 1.88 : n > 3 ? 2.3 : n > 2 ? 2.7 : 3.35) : 4.3, gap = portrait ? (n > 4 ? 0.46 : n > 3 ? 0.42 : n > 2 ? 0.5 : 0.75) : 0.9;
@@ -181,7 +211,11 @@ function layout() {
     if (y >= tagBottom - 0.003 || top > 0.4) break;
     top += tagBottom - y;
   }
-  // portal render targets: the screen's size in pixels (capped)
+  sizeTargets(H, d);
+}
+// portal render targets: the screen's size in pixels (capped)
+function sizeTargets(H, d) {
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   const pxPerUnit = H / (2 * d * tv) * Math.min(window.devicePixelRatio || 1, quality.tier >= 2 ? 1.5 : 1);
   for (const p of portals) {
     const rw = Math.max(64, Math.min(900, Math.round(p.w * pxPerUnit))), rh = Math.max(64, Math.min(1100, Math.round(p.h * pxPerUnit)));
@@ -266,7 +300,13 @@ canvas.addEventListener('pointermove', (e) => {
   }
 });
 canvas.addEventListener('pointerleave', () => { hovered = null; target.set(0, 0); });
-canvas.addEventListener('click', (e) => { const p = pick(e.clientX, e.clientY); if (p) go(p); });
+canvas.addEventListener('click', (e) => {
+  if (lobby?.dragged) return;
+  const p = pick(e.clientX, e.clientY);
+  if (!p) return;
+  if (lobby && p.index !== lobby.index) lobby.select(p.index);   // a side portal: bring it to the middle
+  else go(p);
+});
 window.addEventListener('deviceorientation', (e) => {
   if (e.gamma == null || pointerType === 'mouse') return;
   target.set(Math.max(-1, Math.min(1, e.gamma / 30)), Math.max(-1, Math.min(1, (e.beta - 45) / 40)));
@@ -282,7 +322,9 @@ window.addEventListener('pointerdown', () => { audio.unlock(); gestured = true; 
 window.addEventListener('keydown', () => { audio.unlock(); gestured = true; });
 let playing = null;
 function updateMusic() {
-  const want = prefs.sound && gestured && !flying ? (hovered || labelHover || focused) : null;
+  // phones: the game in the middle plays its music once the carousel settles
+  const here = lobby ? (lobby.dragging ? playing : portals[lobby.index]) : hovered || labelHover || focused;
+  const want = prefs.sound && gestured && !flying ? here : null;
   if (want === playing) return;
   if (playing?.mini) playing.mini.playMusic(false);
   playing = want;
@@ -316,7 +358,7 @@ function frame(now) {
   frameN++;
   TIME.value += dt;
   quality.sample(dt);
-  const active = hovered || labelHover || focused;
+  const active = lobby ? (flying ? flying.p : portals[lobby.index]) : hovered || labelHover || focused;
   // parallax
   look.x += ((reduced ? 0 : target.x) - look.x) * Math.min(1, dt * 3);
   look.y += ((reduced ? 0 : target.y) - look.y) * Math.min(1, dt * 3);
@@ -329,6 +371,10 @@ function frame(now) {
     camera.position.lerpVectors(f.from, end, k);
     camera.lookAt(new THREE.Vector3().lerpVectors(f.look, p.group.position, k));
     if (f.t >= 1 && !f.done) { f.done = true; location.href = p.game.href; }
+  } else if (lobby) {
+    const ox = (lobby.offset - (portals.length - 1) / 2) * step;
+    camera.position.set(ox + look.x * 0.3, camBase.y - look.y * 0.2, camBase.z);
+    camera.lookAt(ox + look.x * 0.08, lookBase.y - look.y * 0.05, 0);
   } else {
     camera.position.set(camBase.x + look.x * 0.7, camBase.y - look.y * 0.35 - scrollK * 1.2, camBase.z);
     camera.lookAt(lookBase.x + look.x * 0.15, lookBase.y - look.y * 0.1 - scrollK * 0.6, 0);
@@ -338,7 +384,8 @@ function frame(now) {
     p.hover += ((on ? 1 : 0) - p.hover) * Math.min(1, dt * 7);
     const s = 1 + p.hover * 0.035;
     p.group.scale.setScalar(s);
-    p.group.rotation.y = -look.x * 0.06 * (view.portrait ? 0.5 : 1) + (view.portrait ? 0 : (p.index - (portals.length - 1) / 2) * -0.12);
+    if (lobby) p.group.rotation.y = Math.max(-1, Math.min(1, p.index - lobby.offset)) * -0.5;   // side portals turn in
+    else p.group.rotation.y = -look.x * 0.06 * (view.portrait ? 0.5 : 1) + (view.portrait ? 0 : (p.index - (portals.length - 1) / 2) * -0.12);
     p.screen.material.uniforms.uHover.value = p.hover;
     p.neonMat.uniforms.uHover.value = p.hover;
     p.light.intensity = 5 + p.hover * 8;
@@ -352,7 +399,12 @@ function frame(now) {
   for (const p of portals) {
     if (!p.mini) continue;
     p.accum = (p.accum || 0) + dt;
-    if (p !== active && (away || (turn ? !turn.has(p.index) : (frameN + p.index) % every !== 0))) continue;
+    if (lobby) {
+      // phones' lobby: the middle portal every frame, its neighbours on alternate frames, the rest
+      // (off screen) not at all
+      const off = Math.abs(p.index - lobby.offset);
+      if (p !== active && (off > 1.6 || (frameN + p.index) % 2 !== 0)) continue;
+    } else if (p !== active && (away || (turn ? !turn.has(p.index) : (frameN + p.index) % every !== 0))) continue;
     p.mini.update(p.accum);
     p.accum = 0;
     renderer.setRenderTarget(p.rt);
@@ -361,7 +413,7 @@ function frame(now) {
     p.screen.material.uniforms.uReady.value = Math.min(1, p.screen.material.uniforms.uReady.value + 0.06);
   }
   renderer.setRenderTarget(null);
-  placeLabels();
+  if (!lobby) placeLabels();
   // the labels belong to the hall: fade them out as the page scrolls over it
   const lk = Math.max(0, 1 - scrollK * 3);
   labelsEl.style.opacity = lk;
