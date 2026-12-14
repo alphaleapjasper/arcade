@@ -58,7 +58,7 @@ export function click(kind = 'tap') {
 export function haptic(p = 'tap') { if (cfg.haptics()) buzz(p); }
 
 // ------------------------------------------------------------------ press feedback on everything
-const PRESSABLE = '.g-btn, .g-icon, .g-chip, .g-row, .g-tap';
+const PRESSABLE = '.g-btn, .g-icon, .g-chip, .g-row, .g-tap, .g-kit .btn, .g-kit .icon-btn';
 let pressed = null;
 function release() { if (pressed) pressed.classList.remove('is-pressed'); pressed = null; }
 addEventListener('pointerdown', (e) => {
@@ -67,7 +67,7 @@ addEventListener('pointerdown', (e) => {
   release();
   pressed = el;
   el.classList.add('is-pressed');
-  click(el.classList.contains('primary') ? 'primary' : el.getAttribute('role') === 'switch' ? 'toggle' : el.dataset.icon === 'back' ? 'back' : 'tap');
+  click(el.classList.contains('primary') || el.classList.contains('go') ? 'primary' : el.getAttribute('role') === 'switch' ? 'toggle' : el.dataset.icon === 'back' ? 'back' : 'tap');
   haptic('tap');
 }, { capture: true, passive: true });
 addEventListener('pointerup', release, { capture: true, passive: true });

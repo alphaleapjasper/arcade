@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://alphaleapjasper.github.io/arcade/og/guard.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071226'/%3E%3Cpath d='M32 8 52 18v14c0 12-9 20-20 24C21 52 12 44 12 32V18z' fill='none' stroke='%2329e7ff' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M32 22 40 32 32 44 24 32z' fill='%233dffb8'/%3E%3C/svg%3E">
 </head>
-<body class="guard">
+<body class="guard g-kit">
   <canvas class="stage" id="stage" aria-label="Glowguard game view"></canvas>
 
   <div class="loader" id="loader">
@@ -36,22 +36,22 @@
     <p>Loading…</p>
   </div>
 
-  <a class="back-link" id="back" href="../">‹ Arcade</a>
+  <a class="back-link g-icon" id="back" href="../" aria-label="Back to the Arcade" data-icon="back"></a>
 
-  <section class="screen title hidden" id="title">
-    <h1 class="logo">GLOWGUARD</h1>
-    <p class="tag">Build towers. Hold the line. Keep the core alight.</p>
-    <button class="btn go big" id="start">Tap to start</button>
+  <section class="screen g-screen title hidden" id="title">
+    <h1 class="logo g-rise">GLOWGUARD</h1>
+    <p class="tag g-rise">Build towers. Hold the line. Keep the core alight.</p>
+    <button class="g-btn primary xl breathe g-rise" id="start" data-icon="play">Play</button>
     <p class="tiny" id="title-help">Pick a tower, then tap a pad to build it</p>
   </section>
 
-  <section class="screen maps hidden" id="maps">
+  <section class="screen g-screen maps hidden" id="maps">
     <div class="top-row">
-      <span class="record" id="record"></span>
-      <button class="icon-btn" id="open-settings" aria-label="Settings">⚙</button>
+      <span class="record g-counter" id="record"></span>
+      <button class="g-icon" id="open-settings" aria-label="Settings" data-icon="settings"></button>
     </div>
-    <div class="panel">
-      <h3>Choose a map</h3>
+    <div class="panel g-panel g-rise">
+      <p class="g-label">Choose a map</p>
       <div class="map-list" id="map-list"></div>
     </div>
   </section>
@@ -60,7 +60,7 @@
     <div class="hud-top">
       <div class="res"><span class="lives" title="Core lives">♥ <b id="lives">20</b></span><span class="gold" title="Gold">◆ <b id="gold">0</b></span></div>
       <div class="wave"><b id="wave">Wave 0/15</b><span id="wave-sub"></span></div>
-      <div class="ctl"><button class="icon-btn" id="speed" aria-label="Game speed">1×</button><button class="icon-btn" id="pause" aria-label="Pause">❚❚</button></div>
+      <div class="ctl"><button class="g-icon speed" id="speed" aria-label="Game speed">1×</button><button class="g-icon" id="pause" aria-label="Pause" data-icon="pause"></button></div>
     </div>
     <div class="floats" id="floats"></div>
     <div class="pops" id="pops"></div>
@@ -80,33 +80,37 @@
     </div>
   </section>
 
-  <section class="screen paused hidden" id="paused">
-    <h2>Paused</h2>
-    <button class="btn go big" id="resume">Resume</button>
-    <button class="btn" id="restart">Restart map</button>
-    <button class="btn" id="quit">Maps</button>
-  </section>
-
-  <section class="screen over hidden" id="over">
-    <h2 class="result" id="o-title">VICTORY</h2>
-    <div class="stars big" id="o-stars"></div>
-    <p class="sub" id="o-sub"></p>
-    <div class="stats" id="o-stats"></div>
-    <div class="row">
-      <button class="btn" id="o-maps">Maps</button>
-      <button class="btn" id="o-retry">Play again</button>
-      <button class="btn go" id="o-next">Next map</button>
+  <section class="screen g-screen g-scrim paused hidden" id="paused">
+    <div class="g-card g-panel">
+      <h2 class="g-title">Paused</h2>
+      <button class="g-btn primary xl" id="resume" data-icon="play">Resume</button>
+      <button class="g-btn" id="restart" data-icon="restart">Restart map</button>
+      <button class="g-btn ghost" id="quit" data-icon="home">Maps</button>
     </div>
-    <button class="btn ghost" id="o-share">Share result</button>
   </section>
 
-  <section class="screen settings hidden" id="settings">
-    <h2>Settings</h2>
-    <div class="list" id="set-list"></div>
-    <button class="btn go" id="close-settings">Done</button>
+  <section class="screen g-screen g-scrim over hidden" id="over">
+    <div class="g-card g-panel over-card">
+      <h2 class="result" id="o-title">VICTORY</h2>
+      <div class="stars big" id="o-stars"></div>
+      <p class="sub" id="o-sub"></p>
+      <div class="g-stats" id="o-stats"></div>
+      <button class="g-btn primary xl" id="o-next" data-icon="next">Next map</button>
+      <button class="g-btn" id="o-retry" data-icon="restart">Play again</button>
+      <div class="row">
+        <button class="g-btn" id="o-maps" data-icon="games">Maps</button>
+        <button class="g-icon" id="o-share" aria-label="Share result" data-icon="share"></button>
+      </div>
+    </div>
   </section>
 
-  <div class="toast" id="toast" role="status"></div>
+  <section class="screen g-screen g-scrim g-sheet-wrap settings hidden" id="settings">
+    <div class="g-sheet g-panel" role="dialog" aria-label="Settings">
+      <h2 class="g-title">Settings</h2>
+      <div class="list" id="set-list"></div>
+      <button class="g-btn primary" id="close-settings" data-icon="check">Done</button>
+    </div>
+  </section>
 
   <script type="module" src="../src/guard/main.js"></script>
 </body>

@@ -7,6 +7,8 @@
 //   ?simclock=<rate>                    run on a simulated clock without audio, rate x real time
 import { setPlaying, settingsRows, toggleSetting, canVibrate, buzz } from '../shared/mobile.js';
 import '../shared/base.css';
+import * as ui from '../shared/ui.js';
+import { played } from '../shared/resume.js';
 import './pulse.css';
 import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
@@ -27,6 +29,8 @@ const DIFFS = ['easy', 'normal', 'hard'];
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, KeyS: 0, KeyL: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
 
 const settings = load('pulse.settings', { speed: 5, music: 0.85, sfx: 0.8, inputOffset: 0, hitSounds: true, earlyLate: true, vibrate: true });
+ui.configure({ haptics: () => settings.vibrate !== false });
+ui.hydrateIcons();
 const bests = load('pulse.best', {});
 const prefs = load('pulse.prefs', { song: 0, diff: 'normal', played: 0 });
 
@@ -69,6 +73,7 @@ function setScreen(name) {
   show('pause', name === 'paused');
   show('results', name === 'results');
   show('back', name === 'title' || name === 'select');
+  ui.screenChanged();
 }
 
 function applyVolumes() {
@@ -96,7 +101,7 @@ async function boot() {
     diff = DIFFS.includes(params.get('diff')) ? params.get('diff') : 'normal';
     selectSong(songIndex, false);
     if (SIM) { startPlay(); }
-    else { setScreen('title'); $('start').textContent = 'Tap to play'; $('start').onclick = () => { unlock(); startPlay(); }; }
+    else { setScreen('title'); $('start').lastChild.textContent = 'Play now'; $('start').onclick = () => { unlock(); startPlay(); }; }
     return;
   }
   selectSong(songIndex, false);
@@ -222,6 +227,7 @@ async function startPlay() {
     lag = lags.get(s.id);
   }
   if (run) run.clock.stop();
+  played('pulse', `${s.title} · ${diff[0].toUpperCase() + diff.slice(1)}`);
   const raw = chart.charts[diff].map(([t, l, len]) => [t + lag, l, len]);
   const judge = new Judge(raw, diff, {
     onJudge: (n, kind, part, dt) => onJudge(n, kind, part, dt),
@@ -383,6 +389,19 @@ async function resume() {
   clock.resume();
 }
 $('pause-btn').onclick = pause;
+// The phone's Back gesture goes up one screen: settings → song list → title; in a song it pauses,
+// and on the pause card it resumes.
+ui.navigation({
+  isRoot: () => screen === 'title' || screen === 'loading',
+  back() {
+    if (!$('settings').classList.contains('hidden')) $('close-settings').click();
+    else if (screen === 'calib' || !$('calib').classList.contains('hidden')) $('c-cancel').click();
+    else if (screen === 'select') { stopPreview(); setScreen('title'); }
+    else if (screen === 'play') pause();
+    else if (screen === 'paused') resume();
+    else if (screen === 'results') quitToSelect();
+  },
+});
 $('resume').onclick = resume;
 $('retry').onclick = () => { clock.resume(); startPlay(); };
 $('quit').onclick = () => { clock.resume(); quitToSelect(); };
@@ -419,7 +438,7 @@ function finish() {
   g.textContent = r.grade; g.className = 'grade' + (r.grade === 'F' ? ' F' : '');
   $('r-acc').textContent = r.failed ? 'Life ran out' : `${(r.accuracy * 100).toFixed(2)}% accuracy`;
   $('r-badges').innerHTML = (r.allPerfect ? '<span>ALL PERFECT</span>' : r.fullCombo ? '<span>FULL COMBO</span>' : '') + (isNew ? '<span class="new">NEW BEST</span>' : '');
-  $('r-stars').innerHTML = [0, 1, 2].map((k) => (k < r.stars ? '<b>★</b>' : '★')).join('');
+  $('r-stars').innerHTML = [0, 1, 2].map((k) => (k < r.stars ? '<b class="g-star">★</b>' : '<i>★</i>')).join('');
   for (const k of ['perfect', 'great', 'good', 'miss']) $('r-' + k).textContent = r.counts[k];
   $('r-combo').textContent = r.maxCombo;
   $('r-el').textContent = `${r.early} / ${r.late}`;
@@ -432,7 +451,10 @@ function finish() {
     const k = Math.min(1, (performance.now() - t0) / 1100);
     el.textContent = Math.round(r.score * (1 - (1 - k) ** 3)).toLocaleString();
     if (k < 1) requestAnimationFrame(step);
-    else { g.style.visibility = 'visible'; g.classList.add('stamp'); play('stamp', { volume: 0.8 }); stage.shake = 0.8; }
+    else {
+      g.style.visibility = 'visible'; g.classList.add('stamp'); play('stamp', { volume: 0.8 }); stage.shake = 0.8;
+      ui.popIn($('r-stars').querySelectorAll('b')).then(() => ui.popIn([$('r-retry')], { first: 60 }));
+    }
   };
   step();
   clock.fadeOut(1.5);
@@ -459,24 +481,34 @@ function syncSettings() {
   $('i-music').value = settings.music; $('o-music').textContent = Math.round(settings.music * 100) + '%';
   $('i-sfx').value = settings.sfx; $('o-sfx').textContent = Math.round(settings.sfx * 100) + '%';
   $('i-offset').value = settings.inputOffset; $('o-offset').textContent = fmtOffset(settings.inputOffset);
-  $('t-hits').textContent = 'Hit sounds: ' + (settings.hitSounds ? 'on' : 'off');
-  $('t-el').textContent = 'Early/late: ' + (settings.earlyLate ? 'on' : 'off');
-  $('t-vib').classList.toggle('hidden', !canVibrate);
-  $('t-vib').textContent = 'Vibration: ' + (settings.vibrate ? 'on' : 'off');
-  $('t-mobile').innerHTML = settingsRows().map(([k, l, v]) => `<button class="btn small" data-m="${k}">${l}: ${v ? 'on' : 'off'}</button>`).join('');
-  $('t-quality').textContent = 'Graphics: ' + quality.mode;
+  ui.settingsList($('set-list'), [
+    { head: 'Play' },
+    { k: 'hits', label: 'Hit sounds', on: !!settings.hitSounds },
+    { k: 'el', label: 'Early / late marks', on: !!settings.earlyLate },
+    canVibrate && { k: 'vib', label: 'Vibration', on: !!settings.vibrate },
+    { head: 'Device' },
+    ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
+    { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+  ]);
 }
 function saveSettings() { save('pulse.settings', settings); clock.inputOffset = settings.inputOffset / 1000; applyVolumes(); syncSettings(); }
 $('open-settings').onclick = () => { syncSettings(); show('settings'); };
-$('close-settings').onclick = () => show('settings', false);
+$('close-settings').onclick = () => { show('settings', false); ui.screenChanged(); };
+ui.sheet($('settings'), () => $('close-settings').click());
 for (const [id, key, num] of [['i-speed', 'speed', 1], ['i-music', 'music', 1], ['i-sfx', 'sfx', 1], ['i-offset', 'inputOffset', 1]]) {
   $(id).addEventListener('input', (e) => { settings[key] = num ? parseFloat(e.target.value) : e.target.value; saveSettings(); });
 }
-$('t-hits').onclick = () => { settings.hitSounds = !settings.hitSounds; saveSettings(); };
-$('t-vib').onclick = () => { settings.vibrate = !settings.vibrate; saveSettings(); if (settings.vibrate) buzz('hit'); };
-$('t-mobile').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b && toggleSetting(b.dataset.m)) syncSettings(); };
-$('t-el').onclick = () => { settings.earlyLate = !settings.earlyLate; saveSettings(); };
-$('t-quality').onclick = () => { quality.setMode({ auto: 'high', high: 'low', low: 'auto' }[quality.mode]); syncSettings(); };
+$('set-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-k]');
+  if (!b) return;
+  const k = b.dataset.k;
+  if (toggleSetting(k)) { syncSettings(); return; }
+  if (k === 'hits') settings.hitSounds = !settings.hitSounds;
+  else if (k === 'el') settings.earlyLate = !settings.earlyLate;
+  else if (k === 'vib') { settings.vibrate = !settings.vibrate; if (settings.vibrate) buzz('hit'); }
+  else if (k === 'quality') { quality.setMode({ auto: 'high', high: 'low', low: 'auto' }[quality.mode]); syncSettings(); return; }
+  saveSettings();
+});
 
 // ---------- calibration ----------
 let calib = null;

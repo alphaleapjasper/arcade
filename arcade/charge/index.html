@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://alphaleapjasper.github.io/arcade/og/charge.jpg">
   <link rel="icon" href="icons/piece_1.png">
 </head>
-<body class="charge">
+<body class="charge g-kit">
   <canvas id="stage" class="stage" aria-label="Game board"></canvas>
   <canvas id="fx" class="fx" aria-hidden="true"></canvas>
 
@@ -43,19 +43,19 @@
   </section>
   <header id="map-top" class="map-top hidden">
     <div class="row">
-      <a class="round" href="../" aria-label="Back to the arcade"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <a class="icon-btn" href="../" aria-label="Back to the arcade" data-icon="back"></a>
       <h1 class="wordmark">Charge</h1>
       <div class="pill"><img src="icons/star.png" alt=""><b id="total-stars">0</b></div>
-      <button id="gear" class="round" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></svg></button>
+      <button id="gear" class="icon-btn" aria-label="Settings" data-icon="settings"></button>
     </div>
     <div class="chest-bar"><img src="icons/chest.png" alt="Chest"><div class="meter"><i id="chest-fill"></i></div><b id="chest-count">0/9</b></div>
   </header>
-  <button id="play-next" class="btn go big play-next hidden">Play level 1</button>
+  <button id="play-next" class="btn go big breathe play-next hidden">Play level 1</button>
 
   <!-- Playing a level -->
   <section id="game" class="game hidden" aria-label="Level">
     <div class="hud-top">
-      <button id="leave" class="round" aria-label="Leave level"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="leave" class="icon-btn" aria-label="Leave level" data-icon="pause"></button>
       <div id="moves" class="moves"><b id="moves-left">0</b><span>MOVES</span></div>
       <div id="goals" class="goals"></div>
     </div>
@@ -69,8 +69,7 @@
     </div>
   </section>
 
-  <div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="dim"></div><div id="card" class="card"></div></div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="dim g-scrim"></div><div id="card" class="card g-card"></div></div>
 
   <script type="module" src="../src/charge/main.js"></script>
 </body>

@@ -4,6 +4,8 @@
 //   ?tier=0|1|2     force a graphics tier              ?fps      frame stats overlay
 import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
 import '../shared/base.css';
+import * as ui from '../shared/ui.js';
+import { played } from '../shared/resume.js';
 import './racer.css';
 import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
@@ -47,10 +49,10 @@ function show(name, { keepHud = false } = {}) {
   $('#back').classList.toggle('hidden', !(name === 'title' || name === 'garage'));
   screen = name;
   setPlaying(name === 'hud');
+  ui.screenChanged();
 }
 
-let toastT = 0;
-function toast(msg) { $('#toast').textContent = msg; $('#toast').classList.add('show'); toastT = 2.4; }
+const toast = (msg) => ui.toast(msg);
 
 // ------------------------------------------------------------------ garage
 function renderGarage() {
@@ -93,6 +95,7 @@ function race() {
   zeroTilt();
   world.reset(SEED ?? ((Math.random() * 2 ** 31) | 0));
   show('hud');
+  played('racer', `${SKINS[Save.data.skin].name} · best ${Save.data.best.toLocaleString()}`);
   $('#hud').classList.remove('hidden');
   hudShields();
   counting = true;
@@ -126,17 +129,25 @@ function gameOver(sum) {
   music.duck(3, 0.3);
   const res = Save.finishRun(sum);
   lastSummary = sum;
-  $('#o-score').textContent = sum.score.toLocaleString();
-  $('#o-best').classList.toggle('hidden', !res.best);
+  $('#o-score').textContent = '0';
   $('#o-stats').innerHTML = [
-    [`${sum.dist.toLocaleString()} m`, 'distance'], [sum.near, 'near misses'], [sum.cells, 'cells'],
+    [sum.dist, 'distance', (v) => `${Math.round(v).toLocaleString()} m`], [sum.near, 'near misses'], [sum.cells, 'cells'],
     [sum.jumps, 'jumps'], [sum.smash, 'smashed'], [`x${sum.maxMult}`, 'best combo'],
-  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  ].map(([v, l, f], i) => `<div><b data-v="${v}">${i < 3 ? (f ? f(0) : 0) : v}</b><span>${l}</span></div>`).join('');
   $('#o-done').innerHTML = [
     ...res.completed.map((t) => `<li>✓ ${t}</li>`),
     ...res.unlocked.map((n) => `<li>🔓 New colour: ${n}</li>`),
   ].join('');
-  setTimeout(() => show('over'), 500);
+  setTimeout(() => {
+    show('over');
+    const b = [...$('#o-stats').querySelectorAll('b')];
+    ui.reward({
+      counts: [[$('#o-score'), sum.score, (v) => Math.round(v).toLocaleString()], [b[0], sum.dist, (v) => `${Math.round(v).toLocaleString()} m`], [b[1], sum.near], [b[2], sum.cells]],
+      pops: $('#o-done').children,
+      best: res.best ? $('#o-best') : null, win: res.best, colors: ['#29e7ff', '#ff3df2', '#ffd23d', '#ffffff'],
+      after: [$('#o-retry'), $('#o-garage').parentElement],
+    });
+  }, 500);
 }
 
 // ------------------------------------------------------------------ world events
@@ -258,17 +269,20 @@ function readInput(dt) {
 // ------------------------------------------------------------------ settings
 function renderSettings() {
   const s = Save.data.settings;
-  const on = (v) => `<b>${v ? 'On' : 'Off'}</b>`;
-  $('#set-list').innerHTML = `
-    <button data-k="sound">Sound ${on(s.sound)}</button>
-    <button data-k="music">Music ${on(s.music)}</button>
-    ${canVibrate ? `<button data-k="vibrate">Vibration ${on(s.vibrate)}</button>` : ''}
-    ${settingsRows().map(([k, l, v]) => `<button data-k="${k}">${l} ${on(v)}</button>`).join('')}
-    <button data-k="tilt">Tilt to steer ${on(s.tilt)}</button>
-    <button data-k="steer">Steering <b>${['Gentle', 'Normal', 'Quick'][s.steer ?? 1]}</b></button>
-    <button data-k="lefty">Boost button <b>${s.lefty ? 'Left' : 'Right'}</b></button>
-    <button data-k="quality">Graphics <b>${quality.mode}</b></button>
-    <button data-k="reset" class="danger">Reset progress</button>`;
+  ui.settingsList($('#set-list'), [
+    { head: 'Sound' },
+    { k: 'sound', label: 'Sound effects', on: !!s.sound },
+    { k: 'music', label: 'Music', on: !!s.music },
+    canVibrate && { k: 'vibrate', label: 'Vibration', on: !!s.vibrate },
+    { head: 'Controls' },
+    { k: 'tilt', label: 'Tilt to steer', on: !!s.tilt },
+    { k: 'steer', label: 'Steering', value: ['Gentle', 'Normal', 'Quick'][s.steer ?? 1] },
+    { k: 'lefty', label: 'Boost button', value: s.lefty ? 'Left' : 'Right' },
+    { head: 'Device' },
+    ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
+    { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'reset', label: 'Reset progress', danger: true },
+  ]);
 }
 $('#set-list').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
@@ -276,7 +290,7 @@ $('#set-list').addEventListener('click', async (e) => {
   const k = b.dataset.k, s = Save.data.settings;
   if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
-  else if (k === 'reset') { if (confirm('Reset best score, missions and colours?')) { Save.reset(); world.setSkin(0); toast('Progress reset'); } }
+  else if (k === 'reset') { if (await ui.confirmBox('Reset your best score, missions and colours?', { yes: 'Reset' })) { Save.reset(); world.setSkin(0); toast('Progress reset'); } }
   else if (k === 'steer') s.steer = ((s.steer ?? 1) + 1) % 3;
   else if (k === 'lefty') { s.lefty = !s.lefty; document.body.classList.toggle('lefty', s.lefty); }
   else if (k === 'tilt') { const want = !s.tilt; if (await enableTilt(want)) s.tilt = want; else toast('Tilt is not available on this device'); }
@@ -287,6 +301,22 @@ $('#set-list').addEventListener('click', async (e) => {
 });
 $('#open-settings').addEventListener('click', () => { renderSettings(); show('settings'); });
 $('#close-settings').addEventListener('click', () => { renderGarage(); show('garage'); });
+ui.sheet($('#settings'), () => $('#close-settings').click());
+
+// The phone's Back gesture goes up one screen: settings → garage → title; in a race it pauses,
+// and on the pause card it resumes.
+ui.configure({ haptics: () => Save.data.settings.vibrate !== false });
+ui.hydrateIcons();
+ui.navigation({
+  isRoot: () => screen === 'title' || screen === 'loading',
+  back() {
+    if (screen === 'settings') $('#close-settings').click();
+    else if (screen === 'garage') show('title');
+    else if (screen === 'hud') pause();
+    else if (screen === 'paused') resume();
+    else if (screen === 'over') toGarage();
+  },
+});
 
 // ------------------------------------------------------------------ buttons
 $('#start').addEventListener('click', () => { audio.unlock(); setPrefs(Save.data.settings); playMusic(); toGarage(); });
@@ -294,6 +324,7 @@ $('#race').addEventListener('click', race);
 $('#pause').addEventListener('click', pause);
 $('#resume').addEventListener('click', resume);
 $('#quit').addEventListener('click', toGarage);
+$('#restart').addEventListener('click', race);
 $('#o-retry').addEventListener('click', race);
 $('#o-garage').addEventListener('click', toGarage);
 $('#o-share').addEventListener('click', () => {
@@ -342,7 +373,6 @@ function frame(now) {
     engine.set(world.v, boosted, world.state === 'play');
   }
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 4); post.setChroma(v < 0.02 ? 0 : v); }
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
   post.render(dt);
 }
 

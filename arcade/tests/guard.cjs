@@ -38,6 +38,7 @@ const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swifts
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.guard')));
     check(saved && saved.stars.valley === r.stars && saved.won === 1, `result saved: ${JSON.stringify(saved && saved.stars)}`);
     check(await page.isVisible('#o-next'), 'Next map offered after a win');
+    check(await page.waitForSelector('#o-next.g-pop.on', { timeout: 15000 }).then(() => true).catch(() => false), 'results end with Next map popped in');
     await page.close();
   }
 

@@ -3,6 +3,8 @@
 // Test hooks (window.chargeState/chargeAction/chargeStart/chargeTap) match the Godot web build.
 import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
 import '../shared/base.css';
+import * as ui from '../shared/ui.js';
+import { played } from '../shared/resume.js';
 import './charge.css';
 import * as THREE from 'three';
 import { ToneMappingMode } from 'postprocessing';
@@ -58,18 +60,12 @@ let extraUsed = false;
 let ended = false;
 let lastGot = {};
 let actions = {};          // name -> function, for the buttons on the open card (and tests)
-let toastT = 0;
 
 function setPalette(n, animate = true) { backdrop.show(zoneOf(n), animate); }
 
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
 
-function toast(text) {
-  const t = $('#toast');
-  t.textContent = text;
-  t.classList.add('show');
-  toastT = 2.6;
-}
+function toast(text) { ui.toast(text, 2600); }
 
 function clickSound() { Sfx.play('click'); Haptics.tap(); }
 
@@ -201,6 +197,7 @@ function showCard(html, buttons, { stack = false } = {}) {
   }
   card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
   show('#modal', true);
+  ui.screenChanged();
   if (!stack) card.querySelector('.btn.go')?.focus({ preventScroll: true });
   return card;
 }
@@ -210,7 +207,7 @@ function goalRow(goals, got = {}) {
 }
 
 function starsRow(n) {
-  return `<div class="stars">${[0, 1, 2].map((k) => `<img src="${ICON('star')}" class="${k < n ? '' : 'off'}" style="animation-delay:${0.15 + k * 0.25}s" alt="">`).join('')}</div>`;
+  return `<div class="stars">${[0, 1, 2].map((k) => `<img src="${ICON('star')}" class="g-pop${k < n ? '' : ' off'}" alt="">`).join('')}</div>`;
 }
 
 function showLevelCard(n) {
@@ -246,6 +243,8 @@ function startLevel(n) {
   ended = false;
   screen = 'game';
   setPlaying(true);
+  played('charge', `Level ${n} · ${palette(n).name}`);
+  ui.screenChanged();
   setPalette(n);
   Music.forZone(zoneOf(n));
   show('#map', false); show('#map-top', false); show('#play-next', false); show('#game', true);
@@ -354,7 +353,7 @@ function onFinished(win) {
     Sfx.play('win');
     Haptics.success();
     fx.confetti(160);
-    for (let k = 0; k < stars; k++) setTimeout(() => Sfx.play('star', 1 + k * 0.12), 200 + k * 250);
+
     const title = stars === 3 ? 'Perfect!' : stars === 2 ? 'Great job!' : 'You did it!';
     let html = `<p class="kicker">LEVEL ${levelN} COMPLETE</p><h2>${title}</h2>${starsRow(stars)}<p>${left} move${left === 1 ? '' : 's'} to spare · best chain ${g.best}</p>`;
     if (gift) html += `<p class="gold">${gift}</p>`;
@@ -363,6 +362,20 @@ function onFinished(win) {
     const after = (go) => (chests > 0 ? chestCard(chests, go) : go());
     const card = showCard(html, [['Map', 'ghost', 'map', () => after(showMap)],
       [next ? 'Next level' : 'All done', 'go', 'next', () => after(() => (next ? showLevelCard(levelN + 1) : showMap()))]]);
+    // the stars pop in one by one (each with its chime), then the off ones and the buttons
+    const imgs = [...card.querySelectorAll('.stars img')], btns = [...card.querySelectorAll('.buttons .btn')];
+    btns.forEach((b) => b.classList.add('g-pop'));
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      await wait(200);
+      for (let k = 0; k < stars; k++) {
+        if (!card.isConnected) return;
+        imgs[k].classList.add('on'); Sfx.play('star', 1 + k * 0.12); ui.haptic('light');
+        await wait(250);
+      }
+      imgs.slice(stars).forEach((i) => i.classList.add('on'));
+      ui.popIn(btns, { first: 40, gap: 90 });
+    })();
     const n = levelN, zone = PALETTES[zoneOf(levelN)]?.name || '';
     card.querySelector('#w-share').addEventListener('click', () => {
       clickSound();
@@ -421,36 +434,50 @@ function dailyGift() {
 }
 
 function showSettings() {
-  const on = (v) => (v ? 'on' : 'off');
-  const card = showCard(`<h2>Settings</h2><div class="stack">
-      <button class="btn" data-s="sound">Sound: ${on(Save.data.sound)}</button>
-      <button class="btn" data-s="music">Music: ${on(Save.data.music)}</button>
-      ${canVibrate ? `<button class="btn" data-s="haptics">Vibration: ${on(Save.data.haptics)}</button>` : ''}
-      ${settingsRows().map(([k, l, v]) => `<button class="btn" data-s="${k}">${l}: ${on(v)}</button>`).join('')}
-      <button class="btn" data-s="quality">Graphics: ${quality.mode}</button>
-      <button class="btn" data-s="reset">Reset progress</button>
-    </div>
+  const card = showCard(`<h2>Settings</h2><div id="set-list" class="set-list"></div>
     <p class="credits">Font: Fredoka (SIL Open Font License). Sound effects and music made with ElevenLabs. Rules shared with the Godot build.</p>`,
   [['Done', 'go', 'close', closeModal]], { stack: true });
-  let armed = false;
-  card.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => {
+  card.classList.add('settings-card');
+  const list = card.querySelector('#set-list');
+  const render = () => ui.settingsList(list, [
+    { head: 'Sound' },
+    { k: 'sound', label: 'Sound effects', on: !!Save.data.sound },
+    { k: 'music', label: 'Music', on: !!Save.data.music },
+    canVibrate && { k: 'haptics', label: 'Vibration', on: !!Save.data.haptics },
+    { head: 'Device' },
+    ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
+    { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'reset', label: 'Reset progress', danger: true },
+  ]);
+  render();
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
     clickSound();
-    const s = b.dataset.s;
-    if (toggleSetting(s)) { const row = settingsRows().find((r) => r[0] === s); b.textContent = `${row[1]}: ${on(row[2])}`; return; }
-    if (s === 'sound') { Save.data.sound = !Save.data.sound; Save.write(); b.textContent = `Sound: ${on(Save.data.sound)}`; }
-    else if (s === 'music') { Music.setEnabled(!Save.data.music); b.textContent = `Music: ${on(Save.data.music)}`; }
-    else if (s === 'haptics') { Save.data.haptics = !Save.data.haptics; Save.write(); b.textContent = `Vibration: ${on(Save.data.haptics)}`; }
-    else if (s === 'quality') {
-      const order = ['auto', 'high', 'low'];
-      quality.setMode(order[(order.indexOf(quality.mode) + 1) % 3]);
-      b.textContent = `Graphics: ${quality.mode}`;
-    } else if (s === 'reset') {
-      if (!armed) { armed = true; b.textContent = 'Press again to erase all stars'; return; }
-      Save.reset();
-      showMap();
+    const s = b.dataset.k;
+    if (toggleSetting(s)) { render(); return; }
+    if (s === 'sound') { Save.data.sound = !Save.data.sound; Save.write(); }
+    else if (s === 'music') Music.setEnabled(!Save.data.music);
+    else if (s === 'haptics') { Save.data.haptics = !Save.data.haptics; Save.write(); }
+    else if (s === 'quality') { const order = ['auto', 'high', 'low']; quality.setMode(order[(order.indexOf(quality.mode) + 1) % 3]); }
+    else if (s === 'reset') {
+      ui.confirmBox('Erase all your stars and start again from level 1?', { yes: 'Erase', danger: true }).then((ok) => { if (ok) { Save.reset(); showMap(); } });
+      return;
     }
-  }));
+    render();
+  });
 }
+
+// The phone's Back gesture: closes the open card; in a level it asks to leave.
+ui.configure({ haptics: () => Save.data.haptics !== false });
+ui.hydrateIcons();
+ui.navigation({
+  isRoot: () => screen !== 'game' && $('#modal').classList.contains('hidden'),
+  back() {
+    if (!$('#modal').classList.contains('hidden')) (actions.close || actions.map || actions.giveup || actions.collect || closeModal)();
+    else if (screen === 'game') askLeave();
+  },
+});
 
 // ------------------------------------------------------------------ input
 canvas.addEventListener('pointerdown', (e) => {
@@ -513,7 +540,6 @@ function frame(now) {
   }
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 4); post.setChroma(v < 0.02 ? 0 : v); }
   fx.update(dt);
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
   // The shadow map costs a second pass over every piece; while the board is still it changes
   // only by idle wobble, so refresh it every 6th frame then.
   renderer.shadowMap.needsUpdate = !board || !board.settled || (shadowTick++ % 6 === 0);

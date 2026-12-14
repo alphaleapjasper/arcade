@@ -27,7 +27,7 @@
   <meta name="twitter:image" content="https://alphaleapjasper.github.io/arcade/og/pulse.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312022e'/%3E%3Cpath d='M6 34h12l6-16 10 30 8-22 4 8h12' fill='none' stroke='%23ff3df2' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
-<body>
+<body class="pulse g-kit">
   <canvas class="stage" id="stage" aria-label="Pulse game view"></canvas>
 
   <div class="loader" id="loader">
@@ -36,33 +36,33 @@
     <p id="loadmsg">Loading…</p>
   </div>
 
-  <a class="back-link" id="back" href="../">‹ Arcade</a>
+  <a class="back-link g-icon" id="back" href="../" aria-label="Back to the Arcade" data-icon="back"></a>
 
   <!-- Title -->
-  <section class="screen title hidden" id="title">
+  <section class="screen g-screen title hidden" id="title">
     <h1 class="logo">PULSE</h1>
     <p class="tag">Four lanes. Five tracks. Every tap on the beat.</p>
-    <button class="btn go big" id="start">Tap to start</button>
+    <button class="btn go big breathe" id="start" data-icon="play">Play</button>
     <p class="tiny">Best with sound on · headphones recommended</p>
   </section>
 
   <!-- Song select -->
-  <section class="screen select hidden" id="select">
+  <section class="screen g-screen select hidden" id="select">
     <div class="top-row">
       <span></span>
-      <button class="icon-btn" id="open-settings" aria-label="Settings">⚙</button>
+      <button class="icon-btn" id="open-settings" aria-label="Settings" data-icon="settings"></button>
     </div>
     <div class="song-area">
-      <button class="arrow" id="prev" aria-label="Previous song">‹</button>
-      <div class="song-card" id="card">
+      <button class="arrow icon-btn" id="prev" aria-label="Previous song" data-icon="back"></button>
+      <div class="song-card g-panel" id="card">
         <p class="genre" id="s-genre"></p>
         <h2 id="s-title"></h2>
         <p class="meta" id="s-meta"></p>
         <div class="diffs" id="diffs" role="radiogroup" aria-label="Difficulty"></div>
         <p class="best" id="s-best"></p>
-        <button class="btn go big" id="play">Play</button>
+        <button class="btn go big" id="play" data-icon="play">Play</button>
       </div>
-      <button class="arrow" id="next" aria-label="Next song">›</button>
+      <button class="arrow icon-btn" id="next" aria-label="Next song" data-icon="next"></button>
     </div>
     <div class="dots" id="dots"></div>
   </section>
@@ -71,7 +71,7 @@
   <section class="hud hidden" id="hud">
     <div class="progress"><i id="h-progress"></i></div>
     <div class="hud-top">
-      <button class="icon-btn" id="pause-btn" aria-label="Pause">❚❚</button>
+      <button class="icon-btn" id="pause-btn" aria-label="Pause" data-icon="pause"></button>
       <div class="life"><i id="h-life"></i></div>
       <div class="score"><b id="h-score">0</b><span id="h-acc">100.00%</span></div>
     </div>
@@ -87,18 +87,18 @@
   </section>
 
   <!-- Pause -->
-  <section class="screen modal hidden" id="pause">
-    <div class="panel">
-      <h2>Paused</h2>
-      <button class="btn go" id="resume">Resume</button>
-      <button class="btn" id="retry">Restart</button>
-      <button class="btn" id="quit">Song list</button>
+  <section class="screen g-screen g-scrim modal hidden" id="pause">
+    <div class="panel g-card">
+      <h2 class="g-title">Paused</h2>
+      <button class="btn go big" id="resume" data-icon="play">Resume</button>
+      <button class="btn" id="retry" data-icon="restart">Restart</button>
+      <button class="btn ghost" id="quit" data-icon="home">Song list</button>
     </div>
   </section>
 
   <!-- Results -->
-  <section class="screen results hidden" id="results">
-    <div class="panel wide">
+  <section class="screen g-screen results hidden" id="results">
+    <div class="panel wide g-card">
       <p class="genre" id="r-song"></p>
       <div class="grade-row">
         <div class="grade" id="r-grade">S</div>
@@ -117,39 +117,33 @@
         <li><span>Max combo</span><b id="r-combo">0</b></li>
         <li><span>Early / late</span><b id="r-el">0 / 0</b></li>
       </ul>
-      <div class="row">
-        <button class="btn" id="r-songs">Songs</button>
-        <button class="btn" id="r-share">Share</button>
-        <button class="btn go" id="r-retry">Play again</button>
+      <button class="btn go big" id="r-retry" data-icon="restart">Play again</button>
+      <div class="row r-row">
+        <button class="btn" id="r-songs" data-icon="games">Songs</button>
+        <button class="icon-btn" id="r-share" aria-label="Share" data-icon="share"></button>
       </div>
     </div>
   </section>
 
   <!-- Settings -->
-  <section class="screen modal hidden" id="settings">
-    <div class="panel wide">
-      <h2>Settings</h2>
+  <section class="screen g-screen g-scrim g-sheet-wrap modal hidden" id="settings">
+    <div class="panel wide g-sheet" role="dialog" aria-label="Settings">
+      <h2 class="g-title">Settings</h2>
       <label class="set">Note speed <output id="o-speed"></output><input type="range" id="i-speed" min="1" max="10" step="0.5"></label>
       <label class="set">Music volume <output id="o-music"></output><input type="range" id="i-music" min="0" max="1" step="0.05"></label>
       <label class="set">Effects volume <output id="o-sfx"></output><input type="range" id="i-sfx" min="0" max="1" step="0.05"></label>
       <label class="set">Tap timing offset <output id="o-offset"></output><input type="range" id="i-offset" min="-150" max="150" step="1"></label>
-      <div class="row tight">
-        <button class="btn small" id="calibrate">Calibrate timing</button>
-        <button class="btn small" id="t-hits">Hit sounds: on</button>
-        <button class="btn small" id="t-el">Early/late: on</button>
-        <button class="btn small" id="t-vib">Vibration: on</button>
-        <span id="t-mobile" style="display:contents"></span>
-        <button class="btn small" id="t-quality">Graphics: auto</button>
-      </div>
+      <button class="btn small" id="calibrate">Calibrate timing</button>
+      <div id="set-list"></div>
       <p class="tiny">Music and sound effects made with ElevenLabs. Font: Fredoka (SIL OFL).</p>
-      <button class="btn go" id="close-settings">Done</button>
+      <button class="btn go" id="close-settings" data-icon="check">Done</button>
     </div>
   </section>
 
   <!-- Calibration -->
-  <section class="screen modal hidden" id="calib">
-    <div class="panel">
-      <h2>Tap to the beat</h2>
+  <section class="screen g-screen g-scrim modal hidden" id="calib">
+    <div class="panel g-card">
+      <h2 class="g-title">Tap to the beat</h2>
       <p id="c-msg">Tap anywhere (or press any key) on every click. 16 clicks.</p>
       <div class="metro" id="c-metro"></div>
       <p class="c-result" id="c-result"></p>

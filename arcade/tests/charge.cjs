@@ -76,6 +76,7 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
     // The win card's Share: falls back to copy + download in a headless browser.
     await page.evaluate(() => window.chargeStart(3)); await sleep(600); await act('start'); await sleep(900);
     await page.evaluate(() => window.chargeFinish(true)); await sleep(900);
+    await page.waitForSelector('#card .buttons .btn.g-pop.on', { timeout: 6000 }).then(() => console.log(`${name}: win card ends with its buttons popped in`)).catch(() => fail(`${name}: win card buttons never popped in`));
     await shot('8-win-card');
     const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
     await page.click('#w-share');
@@ -104,7 +105,11 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
     if (s.screen !== 'map') fail(`${name}: leave did not return to the map`);
     await page.click('#gear'); await sleep(400);
     await shot('10-settings');
-    await act('close');
+    // the phone's Back closes the card and stays on the page
+    await page.goBack(); await sleep(400);
+    s = await state();
+    if (s.modal || !page.url().includes('/charge/')) fail(`${name}: Back did not close the settings card`);
+    else console.log(`${name}: Back closes the settings card`);
 
     if (errors.length) fail(`${name}: console errors:\n  ${errors.join('\n  ')}`);
     else console.log(`${name}: no console errors`);

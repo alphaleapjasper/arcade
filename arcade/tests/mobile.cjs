@@ -27,11 +27,11 @@ const PAGES = {
   },
   pulse: {
     menu: { url: 'pulse/', ready: () => window.pulse && window.pulse.state().screen === 'title', then: async (page) => {
-      await page.tap('#start');
+      await page.tap('#start', { force: true });   // the Play button breathes, so it is never "stable"
       await page.waitForFunction(() => window.pulse.state().screen === 'select', null, { timeout: 30000 });
     } },
     play: { url: 'pulse/?song=starlight_run&diff=hard&autoplay', ready: () => window.pulse && window.pulse.state().screen === 'title', then: async (page) => {
-      await page.tap('#start');
+      await page.tap('#start', { force: true });   // the Play button breathes, so it is never "stable"
       await page.waitForFunction(() => window.pulse.state().screen === 'play' && window.pulse.state().t > 2, null, { timeout: 60000 });
     } },
   },

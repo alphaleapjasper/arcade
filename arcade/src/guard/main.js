@@ -6,6 +6,8 @@
 //   ?tier=0|1|2      force a graphics tier        ?fps  frame stats overlay
 import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/mobile.js';
 import '../shared/base.css';
+import * as ui from '../shared/ui.js';
+import { played } from '../shared/resume.js';
 import './guard.css';
 import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
@@ -67,10 +69,10 @@ function show(name, { keepHud = false } = {}) {
   screen = name;
   setPlaying(name === 'hud');
   resize();
+  ui.screenChanged();
 }
 
-let toastT = 0;
-function toast(msg) { $('#toast').textContent = msg; $('#toast').classList.add('show'); toastT = 2.2; }
+function toast(msg) { ui.toast(msg, 2200); }
 
 function pop(text, color = '#29e7ff') {
   const el = document.createElement('div');
@@ -127,6 +129,7 @@ function startGame(i = mapIndex) {
   if (!AUTO) audio.unlock();
   mapIndex = i;
   game = new Game({ map: i });
+  played('guard', `${MAPS[i].name}`);
   planner = AUTO ? new Planner(game, { eager: true }) : null;
   world.load(game);
   world.mode = 'play';
@@ -159,7 +162,7 @@ function endGame(won) {
   const t = $('#o-title');
   t.textContent = won ? 'VICTORY' : 'DEFEAT';
   t.className = 'result ' + (won ? 'win' : 'lose');
-  $('#o-stars').innerHTML = won ? [0, 1, 2].map((k) => `<i class="${k < stars ? 'on' : ''}">★</i>`).join('') : '';
+  $('#o-stars').innerHTML = won ? [0, 1, 2].map((k) => `<i class="${k < stars ? 'on g-star' : ''}">★</i>`).join('') : '';
   $('#o-stars').classList.toggle('hidden', !won);
   $('#o-sub').textContent = won
     ? `${m.name} held with ${g.lives} of ${g.maxLives} lives${res.best && stars > 0 ? ' · new best!' : ''}`
@@ -167,14 +170,24 @@ function endGame(won) {
   $('#o-stats').innerHTML = [
     [g.stats.kills, 'enemies stopped'], [`${Math.min(g.wave, g.waves.length)}/${g.waves.length}`, 'waves'], [g.stats.built, 'towers built'],
     [g.stats.early, 'early-call gold'], [`${Save.totalStars()}/${MAPS.length * 3}`, 'stars'], [Save.data.won, 'maps won'],
-  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  ].map(([v, l], i) => `<div><b data-v="${v}">${i === 0 ? 0 : v}</b><span>${l}</span></div>`).join('');
   const next = mapIndex + 1 < MAPS.length && Save.unlocked(mapIndex + 1);
   $('#o-next').classList.toggle('hidden', !(won && next));
-  $('#o-retry').classList.toggle('go', !(won && next));
+  $('#o-retry').classList.toggle('primary', !(won && next));
+  $('#o-retry').classList.toggle('xl', !(won && next));
   if (won) { sfx('win', { volume: 1 }); music.duck(3, 0.3); vibrate([30, 40, 30, 40, 80]); }
   else { sfx('lose', { volume: 0.9 }); vibrate([80, 60, 140]); }
   if (res.unlockedNext) setTimeout(() => toast(`${MAPS[mapIndex + 1].name} unlocked!`), 900);
-  setTimeout(() => show('over'), won ? 900 : 1400);
+  setTimeout(() => {
+    show('over');
+    const k = $('#o-stats').querySelector('b');
+    ui.reward({
+      pops: $('#o-stars').querySelectorAll('i.on'),
+      counts: [[k, g.stats.kills]],
+      win: won, colors: ['#3dffb8', '#29e7ff', '#ffd23d', '#ffffff'],
+      after: [won && next ? $('#o-next') : $('#o-retry'), won && next ? $('#o-retry') : null, $('#o-maps').parentElement].filter(Boolean),
+    });
+  }, won ? 900 : 1400);
 }
 
 // ------------------------------------------------------------------ player actions
@@ -573,14 +586,16 @@ $('#map-list').addEventListener('click', (e) => {
 // ------------------------------------------------------------------ settings
 function renderSettings() {
   const s = Save.data.settings;
-  const on = (v) => `<b>${v ? 'On' : 'Off'}</b>`;
-  $('#set-list').innerHTML = `
-    <button data-k="sound">Sound ${on(s.sound)}</button>
-    <button data-k="music">Music ${on(s.music)}</button>
-    ${canVibrate ? `<button data-k="vibrate">Vibration ${on(s.vibrate)}</button>` : ''}
-    ${settingsRows().map(([k, l, v]) => `<button data-k="${k}">${l} ${on(v)}</button>`).join('')}
-    <button data-k="quality">Graphics <b>${quality.mode}</b></button>
-    <button data-k="reset" class="danger">Reset progress</button>`;
+  ui.settingsList($('#set-list'), [
+    { head: 'Sound' },
+    { k: 'sound', label: 'Sound effects', on: !!s.sound },
+    { k: 'music', label: 'Music', on: !!s.music },
+    canVibrate && { k: 'vibrate', label: 'Vibration', on: !!s.vibrate },
+    { head: 'Device' },
+    ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
+    { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'reset', label: 'Reset progress', danger: true },
+  ]);
 }
 $('#set-list').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -588,7 +603,10 @@ $('#set-list').addEventListener('click', (e) => {
   const k = b.dataset.k, s = Save.data.settings;
   if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
-  else if (k === 'reset') { if (confirm('Reset stars, unlocked maps and totals?')) { Save.reset(); toast('Progress reset'); } }
+  else if (k === 'reset') {
+    ui.confirmBox('Reset your stars, unlocked maps and totals?', { yes: 'Reset' }).then((ok) => { if (ok) { Save.reset(); toast('Progress reset'); renderSettings(); } });
+    return;
+  }
   else s[k] = !s[k];
   Save.write();
   setPrefs(s);
@@ -596,6 +614,22 @@ $('#set-list').addEventListener('click', (e) => {
 });
 $('#open-settings').addEventListener('click', () => { renderSettings(); show('settings'); });
 $('#close-settings').addEventListener('click', () => { renderMaps(); show('maps'); });
+ui.sheet($('#settings'), () => $('#close-settings').click());
+
+// The phone's Back gesture goes up one screen: settings → maps → title; in a game it closes the
+// tower panel or pauses, and on the pause card it resumes.
+ui.configure({ haptics: () => Save.data.settings.vibrate !== false });
+ui.hydrateIcons();
+ui.navigation({
+  isRoot: () => screen === 'title' || screen === 'loading',
+  back() {
+    if (screen === 'settings') $('#close-settings').click();
+    else if (screen === 'maps') show('title');
+    else if (screen === 'hud') { if (!$('#panel').classList.contains('hidden')) deselect(); else pause(); }
+    else if (screen === 'paused') resume();
+    else if (screen === 'over') leave();
+  },
+});
 
 // ------------------------------------------------------------------ buttons
 $('#start').addEventListener('click', () => { audio.unlock(); setPrefs(Save.data.settings); playMusic(); renderMaps(); show('maps'); });
@@ -646,7 +680,6 @@ function frame(now) {
   world.update(dt);
   updateHud();
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('#toast').classList.remove('show'); }
   post.render(dt);
 }
 
