@@ -151,6 +151,7 @@ function layout() {
     buildFrame(p);
   });
   room.layout(view);
+  refit = true;
   // Frame every portal, leaving the top of the screen for the title.
   const bw = portrait ? pw + 0.6 : n * pw + (n - 1) * gap + 0.8;
   const bh = portrait ? n * ph + (n - 1) * gap + 0.6 : ph + 0.6;
@@ -211,6 +212,9 @@ const labels = portals.map((p) => {
   return el;
 });
 
+// measuring the labels forces a page layout, so only do it after the hall's layout changes
+// (not every frame: on desktop the camera drifts with the mouse)
+let refit = true;
 function placeLabels() {
   const W = window.innerWidth, H = window.innerHeight, v = new THREE.Vector3();
   portals.forEach((p, k) => {
@@ -229,9 +233,7 @@ function placeLabels() {
     el.style.fontSize = `${Math.max(12, Math.min(17, w / 20, compact ? h / 7 : h / 12))}px`;
     // a long name in a narrow portal: shrink the title until it fits inside the frame
     const t = el.querySelector('h2');
-    const key = `${Math.round(w / 2)}:${Math.round(h / 2)}:${el.style.fontSize}`;
-    if (t && el._fit !== key) {
-      el._fit = key;
+    if (t && refit) {
       t.style.fontSize = '';
       el.classList.remove('bare');
       if (t.scrollWidth > w * 0.94) t.style.fontSize = `${parseFloat(getComputedStyle(t).fontSize) * w * 0.94 / t.scrollWidth}px`;
@@ -239,6 +241,7 @@ function placeLabels() {
       if (view.portrait && el.offsetHeight > h * 0.95) el.classList.add('bare');
     }
   });
+  refit = false;
 }
 
 // ------------------------------------------------------------------ interaction
