@@ -17,7 +17,7 @@
 }
 
 /* ------------------------------------------------------------------ buttons */
-.g-btn {
+.g-btn, body.g-kit .btn {
   --edge: 5px; --lip: color-mix(in srgb, #2a1060 60%, #000);
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 52px; min-width: 120px; padding: 0 24px; border-radius: 18px; isolation: isolate;
@@ -27,56 +27,56 @@
   transform: translateY(0); transition: transform .09s ease-out, box-shadow .09s ease-out, filter .2s;
   text-shadow: 0 2px 0 rgba(0,0,0,.25); white-space: nowrap;
 }
-.g-btn::before { /* glossy top highlight */
+.g-btn::before, body.g-kit .btn::before { /* glossy top highlight */
   content: ''; position: absolute; z-index: -1; left: 6px; right: 6px; top: 3px; height: 46%; border-radius: 14px 14px 10px 10px;
   background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,.04)); pointer-events: none;
 }
-.g-btn:hover { filter: brightness(1.1); }
-.g-btn:active, .g-btn.is-pressed {
+.g-btn:hover, body.g-kit .btn:hover { filter: brightness(1.1); }
+.g-btn:active, .g-btn.is-pressed, body.g-kit .btn:active, body.g-kit .btn.is-pressed {
   transform: translateY(calc(var(--edge) - 1px));
   box-shadow: inset 0 2px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.22), 0 1px 0 var(--lip), 0 3px 8px rgba(0,0,0,.35);
 }
-.g-btn.primary {
+.g-btn.primary, body.g-kit .btn.go {
   --lip: color-mix(in srgb, var(--accent) 45%, #12021f);
   color: var(--on-accent); text-shadow: 0 1px 0 rgba(255,255,255,.35);
   background: linear-gradient(180deg, var(--accent-2), var(--accent) 88%);
   box-shadow: inset 0 2px 0 rgba(255,255,255,.55), inset 0 -3px 0 rgba(0,0,0,.14), 0 var(--edge) 0 var(--lip),
     0 calc(var(--edge) + 6px) 18px rgba(0,0,0,.35), 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.g-btn.primary:active, .g-btn.primary.is-pressed {
+.g-btn.primary:active, .g-btn.primary.is-pressed, body.g-kit .btn.go:active, body.g-kit .btn.go.is-pressed {
   box-shadow: inset 0 2px 0 rgba(255,255,255,.45), inset 0 -3px 0 rgba(0,0,0,.14), 0 1px 0 var(--lip), 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent);
 }
-.g-btn.danger { --lip: #5a0820; background: linear-gradient(180deg, #ff6a86, #d81b4a); }
-.g-btn.ghost {
+.g-btn.danger, body.g-kit .btn.danger { --lip: #5a0820; background: linear-gradient(180deg, #ff6a86, #d81b4a); }
+.g-btn.ghost, body.g-kit .btn.ghost {
   background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); --edge: 0px; text-shadow: none;
 }
-.g-btn.ghost::before { display: none; }
-.g-btn.ghost:active, .g-btn.ghost.is-pressed { transform: scale(.96); box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); }
-.g-btn.xl { --edge: 7px; min-height: 66px; padding: 0 44px; border-radius: 24px; font-size: 27px; letter-spacing: .08em; text-transform: uppercase; }
-.g-btn.xl::before { border-radius: 20px 20px 12px 12px; }
-.g-btn.sm { --edge: 4px; min-height: 44px; min-width: 0; padding: 0 16px; border-radius: 14px; font-size: 15px; }
+.g-btn.ghost::before, body.g-kit .btn.ghost::before { display: none; }
+.g-btn.ghost:active, .g-btn.ghost.is-pressed, body.g-kit .btn.ghost:active, body.g-kit .btn.ghost.is-pressed { transform: scale(.96); box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); }
+.g-btn.xl, body.g-kit .btn.big { --edge: 7px; min-height: 66px; padding: 0 44px; border-radius: 24px; font-size: 27px; letter-spacing: .08em; text-transform: uppercase; }
+.g-btn.xl::before, body.g-kit .btn.big::before { border-radius: 20px 20px 12px 12px; }
+.g-btn.sm, body.g-kit .btn.small { --edge: 4px; min-height: 44px; min-width: 0; padding: 0 16px; border-radius: 14px; font-size: 15px; }
 .g-btn.wide { width: 100%; }
-.g-btn[disabled] { filter: grayscale(.9) brightness(.7); pointer-events: none; }
-.g-btn .g-svg { width: 1.15em; height: 1.15em; }
-.g-btn.xl.breathe { animation: g-breathe 1.8s ease-in-out infinite; }
+.g-btn[disabled], body.g-kit .btn[disabled] { filter: grayscale(.9) brightness(.7); pointer-events: none; }
+.g-btn .g-svg, body.g-kit .btn .g-svg { width: 1.15em; height: 1.15em; }
+.g-btn.xl.breathe, body.g-kit .btn.big.breathe { animation: g-breathe 1.8s ease-in-out infinite; }
 @keyframes g-breathe { 50% { transform: translateY(0) scale(1.045); } }
 
 /* round icon buttons (back, pause, settings, share) */
-.g-icon {
+.g-icon, body.g-kit .icon-btn {
   position: relative; display: inline-grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; flex: none;
   color: var(--ink); text-decoration: none; font-size: 0;
   background: linear-gradient(180deg, rgba(74, 38, 148, .92), rgba(36, 16, 84, .92));
   box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 4px 0 var(--edge-dark), 0 8px 14px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.08);
   transition: transform .09s ease-out, box-shadow .09s ease-out;
 }
-.g-icon:active, .g-icon.is-pressed { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,.2), 0 1px 0 var(--edge-dark), 0 2px 6px rgba(0,0,0,.35); }
-.g-icon .g-svg { width: 24px; height: 24px; }
+.g-icon:active, .g-icon.is-pressed, body.g-kit .icon-btn:active, body.g-kit .icon-btn.is-pressed { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,.2), 0 1px 0 var(--edge-dark), 0 2px 6px rgba(0,0,0,.35); }
+.g-icon .g-svg, body.g-kit .icon-btn .g-svg { width: 24px; height: 24px; }
 .g-svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .g-svg .fill { fill: currentColor; stroke: none; }
 .g-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ------------------------------------------------------------------ panels and text */
-.g-panel {
+.g-panel, body.g-kit .panel {
   position: relative; border-radius: 26px; padding: 18px;
   background: linear-gradient(180deg, var(--panel-1), var(--panel-2));
   border: 2px solid rgba(255,255,255,.12);
@@ -144,8 +144,8 @@
 @keyframes g-pop-in { from { opacity: 0; transform: scale(.82); } }
 
 /* Bottom sheet: slides up from the bottom; drag it down or tap outside to close. */
-.g-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end !important; padding: 0 !important; }
-.g-sheet-wrap.hidden { display: none; }
+.g-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex !important; flex-direction: column; align-items: stretch; justify-content: flex-end !important; padding: 0 !important; }
+.g-sheet-wrap.hidden { display: none !important; }
 .g-sheet {
   position: relative; width: min(560px, 100%); max-height: min(88vh, 88dvh); overflow: auto; overscroll-behavior: contain;
   margin: 0 auto; padding: 26px 18px calc(var(--sab) + 12px); border-radius: 28px 28px 0 0; text-align: left;
@@ -218,5 +218,15 @@
   .g-row { min-height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .g-btn.xl.breathe, .loader .logo, .g-best { animation: none !important; }
+  .g-btn.xl.breathe, body.g-kit .btn.big.breathe, .loader .logo, .g-best { animation: none !important; }
 }
+
+/* ------------------------------------------------------------------ sliders (settings) */
+body.g-kit input[type="range"], .g-range { -webkit-appearance: none; appearance: none; height: 30px; background: none; accent-color: var(--accent); }
+body.g-kit input[type="range"]::-webkit-slider-runnable-track { height: 10px; border-radius: 6px; background: rgba(0,0,0,.45); box-shadow: inset 0 2px 3px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.1); }
+body.g-kit input[type="range"]::-moz-range-track { height: 10px; border-radius: 6px; background: rgba(0,0,0,.45); }
+body.g-kit input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -8px; border-radius: 50%;
+  background: linear-gradient(180deg, var(--accent-2), var(--accent)); box-shadow: 0 3px 0 rgba(0,0,0,.4), 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent); }
+body.g-kit input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: linear-gradient(180deg, var(--accent-2), var(--accent)); }
+/* an icon in an older text button: the glyph text is replaced */
+body.g-kit .icon-btn { font-size: 0; }

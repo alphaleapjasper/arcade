@@ -79,6 +79,8 @@ const ignore = /AudioContext was not allowed|KHR_parallel_shader_compile|GPU sta
     else console.log(`${name}: wrecked at ${Math.round(st.last.dist)} m, score ${st.last.score} saved as best`);
     // Share falls back to copy + download in a headless browser. The card grabs the next frame,
     // which software WebGL can take several seconds to draw at desktop size.
+    if (await page.waitForSelector('#o-retry.g-pop.on', { timeout: 15000 }).then(() => true).catch(() => false)) console.log(`${name}: results end with Race again popped in`);
+    else fail(`${name}: Race again never popped in`);
     const dl = page.waitForEvent('download', { timeout: 30000 }).catch(() => null);
     const t0 = Date.now();
     await page.click('#o-share');

@@ -31,6 +31,8 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
       console.log(`${ok ? 'ok  ' : 'BAD '} ${s.id.padEnd(16)} ${diff.padEnd(6)} score ${st.score} max combo ${st.maxCombo} perfect ${st.counts.perfect} miss ${miss} grade ${r.grade}`);
       if (!ok) fail(`${s.id} ${diff}: not all perfect`);
       if (s.id === songs[0].id && diff === 'easy') {
+        // the reward sequence ends with Play again popped in
+        await page.waitForSelector('#r-retry.g-pop.on', { timeout: 15000 }).then(() => console.log('     results end on Play again')).catch(() => fail('Play again never popped in'));
         await page.screenshot({ path: path.join(out, 'results.png') });
         // Share falls back to copy + download in a headless browser.
         const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
@@ -41,10 +43,24 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
       }
     }
   }
+  // Back steps up through the menus without leaving the page.
+  await page.goto(new URL('pulse/', base).href);
+  await page.waitForSelector('#start', { state: 'visible', timeout: 60000 });
+  await page.$eval('#start', (el) => el.click());
+  await page.waitForSelector('#select:not(.hidden)');
+  await page.$eval('#open-settings', (el) => el.click());
+  await page.waitForSelector('#settings:not(.hidden)');
+  await page.goBack(); await page.waitForTimeout(400);
+  const afterSettings = await page.evaluate(() => ({ s: document.querySelector('#settings').classList.contains('hidden'), sel: !document.querySelector('#select').classList.contains('hidden') }));
+  await page.goBack(); await page.waitForTimeout(400);
+  const afterSelect = await page.evaluate(() => ({ p: location.pathname, t: !document.querySelector('#title').classList.contains('hidden') }));
+  if (!afterSettings.s || !afterSettings.sel) fail('Back did not close settings back to the song list');
+  else if (!afterSelect.p.endsWith('/pulse/') || !afterSelect.t) fail('Back from the song list did not return to the title');
+  else console.log('ok   Back steps up: settings → songs → title');
   // Real audio: the song clock must run at the AudioContext's pace.
   await page.goto(new URL('pulse/?song=starlight_run&diff=hard&autoplay', base).href);
   await page.waitForSelector('#start', { state: 'visible', timeout: 60000 });
-  await page.click('#start');
+  await page.$eval('#start', (el) => el.click());
   await page.waitForFunction(() => window.pulse.state().screen === 'play' && window.pulse.state().t > 1, null, { timeout: 30000 });
   const a = await page.evaluate(() => ({ t: window.pulse.state().t, w: performance.now() }));
   await page.waitForTimeout(8000);
