@@ -5,6 +5,7 @@ import { setPlaying, settingsRows, toggleSetting, canVibrate } from '../shared/m
 import '../shared/base.css';
 import * as ui from '../shared/ui.js';
 import { played } from '../shared/resume.js';
+import { TOPUP, offersTopup } from './economy.js';
 import './charge.css';
 import * as THREE from 'three';
 import { ToneMappingMode } from 'postprocessing';
@@ -385,14 +386,14 @@ function onFinished(win) {
   }
   const need = Core.left(g);
   Sfx.play('lose');
-  if (!extraUsed) {
-    const warn = (Save.data.streak | 0) > 0 ? `Giving up ends your ${Save.data.streak}-win streak.` : 'One free top-up per level.';
-    showCard(`<p class="kicker">OUT OF MOVES</p><h2>${need <= 5 ? 'So close!' : 'Almost!'}</h2><p>${need <= 5 ? `You only needed ${need} more.` : `${need} left to collect.`}</p>${goalRow(g.goals, g.got)}<p>${warn}</p>`,
-      [['Give up', 'ghost', 'giveup', lost], ['+3 moves · free', 'go', 'more', () => {
+  if (offersTopup(need, extraUsed)) {   // see economy.js
+    const warn = (Save.data.streak | 0) > 0 ? `Giving up ends your ${Save.data.streak}-win streak.` : 'One free move per try.';
+    showCard(`<p class="kicker">OUT OF MOVES</p><h2>So close!</h2><p>You only needed ${need} more.</p>${goalRow(g.goals, g.got)}<p>${warn}</p>`,
+      [['Give up', 'ghost', 'giveup', lost], [`+${TOPUP} move · free`, 'go', 'more', () => {
         extraUsed = true;
         closeModal();
         ended = false;
-        board.addMoves(3);
+        board.addMoves(TOPUP);
       }]]);
     return;
   }

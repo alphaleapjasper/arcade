@@ -88,7 +88,7 @@ export const MAPS = [
     rocks: [[15, 5], [0, 6], [7, 9], [7, 0], [3, 5], [10, 5]],
   },
   {
-    id: 'crossfire', name: 'Crossfire', waves: 25, gold: 340, hp: 0.92,
+    id: 'crossfire', name: 'Crossfire', waves: 25, gold: 340, hp: 0.88,
     paths: [
       [[0, 1], [4, 1], [4, 5], [15, 5]],
       [[0, 9], [8, 9], [8, 5], [15, 5]],
@@ -129,7 +129,9 @@ export function makeWaves(map) {
     else if (w === 8) { add('swarm', 26, 0.28); add('brute', 3, 2.5, 2); }
     else if (w === 9) { add('warden', 6, 1.4); add('wisp', 8, 0.8, 2); }
     else if (boss) {
-      add('titan', w >= 20 ? 2 : 1, 6, 2);
+      // A pair of Titans only on the last wave: Crossfire's wave 20 sent a pair five waves before
+      // its own pair at the end, and no strategy, the auto-player included, survived both.
+      add('titan', w >= 20 && w === map.waves ? 2 : 1, 6, 2);
       add('crawler', Math.round(8 * k), 0.7);
       add('runner', Math.round(6 * k), 0.6, 6);
       if (w >= 20) add('warden', Math.round(4 * k), 1.5, 4);
