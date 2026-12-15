@@ -69,7 +69,8 @@ With the dev server (or `npm run preview`) running, from `arcade/`:
 
 ```sh
 node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots, Glowguard rules,
-                                              # saves (bests never go down) and end-of-run event orderings (fast-check)
+                                              # saves (bests never go down) and end-of-run event orderings (fast-check),
+                                              # and cheap wins (tests/exploits.test.js: mashing, idling, one-key play don't win)
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
 node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards and saved stars
 node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game; phone lobby swipe, sheets, Continue
@@ -90,6 +91,8 @@ node tests/load.cjs    http://localhost:4173/  # first visit on Fast 3G and CPU 
 They use Playwright with Chromium, at phone and desktop sizes, and write screenshots to `tests/shots/`. `SONGS=neon_drive,bloom` limits the Pulse run; `SIZES='[["phone",390,844]]'` limits the Charge run; `SEEDS=7,21` sets the racer courses; `PAGES=racer,gallery` limits the perf and load runs. The container runs WebGL in software, so perf numbers are for comparing changes (draw calls, CPU ms), not real frame rates.
 
 Tools: `node tools/capture-posters.cjs` re-captures the gallery posters and the link-preview images (`public/og/`) from the dev server; `node tools/make-icons.cjs` redraws the app icons.
+
+Exploit sweeps: `tools/exploits/*-sweep.mjs` play each game headless with simple strategies that never look at the game (mash every lane, hold one key, call every wave, tap without reading goals) across many seeds and print how often they win. Run one with `node tools/exploits/pulse-sweep.mjs` (also `fuse-`, `guard-`, `charge-`; `racer-sim.mjs` drives Skyline Rush without a renderer). `pulse-human.mjs` models a real player, to check a rule change leaves people alone.
 
 ## Pulse charts
 

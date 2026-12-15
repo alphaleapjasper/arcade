@@ -4,15 +4,22 @@
 // Every tap note is one "unit"; a hold note is two (its head and its end). A unit scores
 // perfect 1, great 0.7, good 0.4, miss 0, doubled while Fever is on (combo 50 or more, ends on a
 // miss). The score is scaled so a perfect run is exactly 1,000,000.
+//
+// Ghost taps (a press with no note close enough in its lane) are free up to an allowance that grows
+// with the notes played, so stray taps never matter. Past it, each one counts as a miss in the
+// accuracy (and so the grade and stars), takes back a Good's worth of points, breaks the combo and
+// drains a little life.
+// Without this, pressing all four lanes on every half beat, without looking, earned an A on Hard.
 
 export const WINDOWS = { perfect: 0.040, great: 0.080, good: 0.120 };
 export const WEIGHT = { perfect: 1, great: 0.7, good: 0.4, miss: 0 };
 export const FEVER_AT = 50;
 const HOLD_GRACE = 0.12;      // a hold may be let go this early and still count as complete
+export const GHOST_FREE = { base: 4, perUnit: 0.5 };   // free ghost taps: 4, plus one per two notes judged
 const LIFE = {
-  easy: { start: 100, perfect: 1, great: 0.6, good: 0, miss: 0 },          // can't fail
-  normal: { start: 100, perfect: 1, great: 0.5, good: 0, miss: -7 },
-  hard: { start: 100, perfect: 0.8, great: 0.3, good: -1, miss: -10 },
+  easy: { start: 100, perfect: 1, great: 0.6, good: 0, miss: 0, ghost: 0 },          // can't fail
+  normal: { start: 100, perfect: 1, great: 0.5, good: 0, miss: -7, ghost: -2 },
+  hard: { start: 100, perfect: 0.8, great: 0.3, good: -1, miss: -10, ghost: -3 },
 };
 
 export function classify(dt) {
@@ -58,11 +65,12 @@ export class Judge {
     this.combo = 0; this.maxCombo = 0; this.fever = false; this.feverCount = 0;
     this.counts = { perfect: 0, great: 0, good: 0, miss: 0 };
     this.early = 0; this.late = 0;
+    this.ghosts = 0; this.extraGhosts = 0;   // all ghost taps; those past the free allowance
     this.hp = this.life.start; this.failed = false;
   }
 
   get score() { return Math.round(1e6 * this.points / Math.max(1, this.max)); }
-  get accuracy() { return this.done ? this.acc / this.done : 1; }
+  get accuracy() { const n = this.done + this.extraGhosts; return n ? this.acc / n : 1; }
   get finished() { return this.done >= this.units; }
 
   _unit(note, kind, part, dt = 0) {
@@ -85,6 +93,19 @@ export class Judge {
     this.events.onJudge?.(note, kind, part, dt);
   }
 
+  /** A press that hit no note. Free up to the allowance; past it, a miss for accuracy and life. */
+  _ghost() {
+    this.ghosts++;
+    if (this.ghosts <= GHOST_FREE.base + GHOST_FREE.perUnit * this.done) return;
+    this.extraGhosts++;
+    this.points = Math.max(0, this.points - WEIGHT.good);
+    this.combo = 0;
+    if (this.fever) { this.fever = false; this.events.onFever?.(false); }
+    const before = this.hp;
+    this.hp = Math.max(0, Math.min(100, this.hp + this.life.ghost));
+    if (!this.failed && this.hp <= 0 && before > 0) { this.failed = true; this.events.onFail?.(); }
+  }
+
   /** A finger/key went down on `lane` at song time t. Returns the judged note or null. */
   press(lane, t) {
     const list = this.byLane[lane];
@@ -92,7 +113,7 @@ export class Judge {
       const n = list[k];
       if (n.head) continue;
       const dt = t - n.t;
-      if (dt < -WINDOWS.good) return null;        // too early for anything: a free tap
+      if (dt < -WINDOWS.good) { this._ghost(); return null; }   // too early for anything: a ghost tap
       const kind = classify(dt);
       if (!kind) continue;                         // (only for notes far behind; update() misses them)
       n.head = kind; n.dt = dt;
@@ -101,6 +122,7 @@ export class Judge {
       this._advance(lane);
       return n;
     }
+    this._ghost();
     return null;
   }
 
@@ -156,6 +178,7 @@ export class Judge {
     return {
       score: this.score, accuracy: acc, grade, stars, allPerfect, fullCombo, failed: this.failed,
       maxCombo: this.maxCombo, counts: { ...this.counts }, early: this.early, late: this.late, units: this.units,
+      ghosts: this.ghosts, extraGhosts: this.extraGhosts,
     };
   }
 }
