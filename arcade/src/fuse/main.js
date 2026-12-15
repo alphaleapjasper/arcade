@@ -177,11 +177,23 @@ function endRound(winner) {
   $('#skip').classList.add('hidden');
   round.players.forEach((p, i) => { match.kos[i] += p.kills; });
   if (winner >= 0) match.wins[winner]++; else match.draws++;
+  // The round that takes the match decides it: count it now, not after the 2.8 s round banner,
+  // so pausing then Quit or Restart, or closing the page, can't lose a finished match.
+  if (Math.max(...match.wins) >= match.target) countMatch();
   renderCards();
   const lk = winner >= 0 ? FUSELINGS[match.looks[winner]] : null;
   if (winner === HUMAN) { banner('You win the round!', lk.color); sfx('win', { volume: 0.8 }); music.duck(2.5, 0.35); }
   else if (winner >= 0) banner(`${lk.name} wins the round`, lk.color);
   else banner('Draw!<small>Nobody scores</small>', '#b9addb');
+}
+
+/** Save the match result once. Returns what Save.finishMatch returned. */
+function countMatch() {
+  if (match.counted) return match.counted;
+  const w = match.wins;
+  const won = w.indexOf(Math.max(...w)) === HUMAN;
+  match.counted = Save.finishMatch({ won, rounds: w[HUMAN], kos: match.kos[HUMAN], level: match.level });
+  return match.counted;
 }
 
 let lastResult = null;
@@ -191,7 +203,7 @@ function endMatch() {
   const top = Math.max(...w);
   const champ = w.indexOf(top);
   const won = champ === HUMAN;
-  const res = Save.finishMatch({ won, rounds: w[HUMAN], kos: match.kos[HUMAN], level: match.level });
+  const res = countMatch();
   lastResult = { won, champ, wins: [...w], kos: [...match.kos], level: match.level, arena: match.arena >= 0 ? ARENAS[match.arena].name : 'mixed arenas', looks: match.looks, items: match.items, rounds: match.rounds, streak: res.streak };
   window.fuseLast = lastResult;
   const t = $('#o-title');

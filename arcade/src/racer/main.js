@@ -94,6 +94,7 @@ function race() {
   if (!AUTO) audio.unlock();
   zeroTilt();
   world.reset(SEED ?? ((Math.random() * 2 ** 31) | 0));
+  counted = null;
   show('hud');
   played('racer', `${SKINS[Save.data.skin].name} · best ${Save.data.best.toLocaleString()}`);
   $('#hud').classList.remove('hidden');
@@ -123,11 +124,15 @@ function resume() {
 }
 
 let lastSummary = null;
+// This run's saved result. A run is over the moment the car wrecks; the 1.7 s crash plays out
+// before the results, so if the page is hidden or closed in that time the run is counted then.
+let counted = null;
+function countRun(sum) { return (counted ??= Save.finishRun(sum)); }
 function gameOver(sum) {
   engine.stop();
   sfx('gameover', { volume: 0.8 });
   music.duck(3, 0.3);
-  const res = Save.finishRun(sum);
+  const res = countRun(sum);
   lastSummary = sum;
   $('#o-score').textContent = '0';
   $('#o-stats').innerHTML = [
@@ -336,7 +341,8 @@ $('#o-share').addEventListener('click', () => {
     canvas, toast,
   });
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (world.state === 'wreck') countRun(world.summary()); } });
+addEventListener('pagehide', () => { if (world.state === 'wreck') countRun(world.summary()); });
 addEventListener('blur', () => pause());
 
 // ------------------------------------------------------------------ frame

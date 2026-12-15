@@ -241,6 +241,7 @@ function startLevel(n) {
   levelN = n;
   extraUsed = false;
   ended = false;
+  winResult = null;
   screen = 'game';
   setPlaying(true);
   played('charge', `Level ${n} · ${palette(n).name}`);
@@ -320,36 +321,31 @@ for (const b of document.querySelectorAll('.booster')) {
 $('#leave').addEventListener('click', () => { clickSound(); askLeave(); });
 
 function askLeave() {
-  if (!board || board.g.used === 0 || board.g.state !== 'play') { showMap(); return; }
+  if (board && board.g.state === 'win') commitWin();
+  // A won level is already counted; out of moves is still this try, so leaving it ends the streak too.
+  if (!board || board.g.used === 0 || board.g.state === 'win') { showMap(); return; }
   const streak = Save.data.streak | 0;
   showCard(`<h2>Leave level?</h2><p>You'll lose this try${streak > 0 ? ` and your ${streak}-win streak` : ''}.</p>`,
     [['Keep playing', 'ghost', 'close', closeModal], ['Leave', 'go', 'leave', () => {
-      Save.data.streak = 0; Save.write(); showMap();
+      Save.recordLoss(); showMap();
     }]]);
 }
 
+// A win counts the moment the last goal is met, not when the end card shows: the chain can take a
+// few seconds to play out, and leaving, Back or closing the page in that time must not lose it.
+let winResult = null;
+function commitWin(force = false) {
+  if (winResult || !board || !(force || board.g.state === 'win')) return winResult;
+  const g = board.g;
+  winResult = Save.recordWin(levelN, g.moves - g.used, getLevel(levelN).moves);
+  return winResult;
+}
+
 function onFinished(win) {
-  const g = board.g, lv = getLevel(levelN);
+  const g = board.g;
   if (win) {
-    const left = g.moves - g.used, frac = left / lv.moves;
-    const stars = frac >= 0.3 ? 3 : frac >= 0.12 ? 2 : 1;
-    const prev = Save.stars(levelN), gain = Math.max(0, stars - prev);
-    Save.data.stars[levelN - 1] = Math.max(prev, stars);
-    Save.data.streak = (Save.data.streak | 0) + 1;
-    let gift = '';
-    if (Save.data.streak % 3 === 0) {
-      Save.data.boosters.hammer = Save.booster('hammer') + 1;
-      gift = `${Save.data.streak} wins in a row: +1 hammer`;
-    }
-    Save.data.chest = (Save.data.chest | 0) + gain;
-    let chests = 0;
-    while (Save.data.chest >= 9) { Save.data.chest -= 9; chests++; }
-    for (let c = 0; c < chests; c++) {
-      Save.data.boosters.hammer = Save.booster('hammer') + 2;
-      Save.data.boosters.surge = Save.booster('surge') + 1;
-      Save.data.boosters.prism = Save.booster('prism') + 1;
-    }
-    Save.write();
+    const left = g.moves - g.used;
+    const { stars, gift, chests } = commitWin(true);
     Sfx.play('win');
     Haptics.success();
     fx.confetti(160);
@@ -405,8 +401,7 @@ function onFinished(win) {
 
 function lost() {
   const had = Save.data.streak | 0;
-  Save.data.streak = 0;
-  Save.write();
+  Save.recordLoss();
   showCard(`<p class="kicker">LEVEL ${levelN}</p><h2>Level failed</h2><p>${had > 0 ? `Your ${had}-win streak is over. ` : ''}Every try deals a new board.</p>`,
     [['Map', 'ghost', 'map', showMap], ['Try again', 'go', 'retry', () => startLevel(levelN)]]);
 }
@@ -531,10 +526,11 @@ function frame(now) {
   backdrop.update(dt);
   if (board) {
     board.update(dt);
+    if (board.g.state === 'win') commitWin();
     if (!ended && board.g.state !== 'play' && !board.busy()) {
       ended = true;
-      const win = board.g.state === 'win';
-      setTimeout(() => { if (board) onFinished(win); }, 450);
+      const win = board.g.state === 'win', b = board;
+      setTimeout(() => { if (board === b) onFinished(win); }, 450);
     }
     Save.data.played_seconds = (+Save.data.played_seconds || 0) + dt;
   }

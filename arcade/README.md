@@ -68,7 +68,8 @@ Options for `tests/mobile.cjs`: `PAGES=pulse,guard` limits the pages, `PROFILES=
 With the dev server (or `npm run preview`) running, from `arcade/`:
 
 ```sh
-node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots, Glowguard rules
+node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots, Glowguard rules,
+                                              # saves (bests never go down) and end-of-run event orderings (fast-check)
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
 node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards and saved stars
 node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game; phone lobby swipe, sheets, Continue
