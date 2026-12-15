@@ -31,6 +31,31 @@ export const Save = {
   },
   seen(key) { return !!this.data.seen[key]; },
   markSeen(key) { this.data.seen[key] = true; this.write(); },
+  /** Count a won level, with `left` moves to spare out of the level's `moves`. Returns {stars, gift, chests}. */
+  recordWin(n, left, moves) {
+    const d = this.data, frac = left / moves;
+    const stars = frac >= 0.3 ? 3 : frac >= 0.12 ? 2 : 1;
+    const prev = this.stars(n), gain = Math.max(0, stars - prev);
+    d.stars[n - 1] = Math.max(prev, stars);
+    d.streak = (d.streak | 0) + 1;
+    let gift = '';
+    if (d.streak % 3 === 0) {
+      d.boosters.hammer = this.booster('hammer') + 1;
+      gift = `${d.streak} wins in a row: +1 hammer`;
+    }
+    d.chest = (d.chest | 0) + gain;
+    let chests = 0;
+    while (d.chest >= 9) { d.chest -= 9; chests++; }
+    for (let c = 0; c < chests; c++) {
+      d.boosters.hammer = this.booster('hammer') + 2;
+      d.boosters.surge = this.booster('surge') + 1;
+      d.boosters.prism = this.booster('prism') + 1;
+    }
+    this.write();
+    return { stars, gift, chests };
+  },
+  /** A lost or abandoned level ends the win streak. */
+  recordLoss() { this.data.streak = 0; this.write(); },
   reset() { this.data = blank(); this.write(); },
 };
 while (Save.data.stars.length < 100) Save.data.stars.push(0);

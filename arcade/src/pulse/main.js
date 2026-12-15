@@ -14,6 +14,7 @@ import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
 import { quality } from '../shared/quality.js';
 import { load, save } from '../shared/store.js';
+import { mergeBest } from './best.js';
 import { Stage, LANES } from './stage.js';
 import { Judge } from './judge.js';
 import { SongClock, SimClock } from './clock.js';
@@ -417,22 +418,31 @@ function quitToSelect() {
   startPreview();
 }
 
-function finish() {
-  if (!run || run.ended) return;
-  run.ended = true;
+// Save a run once its result is final: as soon as every note is judged, before the results screen,
+// so pausing, quitting, retrying or closing the page during the last notes' tail can't lose it.
+function commit() {
+  if (!run) return null;
+  if (run.counted) return run.counted;
   const j = run.judge;
   // anything not judged yet counts as missed (only possible after a fail)
   j.update(Infinity);
   const r = j.result();
-  run.result = r;
   const key = `${run.song.id}:${diff}`;
-  const prev = bests[key];
-  const isNew = !r.failed && (!prev || r.score > prev.score);
-  if (isNew) {
-    bests[key] = { score: r.score, grade: r.grade, acc: r.accuracy, fc: r.fullCombo, ap: r.allPerfect, stars: r.stars };
+  const { record, isNew } = mergeBest(bests[key], r);
+  if (record && JSON.stringify(record) !== JSON.stringify(bests[key])) {
+    bests[key] = record;
     save('pulse.best', bests);
   }
   prefs.played++; save('pulse.prefs', prefs);
+  run.counted = { r, isNew };
+  return run.counted;
+}
+
+function finish() {
+  if (!run || run.ended) return;
+  run.ended = true;
+  const { r, isNew } = commit();
+  run.result = r;
   $('r-song').textContent = `${run.song.title} · ${diff.toUpperCase()} Lv ${run.song.levels[diff]}`;
   const g = $('r-grade');
   g.textContent = r.grade; g.className = 'grade' + (r.grade === 'F' ? ' F' : '');
@@ -582,6 +592,7 @@ function frame(now) {
         autoplay(t);
       }
       if (run.failedAt == null) j.update(t - clock.inputOffset);
+      if (j.finished && !j.failed) commit();
       // beats drive the pulsing visuals
       while (run.beatIdx < run.beats.length && run.beats[run.beatIdx] <= t) {
         const k = Math.round((run.beats[run.beatIdx] - run.chart.offset - run.lag) / run.chart.period);
