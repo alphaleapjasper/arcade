@@ -975,16 +975,18 @@ export class World {
     }
 
     // Camera: behind and above, wider with speed, kicked by boosts, shaken by knocks.
+    // Close and low (6.2 m back, 2.3 m up, 66 degree base lens), picked on a side-by-side
+    // comparison over 7.4 m / 2.75 m / 62 degrees: the car and the speed read better on a phone.
     const cam = this.camera;
     this.shake = Math.max(0, this.shake - dt * 2.2);
     const sh = this.shake * this.shake * 0.35;
     const k = 1 - Math.exp(-dt * 6);
     this.camX = lerp(this.camX ?? 0, this.x * 0.62, k);
-    this.camY = lerp(this.camY ?? 2.7, 2.75 + Math.max(0, this.y) * 0.55, 1 - Math.exp(-dt * 4));
-    cam.position.set(this.camX + (Math.random() - 0.5) * sh, this.camY + (Math.random() - 0.5) * sh, 7.4 - (boosted ? 0.6 : 0));
+    this.camY = lerp(this.camY ?? 2.3, 2.3 + Math.max(0, this.y) * 0.55, 1 - Math.exp(-dt * 4));
+    cam.position.set(this.camX + (Math.random() - 0.5) * sh, this.camY + (Math.random() - 0.5) * sh, 6.2 - (boosted ? 0.6 : 0));
     cam.lookAt(this.x * 0.82, 0.9 + Math.max(0, this.y) * 0.65, -16);
     cam.rotation.z += -BEND.value.x * 220 - this.vx * 0.004;
-    const fov = 62 + Math.max(0, this.v - 26) * 0.22 + this.boostKick * 9 + (boosted ? 5 : 0);
+    const fov = 66 + Math.max(0, this.v - 26) * 0.22 + this.boostKick * 9 + (boosted ? 5 : 0);
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = lerp(cam.fov, fov, 1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
     this.sky.position.copy(cam.position);
     this.skyline.position.set(cam.position.x, 20, cam.position.z);
