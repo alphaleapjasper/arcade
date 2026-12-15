@@ -1,6 +1,8 @@
 ## Runs the app: background, map, levels, result cards, chest, daily gift, settings.
 extends Control
 
+const Economy := preload("res://scripts/core/economy.gd")
+
 var bg: Backdrop
 var holder: Control
 var modal_layer: Control
@@ -219,7 +221,7 @@ func _on_finished(win: bool) -> void:
 		Save.data.stars[level_n - 1] = maxi(prev, stars)
 		Save.data.streak = int(Save.data.streak) + 1
 		var gift := ""
-		if int(Save.data.streak) % 3 == 0:
+		if Economy.streak_hammer(int(Save.data.streak), gain):
 			Save.data.boosters.hammer = Save.booster("hammer") + 1
 			gift = "%d wins in a row: +1 hammer" % int(Save.data.streak)
 		Save.data.chest = int(Save.data.chest) + gain
@@ -250,17 +252,17 @@ func _on_finished(win: bool) -> void:
 			["Next level" if next else "All done", "go", "next", func(): after.call(func(): show_level_card(level_n + 1) if next else show_map())]])
 		return
 	var need := g.left()
-	if not extra_used:
+	if Economy.offers_topup(need, extra_used):
 		Sfx.play("lose")
-		var warn := "Giving up ends your %d-win streak." % int(Save.data.streak) if int(Save.data.streak) > 0 else "One free top-up per level."
-		show_card([UI.label("OUT OF MOVES", 24, UI.GOLD), UI.label("So close!" if need <= 5 else "Almost!", 66, UI.INK, true, 8),
-			UI.label("You only needed %d more." % need if need <= 5 else "%d left to collect." % need, 30, UI.INK_SOFT, false),
+		var warn := "Giving up ends your %d-win streak." % int(Save.data.streak) if int(Save.data.streak) > 0 else "One free move per try."
+		show_card([UI.label("OUT OF MOVES", 24, UI.GOLD), UI.label("So close!", 66, UI.INK, true, 8),
+			UI.label("You only needed %d more." % need, 30, UI.INK_SOFT, false),
 			_goal_row(g.goals, g.got), UI.label(warn, 24, UI.INK_SOFT, false)],
-			[["Give up", "ghost", "giveup", _lost], ["+3 moves · free", "go", "more", func():
+			[["Give up", "ghost", "giveup", _lost], ["+%d move · free" % Economy.TOPUP, "go", "more", func():
 				extra_used = true
 				close_modal()
 				game.ended = false
-				game.board.add_moves(3)]])
+				game.board.add_moves(Economy.TOPUP)]])
 		return
 	Sfx.play("lose")
 	_lost()
