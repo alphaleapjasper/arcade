@@ -1,5 +1,6 @@
 // Progress, kept in localStorage in the same shape as the Godot build's save.json.
 import { load, save as store } from '../shared/store.js';
+import { streakHammer } from './economy.js';
 
 const KEY = 'charge.save';
 
@@ -39,7 +40,7 @@ export const Save = {
     d.stars[n - 1] = Math.max(prev, stars);
     d.streak = (d.streak | 0) + 1;
     let gift = '';
-    if (d.streak % 3 === 0) {
+    if (streakHammer(d.streak, gain)) {
       d.boosters.hammer = this.booster('hammer') + 1;
       gift = `${d.streak} wins in a row: +1 hammer`;
     }

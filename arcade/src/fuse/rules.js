@@ -402,6 +402,20 @@ export class Round {
     this.events.push({ type: 'death', player: p.index, by, how });
   }
 
+  /** When the closing walls take the last players, the one they took last wins; if they went
+   *  together, the one with more KOs this round wins; otherwise it is still a draw. Without this,
+   *  about a third of bot rounds ended with the last two crushed in the final cell and nobody
+   *  winning. A blast that takes everyone at once stays a draw. */
+  lastCrushed() {
+    const last = this.players.filter((p) => !p.alive && this.time - p.deathT <= this.endT + 1e-9);
+    if (!last.length || last.some((p) => p.killedBy !== -1)) return -1;
+    const t = Math.max(...last.map((p) => p.deathT));
+    let top = last.filter((p) => p.deathT === t);
+    const k = Math.max(...top.map((p) => p.kills));
+    top = top.filter((p) => p.kills === k);
+    return top.length === 1 ? top[0].index : -1;
+  }
+
   checkEnd(dt) {
     const left = this.alive();
     if (left.length > 1) return;
@@ -410,7 +424,7 @@ export class Round {
     if (this.endT < 0.9 && left.length === 1) return;
     if (this.endT < 0.9 && left.length === 0) return;
     this.over = true;
-    this.winner = left.length === 1 ? left[0].index : -1;
+    this.winner = left.length === 1 ? left[0].index : this.lastCrushed();
     this.events.push({ type: 'end', winner: this.winner });
   }
 }

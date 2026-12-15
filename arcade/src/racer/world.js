@@ -16,6 +16,7 @@ import { bevelBox } from '../shared/proc/shapes.js';
 const VIEW = 330;                // how far ahead things are drawn (m)
 const TILES = Math.ceil(VIEW / TILE) + 3;
 const STEP = 1 / 120;            // physics step
+const THREAT = 0.5;     // seconds ahead that count for a near miss (see collide)
 const SHIELDS = 3;
 const ARCH_EVERY = 150;
 const TOWERS = 132;
@@ -634,8 +635,9 @@ export class World {
 
   collide(boosted) {
     const s = this.s, x = this.x, y = this.y;
+    const ahead = 8 + Math.max(12, this.v * THREAT) / (1 - POD_F); // far enough to see a pod's threat
     for (const it of this.course.items) {
-      if (it.e > s + 8) break;
+      if (it.e > s + ahead) break;
       if (it.dead) continue;
       const t = it.type;
       if (t === 'barrier' || t === 'pod') {
@@ -651,13 +653,19 @@ export class World {
           if (this.state !== 'play') return;
           continue;
         }
+        // Every close pass is a near miss (score, meter, missions), but only a dodge builds the
+        // chain that raises the multiplier: the car was lined up to hit it in the last stretch
+        // before it (THREAT seconds of travel) and got out of the way. Without this, parking just
+        // off the middle of an outer lane passed every middle-lane obstacle close, kept the
+        // multiplier at x8 with no risk and scored about 6x more per km.
+        if (!it.threat && side < 0 && along > 0 && along < reach + Math.max(12, this.v * THREAT)) it.threat = true;
         if (!it.passed && along < -reach) {
           it.passed = true;
           if (!it.hit && side < 0.75 && y < S.h + 0.6) {
             this.stats.near++;
             this.meter = Math.min(1, this.meter + 0.04);
-            this.setChain(this.chain + 1);
-            const gain = 150 * this.mult;
+            if (it.threat) this.setChain(this.chain + 1);
+            const gain = 150 * (it.threat ? this.mult : 1);
             this.score += gain;
             this.on.near?.(gain, it);
           }
