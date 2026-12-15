@@ -16,6 +16,8 @@ command -v ffmpeg >/dev/null || echo "ffmpeg missing: npm run dev/build need it 
 node -e "require('playwright').chromium.launch().then(b => b.close())" || npx playwright install chromium
 ```
 
+Some cloud machines block browser downloads (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`). Don't route around that. Run steps 2 and 3 (the server must answer 200 on every page: `for p in "" pulse/ charge/ racer/ fuse/ guard/; do curl -s -o /dev/null -w "$p %{http_code}\n" http://localhost:5173/$p; done`), and say plainly that the browser checks in steps 4 to 6 did not run.
+
 ## 2. Rules tests (seconds, no browser)
 
 ```sh

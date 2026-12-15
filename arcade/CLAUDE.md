@@ -12,7 +12,7 @@ node --test tests/*.test.js # rules for Pulse, racer, Fuse, Glowguard: no browse
 
 Browser tests (`tests/*.cjs`) take the base URL as their first argument and need the server running. The verify skill (`../.claude/skills/verify/SKILL.md`) says which ones to run for a change and how to print evidence.
 
-Playwright is not a dependency in `package.json`: the tests `require('playwright')` from wherever it is installed (globally in Claude's cloud machines). If Chromium is missing, `npx playwright install chromium` fetches it. WebGL runs in software there (SwiftShader), so frame times are only for comparing two runs.
+Playwright is not a dependency in `package.json`: the tests `require('playwright')` from wherever it is installed (globally in Claude's cloud machines). If Chromium is missing, `npx playwright install chromium` fetches it, where the machine allows browser downloads. WebGL runs in software there (SwiftShader), so frame times are only for comparing two runs.
 
 ## Hooks the tests and you can use
 
