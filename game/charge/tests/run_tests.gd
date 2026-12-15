@@ -4,6 +4,7 @@
 extends SceneTree
 
 const Board := preload("res://scripts/core/board.gd")
+const Economy := preload("res://scripts/core/economy.gd")
 
 var failures := 0
 var checks := 0
@@ -13,6 +14,7 @@ func _init() -> void:
 	_vectors()
 	_levels()
 	_rules()
+	_economy()
 	_music()
 	_art()
 	print("\n%d checks, %d failures" % [checks, failures])
@@ -75,6 +77,25 @@ func _rules() -> void:
 	var h = g.clone()
 	h.move(0)
 	_ok(g.used == 1 and h.used == 2, "a clone plays on without touching the original")
+
+
+func _economy() -> void:
+	# Same give-aways as the web build (arcade/src/charge/economy.js).
+	_ok(Economy.TOPUP == 1 and Economy.TOPUP_NEED == 3, "the free top-up is 1 move, offered within 3")
+	_ok(Economy.offers_topup(1, false) and Economy.offers_topup(3, false), "a near miss offers the top-up")
+	_ok(not Economy.offers_topup(4, false), "a miss by 4 or more offers no top-up")
+	_ok(not Economy.offers_topup(2, true), "only one top-up per try")
+	_ok(not Economy.offers_topup(0, false), "nothing left to collect offers no top-up")
+	_ok(Economy.streak_hammer(3, 1) and Economy.streak_hammer(6, 2), "every 3rd win in a row with a new star gives a hammer")
+	_ok(not Economy.streak_hammer(3, 0), "a replay that earns no new star gives no hammer")
+	_ok(not Economy.streak_hammer(4, 3), "wins between the 3rd ones give no hammer")
+	# Replaying a starred level over and over pays nothing; nine new levels in a row pay three hammers.
+	var replay := 0
+	var fresh := 0
+	for w in range(1, 10):
+		replay += 1 if Economy.streak_hammer(w, 0) else 0
+		fresh += 1 if Economy.streak_hammer(w, 1) else 0
+	_ok(replay == 0 and fresh == 3, "replays give no hammers, new stars give one every 3 wins")
 
 
 func _music() -> void:

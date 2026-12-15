@@ -4,7 +4,7 @@ A chain-reaction puzzle game for iPhone, built in **Godot 4.7.2**. Tap an orb to
 
 - 100 levels in five zones (Dusk, Aurora, Deep Sea, Ember, Cosmos), each zone adding something new: stones, frozen orbs, shaped boards, sparks to bring down, thick stones, double ice, spreading smog.
 - Special orbs from big chains: Nova (6+) clears its row and column, Prism (10+) bursts every orb of its colour.
-- Level map with stars, a chest every 9 stars, a win streak, a daily gift, a free +3 moves when you only just miss, three boosters (Hammer, Surge, Prism), and a hint if you pause.
+- Level map with stars, a chest every 9 stars, a win streak (a hammer for every 3rd win in a row that earns a new star), a daily gift, a free extra move when you miss by 3 or fewer, three boosters (Hammer, Surge, Prism), and a hint if you pause.
 - A real 3D board: glossy orbs with raised symbols, rocky stones, see-through ice, spinning sparks and gems, a framed tray that follows every board shape, soft shadows and flying shards when orbs burst. All models, the five zone backdrops and the icons are made in Blender by scripts in `tools/blender/`. Haptics on taps, bursts and chains.
 - Bright, bouncy background music: a map theme and one track per zone, looping seamlessly, with its own on/off switch.
 
