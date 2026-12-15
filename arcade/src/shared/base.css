@@ -30,6 +30,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset:
 .loader .bar { width: min(260px, 66vw); height: 8px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
 .loader .bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #ff4dd8, #4de1ff); transition: width .25s; }
 .loader p { margin: 0; color: #b9addb; }
+.loader.failed .logo, .loader.failed .wordmark { animation: none; }
+.loader.failed p { max-width: min(340px, 84vw); line-height: 1.45; color: #e6defa; }
+.loader.failed a { color: #fff; }
 
 .back-link {
   position: fixed; z-index: 40; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
