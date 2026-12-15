@@ -21,9 +21,11 @@ permissions:
   pages: write
   id-token: write
 
+# One queue per branch, so a push to a work branch never cancels the live site's deploy.
+# A deploy to Pages is never cut off halfway; on other branches a newer push replaces the older build check.
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
 
 jobs:
   build:
