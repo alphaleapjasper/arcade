@@ -578,6 +578,17 @@ export class World {
         this.towerMeshes.set(t.id, m);
       }
       const u = m.userData;
+      // online co-op: a ring in the owner's colour under each tower
+      if (g.players > 1 && u.owner !== t.owner) {
+        if (!u.ownerRing) {
+          u.ownerRing = new THREE.Mesh(OWNER_RING, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+          u.ownerRing.rotation.x = -Math.PI / 2;
+          u.ownerRing.position.y = 0.04;
+          m.add(u.ownerRing);
+        }
+        u.owner = t.owner;
+        u.ownerRing.material.color.set(OWNER_COLORS[t.owner] || '#ffffff').multiplyScalar(1.6);
+      }
       u.age += dt;
       const a = Math.min(1, u.age / 0.35);
       m.scale.set(1, easeOutBack(a), 1);
@@ -1106,6 +1117,10 @@ function rng(seed) {
   let s = seed >>> 0 || 1;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
+/** Online co-op: tower owners' colours (the same as their dots in the online lobby). */
+export const OWNER_COLORS = ['#29e7ff', '#ff3df2'];
+const OWNER_RING = new THREE.RingGeometry(0.4, 0.48, 40);
+
 function hash(str) { let h = 2166136261; for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
 
 function disposeTree(o) {

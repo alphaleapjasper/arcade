@@ -20,6 +20,10 @@ import { World } from './world.js';
 import { TOWER_LOOK, PALETTES } from './look.js';
 import { Save } from './save.js';
 import { sfx, tick, vibrate, playMusic, music, loadSounds, setPrefs } from './sound.js';
+import { openOnline, mountEmotes } from '../shared/online.js';
+import { lockstep } from '../shared/lockstep.js';
+import { Profile } from '../shared/profile.js';
+import { OWNER_COLORS } from './world.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -193,6 +197,12 @@ function endGame(won) {
 // ------------------------------------------------------------------ player actions
 function build(kind, x, y) {
   if (phase !== 'play' || !game || game.over) return null;
+  if (co) {
+    if (!game.canBuild(x, y) || myGold() < game.cost(kind)) return null;
+    co.ls.send([1, TOWER_IDS.indexOf(kind), x, y]);
+    vibrate(12);
+    return true;                   // it appears when the server confirms its tick
+  }
   const t = game.build(kind, x, y);
   if (t) { flush(); vibrate(12); }
   return t;
@@ -206,7 +216,7 @@ function arm(kind) {
   pending = null;
   tick(1300, 0.12);
   renderBar();
-  if (game.gold < game.cost(kind)) toast(`${TOWERS[kind].name} costs ◆${game.cost(kind)}`);
+  if (myGold() < game.cost(kind)) toast(`${TOWERS[kind].name} costs ◆${game.cost(kind)}`);
   refreshHover();
 }
 function disarm() { armed = null; pending = null; world.setHover(null); renderBar(); }
@@ -230,6 +240,13 @@ function upgrade() {
   if (!selected || phase !== 'play') return;
   const t = selected;
   if (t.level >= 2) return;
+  if (co) {
+    if (!game.owns(co.me, t)) { toast(`That is ${co.names[t.owner]}'s tower`); return; }
+    if (myGold() < game.cost(t.kind, t.level + 1)) { toast(`Upgrade costs ◆${game.cost(t.kind, t.level + 1)}`); return; }
+    co.ls.send([2, t.id]);
+    vibrate(15);
+    return;
+  }
   if (!game.upgrade(t)) { toast(`Upgrade costs ◆${game.cost(t.kind, t.level + 1)}`); return; }
   flush();
   vibrate(15);
@@ -238,6 +255,12 @@ function upgrade() {
 }
 function sell() {
   if (!selected || phase !== 'play') return;
+  if (co) {
+    if (!game.owns(co.me, selected)) { toast(`That is ${co.names[selected.owner]}'s tower`); return; }
+    co.ls.send([3, selected.id]);
+    deselect();
+    return;
+  }
   const v = game.sell(selected);
   flush();
   float(selected.x, selected.y, `+◆${v}`);
@@ -246,13 +269,16 @@ function sell() {
 function cycleTarget() {
   if (!selected) return;
   const t = selected;
-  t.target = TARGETING[(TARGETING.indexOf(t.target) + 1) % TARGETING.length];
+  const next = (TARGETING.indexOf(t.target) + 1) % TARGETING.length;
+  if (co) { co.ls.send([4, t.id, next]); tick(1200, 0.12); return; }
+  t.target = TARGETING[next];
   tick(1200, 0.12);
   renderPanel();
 }
 
 function callWave() {
   if (phase !== 'play' || !game || game.over || game.wave >= game.waves.length) return;
+  if (co) { co.ls.send([5]); return; }
   const bonus = game.callWave();
   if (bonus > 0) pop(`Early call +◆${bonus}`, '#ffd23d');
   flush();
@@ -260,9 +286,10 @@ function callWave() {
 }
 
 function setSpeed(s) {
+  if (co && !co.applying) { co.ls.send([6, s]); return; }
   speed = s;
   $('#speed').textContent = `${s}×`;
-  if (!AUTO) { Save.data.speed = s; Save.write(); }
+  if (!AUTO && !co) { Save.data.speed = s; Save.write(); }
 }
 
 /** Hand the game's queued events (from a step or a player action) to the view and the sound. */
@@ -275,10 +302,13 @@ function flush() {
 
 // ------------------------------------------------------------------ events -> sound and HUD
 function onEvents(evs) {
-  const live = phase === 'play';
+  const live = phase === 'play' && !co?.ls.quiet;
   for (const e of evs) {
     switch (e.type) {
-      case 'build': if (live) { sfx('build', { volume: 0.7 }); } break;
+      case 'build':
+        if (live) sfx('build', { volume: 0.7 });
+        if (co && live && e.tower.owner !== co.me) toast(`${co.names[e.tower.owner]} built ${/^[AEIOU]/.test(TOWERS[e.tower.kind].name) ? 'an' : 'a'} ${TOWERS[e.tower.kind].name}`);
+        break;
       case 'upgrade': if (live) { sfx('build', { volume: 0.8, rate: 1.2 }); pop(`${TOWERS[e.tower.kind].name} level ${e.tower.level + 1}`, TOWER_LOOK[e.tower.kind].color); } break;
       case 'sell': if (live) tick(700, 0.2); break;
       case 'fire':
@@ -311,8 +341,9 @@ function onEvents(evs) {
         else banner(`Wave ${e.wave}`, PALETTES[game.map.id].edge);
         break;
       case 'income': if (live && e.gold) pop(`+◆${e.gold} for the wave`, '#ffd23d'); break;
-      case 'win': if (live) endGame(true); else demoEnd = 2.5; break;
-      case 'lose': if (live) endGame(false); else demoEnd = 2.5; break;
+      case 'win': if (co) coopEnd(true); else if (live) endGame(true); else demoEnd = 2.5; break;
+      case 'lose': if (co) coopEnd(false); else if (live) endGame(false); else demoEnd = 2.5; break;
+      case 'adopt': if (co) toast(e.to === co.me ? `${co.names[e.from]} left: their towers and gold are yours` : 'Your towers went to your partner'); break;
     }
   }
 }
@@ -331,7 +362,8 @@ function updateHud() {
   if (!game || (screen !== 'hud' && screen !== 'paused')) return;
   const g = game;
   if (set('#lives', String(g.lives))) { /* flash handled on leak */ }
-  if (set('#gold', String(g.gold))) {
+  if (co) set('#mate-gold', String(g.goldOf(1 - co.me)));
+  if (set('#gold', String(myGold()))) {
     const el = $('.gold'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
     renderBar();
     if (selected) renderPanel();
@@ -362,7 +394,7 @@ function renderBar() {
   const g = game;
   $('#towers').innerHTML = TOWER_IDS.map((k, i) => {
     const L = TOWER_LOOK[k], c = TOWERS[k].levels[0].cost;
-    const poor = g && g.gold < c;
+    const poor = g && myGold() < c;
     return `<button class="tw${armed === k ? ' on' : ''}${poor ? ' poor' : ''}" data-kind="${k}" style="--c:${L.color}" title="${TOWERS[k].name}: ${TOWERS[k].blurb}" aria-pressed="${armed === k}">` +
       `<span class="key">${i + 1}</span><span class="ic"${icons[k] ? ` style="background-image:url(${icons[k]})"` : ''}>${icons[k] ? '' : L.icon}</span><span class="nm">${TOWERS[k].name}</span><span class="cost">◆${c}</span></button>`;
   }).join('');
@@ -391,8 +423,11 @@ function renderPanel() {
   else stats.push([T.pierce ? 'yes' : T.air ? 'yes' : 'no', T.pierce ? 'pierces' : 'hits air', '']);
   $('#tp-stats').innerHTML = stats.map(([v, l, e]) => `<div><b>${v}</b><span>${l}</span>${e}</div>`).join('');
   const ub = $('#tp-up');
-  if (nx) { ub.textContent = `Upgrade ◆${nx.cost}`; ub.disabled = game.gold < nx.cost; }
+  const mine = game.owns(ME(), t);
+  if (!mine) { ub.textContent = `${co?.names[t.owner] || 'Partner'}'s tower`; ub.disabled = true; }
+  else if (nx) { ub.textContent = `Upgrade ◆${nx.cost}`; ub.disabled = myGold() < nx.cost; }
   else { ub.textContent = 'Max level'; ub.disabled = true; }
+  $('#tp-sell').classList.toggle('hidden', !mine);
   $('#tp-sell').textContent = `Sell +◆${game.sellValue(t)}`;
   const tg = $('#tp-target');
   tg.classList.toggle('hidden', t.kind === 'frost');
@@ -404,7 +439,7 @@ function refreshHover(cell = hoverCell) {
   if (phase !== 'play') { world.setHover(null); return; }
   if (!cell) { world.setHover(null); return; }
   if (armed) {
-    const ok = game.canBuild(cell[0], cell[1]) && game.gold >= game.cost(armed);
+    const ok = game.canBuild(cell[0], cell[1]) && myGold() >= game.cost(armed);
     world.setHover(cell, armed, ok);
   } else if (game.towerAt(cell[0], cell[1])) world.setHover(cell, null, true);
   else world.setHover(null);
@@ -487,7 +522,7 @@ function tap(cell, isTouch) {
   }
   if (!game.canBuild(x, y)) { hint(game.grid[y * W + x] === 1 ? 'Towers go on the pads, not the path' : 'Nothing can be built on a rock'); return; }
   const cost = game.cost(armed);
-  if (game.gold < cost) { toast(`Not enough gold: ${TOWERS[armed].name} costs ◆${cost}`); tick(300, 0.15); return; }
+  if (myGold() < cost) { toast(`Not enough gold: ${TOWERS[armed].name} costs ◆${cost}`); tick(300, 0.15); return; }
   // On touch, the first tap shows the tower and its range; a second tap on the same pad builds it.
   if (isTouch && String(pending) !== String(cell)) {
     pending = cell;
@@ -498,7 +533,7 @@ function tap(cell, isTouch) {
   pending = null;
   const kind = armed;
   if (build(kind, x, y)) {
-    if (game.gold < game.cost(kind)) disarm();
+    if (myGold() - (co ? game.cost(kind) : 0) < game.cost(kind)) disarm();
     else { renderBar(); if (isTouch) world.setHover(null); else refreshHover(cell); }
   }
 }
@@ -540,7 +575,7 @@ addEventListener('keydown', (e) => {
 
 // ------------------------------------------------------------------ pause
 function pause() {
-  if (screen !== 'hud' || phase !== 'play') return;
+  if (co || screen !== 'hud' || phase !== 'play') return;
   show('paused', { keepHud: true });
 }
 function resume() {
@@ -625,9 +660,13 @@ ui.navigation({
   back() {
     if (screen === 'settings') $('#close-settings').click();
     else if (screen === 'maps') show('title');
-    else if (screen === 'hud') { if (!$('#panel').classList.contains('hidden')) deselect(); else pause(); }
+    else if (screen === 'hud') {
+      if (!$('#panel').classList.contains('hidden')) deselect();
+      else if (co) ui.confirmBox('Leave the co-op game?', { yes: 'Leave' }).then((y) => y && endOnline());
+      else pause();
+    }
     else if (screen === 'paused') resume();
-    else if (screen === 'over') leave();
+    else if (screen === 'over') { if (co) endOnline(); else leave(); }
   },
 });
 
@@ -637,9 +676,14 @@ $('#pause').addEventListener('click', pause);
 $('#resume').addEventListener('click', resume);
 $('#restart').addEventListener('click', () => startGame(mapIndex));
 $('#quit').addEventListener('click', leave);
-$('#o-retry').addEventListener('click', () => startGame(mapIndex));
+$('#o-retry').addEventListener('click', () => {
+  if (!co) { startGame(mapIndex); return; }
+  co.conn.send({ t: 'again' });
+  $('#o-retry').disabled = true;
+  $('#o-retry').lastChild.textContent = 'Waiting for your partner…';
+});
 $('#o-next').addEventListener('click', () => startGame(mapIndex + 1));
-$('#o-maps').addEventListener('click', leave);
+$('#o-maps').addEventListener('click', () => { if (co) endOnline(); else leave(); });
 $('#o-share').addEventListener('click', () => {
   const r = lastResult;
   if (!r) return;
@@ -655,6 +699,155 @@ $('#o-share').addEventListener('click', () => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
+// ------------------------------------------------------------------ online co-op (lockstep)
+// Two players defend one map: shared core and lives, a purse each, towers tinted by owner (see
+// rules.js COOP). Every action is an input the server stamps with a tick; both screens run the
+// same Game on the same inputs (src/shared/lockstep.js). No pause online.
+//   inputs: [1, kind, x, y] build · [2, id] upgrade · [3, id] sell · [4, id, mode] target
+//           [5] call wave · [6, speed] game speed · [7, seat] adopt (a partner left for good)
+let co = null;
+const myGold = () => (game ? game.goldOf(co ? co.me : 0) : 0);
+const ME = () => (co ? co.me : 0);
+
+function goOnline(joinCode) {
+  audio.unlock();
+  openOnline({
+    game: 'guard', title: 'Glowguard', look: 0, joinCode, colors: OWNER_COLORS, botsLabel: 'Play solo instead',
+    onRoom: (conn, first) => startOnline(conn, first),
+    onBots: () => { renderMaps(); show('maps'); },
+  });
+}
+
+function startOnline(conn, first) {
+  setPrefs(Save.data.settings); playMusic();
+  document.body.classList.add('online');
+  co = { conn, me: conn.seat, names: [], applying: false, ended: false, outcome: null, adopted: false, counted: null, off: [] };
+  co.emotes = mountEmotes(conn, $('#hud'), (s) => (s === co?.me ? 'You' : co?.names[s] || 'Partner'));
+  co.off.push(conn.on('players', (m) => {
+    co.names = m.players.map((p, i) => (i === co.me ? 'You' : p.name));
+    const mate = m.players[1 - co.me];
+    // the partner has gone for good: take over their towers and gold (one input, so both agree)
+    if (mate?.left && game && !game.over && !co.adopted && !co.ended) { co.adopted = true; co.ls.send([7, 1 - co.me]); }
+  }));
+  co.off.push(conn.on('over', () => { if (co && game?.over) showCoopCard(); }));
+  co.off.push(conn.on('state', (st) => { if (st === 'closed' && co?.conn === conn) toast('Lost the connection to the game'); }));
+  co.ls = lockstep(conn, first, {
+    onRound: coopRound,
+    apply: coopInput,
+    step: coopStep,
+    hash: () => game.hash(),
+    done: () => !game || game.over,
+  });
+}
+
+function coopRound(m) {
+  co.names = m.players.map((p, i) => (i === co.me ? 'You' : p.name));
+  co.ended = false; co.outcome = null; co.adopted = false; co.counted = null;
+  mapIndex = m.seed % MAPS.length;
+  game = new Game({ map: mapIndex, players: 2 });
+  planner = AUTO ? new Planner(game, { owner: co.me, eager: true, send: (a) => co.ls.send(a.op === 'build' ? [1, TOWER_IDS.indexOf(a.kind), a.x, a.y] : a.op === 'up' ? [2, a.id] : [5]) }) : null;
+  played('guard', `Co-op · ${MAPS[mapIndex].name}`);
+  world.load(game);
+  world.mode = 'play';
+  phase = 'play';
+  speed = 1; $('#speed').textContent = '1×';
+  disarm(); deselect();
+  $('#floats').innerHTML = '';
+  shown = {};
+  const mate = $('#mate');
+  mate.classList.remove('hidden');
+  mate.style.setProperty('--c', OWNER_COLORS[1 - co.me]);
+  mate.title = `${co.names[1 - co.me]}'s gold`;
+  $('.gold').style.setProperty('--c', OWNER_COLORS[co.me]);
+  $('#o-retry').disabled = false;
+  renderBar();
+  show('hud');
+  const mp = MAPS[mapIndex];
+  banner(`${mp.name}<small>Co-op with ${co.names[1 - co.me]} · your towers ring ${co.me === 0 ? 'blue' : 'pink'}</small>`, PALETTES[mp.id].edge);
+  updateHud();
+  if (AUTO) setTimeout(() => co?.ls?.send([6, 3]), 0);   // tests: play the whole map at 3x
+}
+
+function coopInput(seat, k) {
+  if (!Array.isArray(k) || !game) return;
+  const [op, a, b, c] = k;
+  co.applying = true;
+  if (op === 1 && TOWER_IDS[a]) game.build(TOWER_IDS[a], b, c, seat);
+  else if (op === 2) game.upgrade(game.towerById(a), seat);
+  else if (op === 3) { const t = game.towerById(a); const v = game.sell(t, seat); if (v && seat === co.me && !co.ls.quiet) float(t.x, t.y, `+◆${v}`); }
+  else if (op === 4) game.setTarget(game.towerById(a), TARGETING[b]);
+  else if (op === 5) { const bonus = game.callWave(seat); if (bonus > 0 && seat === co.me && !co.ls.quiet) pop(`Early call +◆${bonus}`, '#ffd23d'); }
+  else if (op === 6 && a >= 1 && a <= 3) setSpeed(a);
+  else if (op === 7) game.adopt(a, seat);
+  co.applying = false;
+  flush();
+  if (selected) { if (!game.towers.includes(selected)) deselect(); else renderPanel(); }
+}
+
+/** One lockstep tick: the game speed (1-3x) is how many rule steps a tick runs. */
+function coopStep() {
+  for (let i = 0; i < speed && !game.over; i++) {
+    game.step();
+    flush();
+    if (planner) planner.act();
+  }
+}
+
+function coopEnd(won) {
+  if (!co || co.ended) return;
+  co.ended = true;
+  co.outcome = won ? 'win' : 'lose';
+  phase = 'done';
+  disarm(); deselect();
+  co.ls.end(won ? 0 : -1);
+  if (won) { sfx('win', { volume: 1 }); music.duck(3, 0.3); vibrate([30, 40, 30, 40, 80]); }
+  else { sfx('lose', { volume: 0.9 }); vibrate([80, 60, 140]); }
+  setTimeout(showCoopCard, won ? 900 : 1400);
+}
+
+function showCoopCard() {
+  if (!co || !game?.over || screen === 'over') return;
+  const g = game, m = MAPS[mapIndex], won = g.won, stars = won ? g.stars() : 0;
+  if (!co.counted) co.counted = Profile.addOnline('guard', won);
+  const kills = [0, 1].map((p) => g.towers.filter((t) => t.owner === p).reduce((s, t) => s + t.kills, 0));
+  const t = $('#o-title');
+  t.textContent = won ? 'VICTORY' : 'DEFEAT';
+  t.className = 'result ' + (won ? 'win' : 'lose');
+  $('#o-stars').innerHTML = won ? [0, 1, 2].map((k) => `<i class="${k < stars ? 'on g-star' : ''}">★</i>`).join('') : '';
+  $('#o-stars').classList.toggle('hidden', !won);
+  $('#o-sub').textContent = `${won ? `${m.name} held together` : `The core fell on wave ${g.wave} of ${g.waves.length}`} · +${co.counted.xp} XP${co.counted.levelUp ? ' · level up!' : ''}`;
+  $('#o-stats').innerHTML = [
+    [kills[co.me], 'your kills'], [kills[1 - co.me], `${co.names[1 - co.me]}'s kills`], [`${Math.min(g.wave, g.waves.length)}/${g.waves.length}`, 'waves'],
+    [`${g.lives}/${g.maxLives}`, 'lives left'], [g.stats.built, 'towers built'], [Profile.level(), 'your level'],
+  ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('#o-next').classList.add('hidden');
+  $('#o-retry').classList.add('primary', 'xl');
+  $('#o-retry').lastChild.textContent = 'Rematch';
+  $('#o-maps').lastChild.textContent = 'Leave';
+  show('over');
+  ui.reward({ pops: $('#o-stars').querySelectorAll('i.on'), win: won, colors: ['#3dffb8', '#29e7ff', '#ffd23d', '#ffffff'], after: [$('#o-retry'), $('#o-maps').parentElement] });
+}
+
+function endOnline() {
+  if (!co) return;
+  const c = co;
+  co = null;
+  c.off.forEach((f) => f());
+  c.ls.destroy();
+  c.emotes.destroy();
+  c.conn.leave();
+  document.body.classList.remove('online');
+  $('#mate').classList.add('hidden');
+  $('#o-retry').disabled = false;
+  $('#o-retry').lastChild.textContent = 'Play again';
+  $('#o-maps').lastChild.textContent = 'Maps';
+  speed = Save.data.speed || 1; $('#speed').textContent = `${speed}×`;
+  leave();
+}
+
+$('#title-online').addEventListener('click', () => { audio.unlock(); setPrefs(Save.data.settings); playMusic(); renderMaps(); show('maps'); goOnline(); });
+$('#maps-online').addEventListener('click', () => goOnline());
+
 // ------------------------------------------------------------------ frame
 let last = performance.now();
 function frame(now) {
@@ -666,7 +859,8 @@ function frame(now) {
   if (screen === 'loading') return;
   if (screen === 'paused') { post.render(0); return; }
 
-  if (game && !game.over && !window.guard.hold && (phase === 'play' || phase === 'demo')) {
+  if (co) { if (!window.guard.hold) co.ls.run(dt); }
+  else if (game && !game.over && !window.guard.hold && (phase === 'play' || phase === 'demo')) {
     const mult = phase === 'demo' ? 1.5 : speed * TIMESCALE;
     acc += dt * mult;
     let n = 0;
@@ -689,7 +883,9 @@ window.guard = {
     screen, phase, map: game ? game.map.id : null, wave: game ? game.wave : 0, waves: game ? game.waves.length : 0,
     lives: game ? game.lives : 0, gold: game ? game.gold : 0, towers: game ? game.towers.length : 0, enemies: game ? game.enemies.length : 0,
     over: game ? game.over : false, won: game ? game.won : false, armed, selected: selected ? selected.id : null, speed, last: lastResult,
+    online: co?.ls ? { me: co.me, ...co.ls.state(), purse: [...game.purse], hash: game.hash(), owners: game.towers.map((t) => t.owner), ended: co.ended, outcome: co.outcome } : null,
   }),
+  goOnline, leaveOnline: () => endOnline(),
   start: startGame, world, get game() { return game; },
   hold: false,                      // tests: freeze the simulation (the view keeps animating)
   build, arm, select, upgrade, sell, callWave, tap,
@@ -718,7 +914,9 @@ async function boot() {
   $('#title-help').textContent = touch
     ? 'Pick a tower below, then tap a pad twice to build it'
     : 'Pick a tower (1–5), click a pad to build · Space sends the next wave';
-  if (AUTO) startGame(AUTO_MAP); else show('title');
+  const roomCode = params.get('room');
+  if (roomCode) { renderMaps(); show('maps'); goOnline(roomCode.toUpperCase()); }
+  else if (AUTO) startGame(AUTO_MAP); else show('title');
   requestAnimationFrame((t) => { last = t; frame(t); });
   world.loadProps();                // rocks and foliage stream in after the title is up
   // tower portraits for the dock, once the first frames are out

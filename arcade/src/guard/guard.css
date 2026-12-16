@@ -186,3 +186,9 @@ body.guard.g-kit .btn:not(.go):not(.primary), body.guard .g-btn:not(.primary):no
 .banner { text-shadow: 0 3px 0 rgba(0,0,0,.55), 0 0 22px var(--c, #29e7ff), 0 0 40px rgba(0,0,0,.5); }
 @media (max-width: 640px) { .tw .ic { width: 36px; height: 36px; } }
 @media (max-height: 520px) { .tw .ic { width: 30px; height: 30px; } }
+
+/* Online co-op: your partner's gold next to yours, no pause button, the online button on the maps panel. */
+.mate { display: inline-flex; align-items: center; gap: 4px; font-size: .8em; opacity: .85; }
+.mate i { width: 9px; height: 9px; border-radius: 50%; background: var(--c, #ff3df2); box-shadow: 0 0 8px var(--c, #ff3df2); }
+body.online #pause, body.online #quit { display: none; }
+.coop-btn { width: 100%; margin-bottom: 4px; }
