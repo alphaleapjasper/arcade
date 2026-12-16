@@ -155,16 +155,26 @@ export function makeWaves(map) {
 /** Hit points multiplier for a wave. */
 export const hpScale = (w, map) => map.hp * (1 + 0.15 * (w - 1) + 0.0075 * (w - 1) ** 2);
 
+// Online co-op (2 players): each has their own gold, starting with SHARE of the map's gold and
+// getting SHARE of every bounty and wave income; enemies are tougher to make up for the extra gold.
+export const COOP = { share: 0.6, hp: 1.2 };
+const sq = (dx, dy) => dx * dx + dy * dy;
+// Same answer on every device: sqrt is exactly rounded in every engine (Math.hypot is not).
+const dist = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
+
 // ------------------------------------------------------------------ the game
 export class Game {
-  /** opts: {map (index), lives, gold} */
+  /** opts: {map (index), lives, gold, players (1, or 2 for online co-op)} */
   constructor(opts = {}) {
     this.mapIndex = opts.map ?? 0;
     this.map = MAPS[this.mapIndex];
     this.waves = makeWaves(this.map);
     this.lives = opts.lives ?? 20;
     this.maxLives = this.lives;
-    this.gold = opts.gold ?? this.map.gold;
+    this.players = opts.players === 2 ? 2 : 1;
+    const gold = opts.gold ?? this.map.gold;
+    this.purse = this.players === 1 ? [gold] : [0, 1].map(() => Math.round(gold * COOP.share));
+    this.hpMul = this.players === 1 ? 1 : COOP.hp;
     this.wave = 0;                 // waves started
     this.timer = Infinity;         // seconds until the next wave (Infinity: waiting for the player)
     this.time = 0;
@@ -186,6 +196,19 @@ export class Game {
     this.core = this.map.paths[0][this.map.paths[0].length - 1];
   }
 
+  // Solo games (and older code) use .gold: player 0's purse.
+  get gold() { return this.purse[0]; }
+  set gold(v) { this.purse[0] = v; }
+  goldOf(p = 0) { return this.purse[p] ?? 0; }
+  /** Income and bounties: all to the one player solo, SHARE to each in co-op. */
+  earn(n) {
+    if (this.players === 1) { this.purse[0] += n; return n; }
+    const each = Math.round(n * COOP.share);
+    for (let p = 0; p < this.players; p++) this.purse[p] += each;
+    return each * this.players;
+  }
+  owns(p, t) { return this.players === 1 || t.owner === p; }
+
   canBuild(x, y) { return x >= 0 && y >= 0 && x < W && y < H && this.grid[y * W + x] === 0; }
   towerAt(x, y) { return this.towers.find((t) => t.x === x && t.y === y) || null; }
   cost(kind, level = 0) { return TOWERS[kind].levels[level].cost; }
@@ -194,13 +217,13 @@ export class Game {
   sellValue(t) { return Math.floor(this.spent(t) * SELL_BACK); }
 
   // ---------------------------------------------------------------- player actions
-  build(kind, x, y) {
-    if (this.over || !TOWERS[kind] || !this.canBuild(x, y)) return null;
+  build(kind, x, y, p = 0) {
+    if (this.over || !TOWERS[kind] || !this.canBuild(x, y) || !(p >= 0 && p < this.players)) return null;
     const c = this.cost(kind);
-    if (this.gold < c) return null;
-    this.gold -= c;
+    if (this.purse[p] < c) return null;
+    this.purse[p] -= c;
     this.stats.spent += c;
-    const t = { id: ++this.seq, kind, x, y, level: 0, cool: 0.2, aim: 0, target: TOWERS[kind].pierce ? 'strong' : 'first', kills: 0, dealt: 0 };
+    const t = { id: ++this.seq, kind, x, y, level: 0, owner: p, cool: 0.2, aim: 0, target: TOWERS[kind].pierce ? 'strong' : 'first', kills: 0, dealt: 0 };
     this.towers.push(t);
     this.grid[y * W + x] = 3;
     this.stats.built++;
@@ -208,21 +231,21 @@ export class Game {
     return t;
   }
 
-  upgrade(t) {
-    if (this.over || !t || t.level >= 2) return false;
+  upgrade(t, p = 0) {
+    if (this.over || !t || t.level >= 2 || !this.owns(p, t)) return false;
     const c = this.cost(t.kind, t.level + 1);
-    if (this.gold < c) return false;
-    this.gold -= c;
+    if (this.purse[p] < c) return false;
+    this.purse[p] -= c;
     this.stats.spent += c;
     t.level++;
     this.events.push({ type: 'upgrade', tower: t });
     return true;
   }
 
-  sell(t) {
-    if (this.over || !t) return 0;
+  sell(t, p = 0) {
+    if (this.over || !t || !this.towers.includes(t) || !this.owns(p, t)) return 0;
     const v = this.sellValue(t);
-    this.gold += v;
+    this.purse[p] += v;
     this.towers.splice(this.towers.indexOf(t), 1);
     this.grid[t.y * W + t.x] = 0;
     this.events.push({ type: 'sell', tower: t, value: v });
@@ -231,13 +254,35 @@ export class Game {
 
   setTarget(t, mode) { if (t && TARGETING.includes(mode)) t.target = mode; }
 
+  /** Co-op: a player who left hands their gold and towers to the one who stays. */
+  adopt(from, to) {
+    if (this.players === 1 || from === to || !(from >= 0 && from < this.players) || !(to >= 0 && to < this.players)) return;
+    this.purse[to] += this.purse[from];
+    this.purse[from] = 0;
+    for (const t of this.towers) if (t.owner === from) t.owner = to;
+    this.events.push({ type: 'adopt', from, to });
+  }
+
+  towerById(id) { return this.towers.find((t) => t.id === id) || null; }
+
+  /** A number that changes with everything that matters to the outcome (online: both screens compare it). */
+  hash() {
+    let h = 2166136261;
+    const mix = (v) => { h = Math.imul(h ^ (v | 0), 16777619); };
+    mix(this.lives); mix(this.wave); mix(this.seq); mix(Math.round(this.time * 60));
+    for (const g of this.purse) mix(g);
+    for (const t of this.towers) { mix(t.id); mix(t.x); mix(t.y); mix(t.level); mix(t.owner || 0); mix(TARGETING.indexOf(t.target)); }
+    for (const e of this.enemies) { mix(e.id); mix(Math.round(e.hp * 100)); mix(Math.round(e.d * 1000)); }
+    return h >>> 0;
+  }
+
   /** Send the next wave now. Gold for every second it comes early. */
-  callWave() {
+  callWave(p = 0) {
     if (this.over || this.wave >= this.waves.length) return 0;
     let bonus = 0;
     if (this.wave > 0 && Number.isFinite(this.timer)) {
       bonus = Math.floor(this.timer * 1.5);
-      this.gold += bonus;
+      this.purse[p] += bonus;
       this.stats.earned += bonus;
       this.stats.early += bonus;
     }
@@ -250,9 +295,9 @@ export class Game {
     if (this.wave > 0) {
       // income for holding the line: a little more every wave
       const pay = 20 + this.wave * 3;
-      this.gold += pay;
-      this.stats.earned += pay;
-      this.events.push({ type: 'income', gold: pay });
+      const got = this.earn(pay);
+      this.stats.earned += got;
+      this.events.push({ type: 'income', gold: this.players === 1 ? pay : got / this.players });
     }
     this.wave++;
     for (const g of def.groups) this.spawning.push({ ...g, left: g.n, t: g.at, w: this.wave, k: 0 });
@@ -285,7 +330,7 @@ export class Game {
       while (s.left > 0 && s.t <= 0) {
         const def = ENEMIES[s.type];
         const path = s.path >= 0 ? s.path : (this.seq % this.routes.length);
-        const hp = Math.round(def.hp * hpScale(s.w, this.map));
+        const hp = Math.round(def.hp * hpScale(s.w, this.map) * this.hpMul);
         const e = {
           id: ++this.seq, type: s.type, hp, maxHp: hp, d: 0, path, x: 0, y: 0, slow: 0, slowT: 0, alive: true,
           speed: def.speed * (0.96 + ((this.seq * 7919) % 9) / 100), flying: !!def.flying, armor: def.armor,
@@ -329,7 +374,7 @@ export class Game {
     return [ghost.x, ghost.y];
   }
 
-  inRange(t, e, range) { return (e.x - t.x) ** 2 + (e.y - t.y) ** 2 <= range * range; }
+  inRange(t, e, range) { return sq(e.x - t.x, e.y - t.y) <= range * range; }
 
   pick(t, s) {
     const def = TOWERS[t.kind];
@@ -337,7 +382,7 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.alive || (e.flying ? !def.air : !def.ground) || !this.inRange(t, e, s.range)) continue;
       const left = this.routes[e.path].length - e.d;
-      const v = t.target === 'first' ? -left : t.target === 'last' ? left : t.target === 'strong' ? e.hp * 1000 - left : -((e.x - t.x) ** 2 + (e.y - t.y) ** 2);
+      const v = t.target === 'first' ? -left : t.target === 'last' ? left : t.target === 'strong' ? e.hp * 1000 - left : -sq(e.x - t.x, e.y - t.y);
       if (v > score) { score = v; best = e; }
     }
     return best;
@@ -382,7 +427,7 @@ export class Game {
           let next = null, nd = 1.6 * 1.6;
           for (const e of this.enemies) {
             if (!e.alive || chain.includes(e)) continue;
-            const d = (e.x - cur.x) ** 2 + (e.y - cur.y) ** 2;
+            const d = sq(e.x - cur.x, e.y - cur.y);
             if (d < nd) { nd = d; next = e; }
           }
           if (!next) break;
@@ -400,7 +445,7 @@ export class Game {
     for (const b of this.shots) {
       if (b.kind === 'bolt') {
         const e = b.target;
-        const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy);
+        const dx = e.x - b.x, dy = e.y - b.y, d = dist(dx, dy);
         const step = BOLT_SPEED * dt;
         if (d <= step || !e.alive) {
           if (e.alive) this.damage(e, b.dmg, b.tower);
@@ -417,7 +462,7 @@ export class Game {
           b.done = true;
           for (const e of this.enemies) {
             if (!e.alive || e.flying) continue;
-            const d = Math.hypot(e.x - b.tx, e.y - b.ty);
+            const d = dist(e.x - b.tx, e.y - b.ty);
             if (d <= b.splash) this.damage(e, b.dmg * (d < b.splash * 0.5 ? 1 : 0.6), b.tower);
           }
           this.events.push({ type: 'blast', x: b.tx, y: b.ty, r: b.splash, shot: b });
@@ -435,8 +480,7 @@ export class Game {
     if (tower) tower.dealt += Math.min(real, e.hp + real);
     if (e.hp <= 0) {
       e.alive = false;
-      this.gold += e.bounty;
-      this.stats.earned += e.bounty;
+      this.stats.earned += this.earn(e.bounty);
       this.stats.kills++;
       if (tower) tower.kills++;
       this.events.push({ type: 'kill', enemy: e });
@@ -464,7 +508,7 @@ function route(points) {
   let length = 0;
   for (let i = 0; i < points.length - 1; i++) {
     const [x0, y0] = points[i], [x1, y1] = points[i + 1];
-    const len = Math.hypot(x1 - x0, y1 - y0);
+    const len = dist(x1 - x0, y1 - y0);
     segs.push({ x0, y0, dx: (x1 - x0) / len, dy: (y1 - y0) / len, len, start: length });
     length += len;
   }
