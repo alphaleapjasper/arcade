@@ -13,7 +13,9 @@ import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
 import { quality } from '../shared/quality.js';
 import { shareScore } from '../shared/share.js';
-import '../shared/pwa.js';           // offline play and updates (built site only)
+import '../shared/pwa.js';
+import { openOnline, mountEmotes } from '../shared/online.js';
+import { Profile } from '../shared/profile.js';           // offline play and updates (built site only)
 import { Round, ARENAS, STEP } from './rules.js';
 import { Bot, LEVELS } from './ai.js';
 import { World } from './world.js';
@@ -27,7 +29,7 @@ const AUTO = params.has('autoplay');
 const SEED = params.has('seed') ? +params.get('seed') : null;
 const TARGET = params.has('target') ? Math.max(1, +params.get('target') | 0) : null;
 const TIMESCALE = Math.min(16, Math.max(0.1, +(params.get('timescale') || 1)));   // tests only
-const HUMAN = 0;
+let HUMAN = 0;                     // the seat you play (online: the seat the server gave you)
 const LEVEL_NAMES = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 ui.configure({ haptics: () => Save.data.settings.vibrate !== false });
@@ -114,6 +116,13 @@ function lookOrder() {
   return [me, ...[0, 1, 2, 3].filter((i) => i !== me)];
 }
 
+/** What to call player i on cards and pops: "You", their online name, or the Fuseling's name. */
+function nameOf(i) {
+  if (i === HUMAN) return 'You';
+  if (net) return ol.names[i] || FUSELINGS[match.looks[i]].name;
+  return FUSELINGS[match.looks[i]].name;
+}
+
 function newRound({ demo = false } = {}) {
   const seed = SEED ?? ((Math.random() * 2 ** 31) | 0);
   let arena;
@@ -180,10 +189,11 @@ function endRound(winner) {
   // The round that takes the match decides it: count it now, not after the 2.8 s round banner,
   // so pausing then Quit or Restart, or closing the page, can't lose a finished match.
   if (Math.max(...match.wins) >= match.target) countMatch();
+  if (net) net.send({ t: 'end', r: ol.r, w: winner });
   renderCards();
   const lk = winner >= 0 ? FUSELINGS[match.looks[winner]] : null;
   if (winner === HUMAN) { banner('You win the round!', lk.color); sfx('win', { volume: 0.8 }); music.duck(2.5, 0.35); }
-  else if (winner >= 0) banner(`${lk.name} wins the round`, lk.color);
+  else if (winner >= 0) banner(`${nameOf(winner)} wins the round`, lk.color);
   else banner('Draw!<small>Nobody scores</small>', '#b9addb');
 }
 
@@ -192,6 +202,7 @@ function countMatch() {
   if (match.counted) return match.counted;
   const w = match.wins;
   const won = w.indexOf(Math.max(...w)) === HUMAN;
+  if (net) { const p = Profile.addOnline('fuse', won); match.counted = { won, streak: 0, xp: p.xp, levelUp: p.levelUp }; return match.counted; }
   match.counted = Save.finishMatch({ won, rounds: w[HUMAN], kos: match.kos[HUMAN], level: match.level });
   return match.counted;
 }
@@ -209,7 +220,9 @@ function endMatch() {
   const t = $('#o-title');
   t.textContent = won ? 'VICTORY' : 'DEFEAT';
   t.className = 'result ' + (won ? 'win' : 'lose');
-  $('#o-sub').textContent = won
+  $('#o-sub').textContent = net
+    ? (won ? `You won online, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))} · +${res.xp} XP` : `${nameOf(champ)} took the match · +${res.xp} XP`)
+    : won
     ? `You beat three ${LEVEL_NAMES[match.level].toLowerCase()} bots, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}`
     : `${FUSELINGS[match.looks[champ]].name} took the match`;
   const best = $('#o-best');
@@ -217,13 +230,19 @@ function endMatch() {
   const order = [0, 1, 2, 3].sort((a, b) => w[b] - w[a] || match.kos[b] - match.kos[a]);
   $('#o-podium').innerHTML = order.map((i) => {
     const lk = FUSELINGS[match.looks[i]];
-    return `<div class="${i === champ ? 'first' : ''}"><span class="dot" style="--c:${lk.color}"></span>${i === HUMAN ? 'You' : lk.name} <b>${w[i]}</b></div>`;
+    return `<div class="${i === champ ? 'first' : ''}"><span class="dot" style="--c:${lk.color}"></span>${nameOf(i)} <b>${w[i]}</b></div>`;
   }).join('');
   $('#o-stats').innerHTML = [
     [w[HUMAN], 'rounds won'], [match.kos[HUMAN], 'knock-outs'], [match.items, 'power-ups'],
-    [match.rounds, 'rounds played'], [res.streak, 'win streak'], [Save.data.wins, 'matches won'],
+    ...(net ? [[match.rounds, 'rounds played'], [Profile.level(), 'arcade level'], [Profile.data.online.wins, 'online wins']]
+      : [[match.rounds, 'rounds played'], [res.streak, 'win streak'], [Save.data.wins, 'matches won']]),
   ].map(([v, l], i) => `<div><b data-v="${v}">${i < 3 ? 0 : v}</b><span>${l}</span></div>`).join('');
   if (won) { sfx('win', { volume: 1 }); vibrate([30, 40, 30, 40, 80]); }
+  $('#o-again').innerHTML = '';
+  $('#o-again').textContent = 'Rematch';
+  $('#o-again').disabled = false;
+  $('#o-setup').lastChild.textContent = net ? 'Leave' : 'Change setup';
+  ui.hydrateIcons($('#over'));
   setTimeout(() => {
     show('over');
     ui.reward({
@@ -241,7 +260,7 @@ function renderCards() {
   const card = (i) => {
     const p = round.players[i], lk = FUSELINGS[match.looks[i]];
     const stars = Array.from({ length: match.target }, (_, k) => `<i class="${k < match.wins[i] ? 'on' : ''}"></i>`).join('');
-    return `<div class="card${i === HUMAN ? ' you' : ''}${p.alive ? '' : ' out'}" style="--c:${lk.color}"><span class="dot" style="--c:${lk.color}"></span><span class="nm">${i === HUMAN ? 'You' : lk.name}</span><span class="stars">${stars}</span></div>`;
+    return `<div class="card${i === HUMAN ? ' you' : ''}${p.alive ? '' : ' out'}" style="--c:${lk.color}"><span class="dot" style="--c:${lk.color}"></span><span class="nm">${nameOf(i)}${net && !ol.on[i] && !ol.botSeats.has(i) ? ' 📶' : ''}</span><span class="stars">${stars}</span></div>`;
   };
   $('#cards-l').innerHTML = card(0) + card(3);
   $('#cards-r').innerHTML = card(2) + card(1);
@@ -277,7 +296,7 @@ function renderClock() {
 
 // ------------------------------------------------------------------ events -> sound and HUD
 function onEvents(evs) {
-  const watching = phase !== 'demo';
+  const watching = phase !== 'demo' && !ol.quiet;
   let cards = false, me = false;
   for (const e of evs) {
     switch (e.type) {
@@ -307,12 +326,12 @@ function onEvents(evs) {
         if (!watching) break;
         sfx('ko', { volume: e.player === HUMAN ? 1 : 0.7 });
         post.setChroma(e.player === HUMAN ? 9 : 5);
-        const name = FUSELINGS[match.looks[e.player]].name;
+        const name = nameOf(e.player);
         if (e.player === HUMAN) {
           pop(e.how === 'crushed' ? 'Crushed!' : 'Knocked out!', '#ff4d6d');
           vibrate([60, 40, 90]);
           document.body.classList.remove('hurt'); void document.body.offsetWidth; document.body.classList.add('hurt');
-          if (round.alive().length > 1) $('#skip').classList.remove('hidden');
+          if (round.alive().length > 1 && !net) $('#skip').classList.remove('hidden');
         } else if (e.by === HUMAN) { pop(`You knocked out ${name}!`, '#ffd23d'); vibrate(30); }
         else pop(`${name} is out`, FUSELINGS[match.looks[e.player]].color);
         break;
@@ -339,6 +358,160 @@ function stepOnce() {
   onEvents(evs);
 }
 
+// ------------------------------------------------------------------ online (lockstep)
+// The room's clock says "simulate up to tick N; here are everyone's inputs". Every client runs the
+// same Round with the same inputs, so all screens agree. Seats are you, other players (inputs from
+// the network) or bots (the same seeded Bot on every client). See server/src/room.js.
+let net = null, emotes = null, netBadge = null;
+const ol = {
+  r: 0, sim: 0, confirmed: -1, acc: 0, buf: new Map(), dir: [0, 0, 0, 0], bomb: [false, false, false, false],
+  botSeats: new Set(), on: [true, true, true, true], names: [], sentDir: 0, quiet: false, desyncs: 0,
+};
+const DEC = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+const encode = ({ dx, dy, bomb }) => (dx < 0 ? 1 : dx > 0 ? 2 : dy < 0 ? 3 : dy > 0 ? 4 : 0) + (bomb ? 8 : 0);
+
+function startOnline(conn, first) {
+  net = conn;
+  HUMAN = conn.seat;
+  audio.unlock(); setPrefs(Save.data.settings); playMusic();
+  conn.on('round', onNetRound);
+  conn.on('tk', (m) => {
+    if (m.r !== ol.r) return;
+    for (const e of m.i) queueNet(e);
+    ol.confirmed = Math.max(ol.confirmed, m.n);
+  });
+  conn.on('players', (m) => { m.players.forEach((p, i) => { ol.on[i] = p.on || p.bot; ol.names[i] = p.name; }); renderCards(); });
+  conn.on('desync', () => { ol.desyncs++; console.warn('fuse online: desync'); });
+  conn.on('state', (st) => {
+    if (st === 'closed' && net === conn) { toast('Lost the connection to the match'); netBadge?.classList.add('lost'); }
+    if (netBadge) { netBadge.classList.toggle('lost', st === 'lost' || st === 'closed'); if (st === 'lost') netBadge.textContent = 'Reconnecting…'; }
+  });
+  emotes = mountEmotes(conn, $('#hud'), (seat) => (seat === HUMAN ? 'You' : ol.names[seat] || 'Player'));
+  netBadge = document.createElement('div');
+  netBadge.className = 'net-badge';
+  $('#hud').appendChild(netBadge);
+  played('fuse', 'Online match');
+  show('hud');
+  onNetRound(first);
+}
+
+function endOnline() {
+  if (!net) return;
+  net.leave();
+  net = null;
+  emotes?.destroy(); emotes = null;
+  netBadge?.remove(); netBadge = null;
+  HUMAN = 0;
+}
+
+function queueNet([tick, seat, k]) {
+  let list = ol.buf.get(tick);
+  if (!list) ol.buf.set(tick, (list = []));
+  list.push([seat, k]);
+}
+
+function onNetRound(m) {
+  if (m.r === 1 || !match || !match.online) {
+    match = {
+      online: true, level: 'normal', arena: -1, target: net.info?.target ?? 3, looks: m.players.map((p) => p.look),
+      wins: m.players.map(() => 0), kos: m.players.map(() => 0), items: 0, rounds: 0, draws: 0, startArena: null,
+    };
+  }
+  match.wins = [...m.wins];
+  match.looks = m.players.map((p) => p.look);
+  match.rounds = m.r;
+  ol.names = m.players.map((p) => p.name);
+  ol.on = m.players.map((p) => p.on || p.bot);
+  Object.assign(ol, { r: m.r, sim: 0, confirmed: -1, acc: 0, sentDir: 0, dir: [0, 0, 0, 0], bomb: [false, false, false, false], botSeats: new Set(m.bots) });
+  ol.buf.clear();
+  const players = m.players.map((p, i) => ({ id: i, look: p.look, name: nameOf(i) }));
+  round = new Round(players, { seed: m.seed, arena: m.seed % ARENAS.length });
+  bots = [];
+  for (const i of ol.botSeats) bots[i] = new Bot(round, i, 'normal', m.seed + i);
+  world.load(round, HUMAN);
+  world.mode = 'play';
+  acc = 0;
+  fast = false;
+  $('#skip').classList.add('hidden');
+  if (screen !== 'hud' && screen !== 'paused') show('hud');
+  renderCards();
+  renderMe();
+  if (m.log) { for (const e of m.log) queueNet(e); ol.confirmed = m.n; }
+  if (m.in > 0) {
+    phase = 'count';
+    banner(`Round ${m.r}<small>${round.arena.name}</small>`, '#29e7ff');
+    const words = ['3', '2', '1', 'GO!'];
+    const go = (i) => {
+      $('#count').innerHTML = `<b>${words[i]}</b>`;
+      if (i === 3) { phase = 'play'; setTimeout(() => { if ($('#count').textContent === 'GO!') $('#count').innerHTML = ''; }, 600); }
+    };
+    setTimeout(() => countdown(go), Math.max(0, m.in - 1910));
+  } else { phase = 'play'; $('#count').innerHTML = ''; }
+}
+
+/** One lockstep tick: apply the inputs stamped for it, then step the shared simulation. */
+function stepOnline() {
+  const list = ol.buf.get(ol.sim);
+  if (list) {
+    for (const [seat, k] of list) {
+      if (k === 'bot') {
+        if (!ol.botSeats.has(seat)) { ol.botSeats.add(seat); bots[seat] = new Bot(round, seat, 'normal', round.seed + seat); }
+      } else if (Number.isInteger(k)) { ol.dir[seat] = k & 7; if (k & 8) ol.bomb[seat] = true; }
+    }
+    ol.buf.delete(ol.sim);
+  }
+  const inputs = round.players.map((p, i) => {
+    if (ol.botSeats.has(i)) return bots[i].input();
+    const d = DEC[ol.dir[i]] || DEC[0];
+    return { dx: d[0], dy: d[1], bomb: ol.bomb[i] };
+  });
+  ol.bomb.fill(false);
+  const evs = round.step(inputs);
+  ol.sim++;
+  world.events(evs);
+  onEvents(evs);
+  if (ol.sim % 60 === 0) net.send({ t: 'h', r: ol.r, n: ol.sim, h: hashRound() });
+}
+
+/** Send your input when it changes (direction) or when you drop a bomb. */
+function sendInput() {
+  if (!round || ol.botSeats.has(HUMAN) || !round.players[HUMAN].alive || round.over) return;
+  const k = encode(humanInput());
+  if ((k & 7) !== ol.sentDir || k & 8) { ol.sentDir = k & 7; net.send({ t: 'in', r: ol.r, k }); }
+}
+
+/** Run the ticks the server has confirmed, at real-time pace; catch up quickly when behind. */
+function runOnline(dt) {
+  if (!round || round.over) return;
+  if (phase === 'play' || phase === 'count') sendInput();
+  const ready = ol.confirmed + 1 - ol.sim;
+  if (ready <= 0) { ol.acc = Math.min(ol.acc + dt, STEP * 2); return; }
+  ol.acc += dt;
+  let want = Math.floor(ol.acc / STEP);
+  if (ready > 90) want = ready;                     // back from the background: catch up at once
+  else if (ready > 6) want += Math.ceil((ready - 6) / 3);
+  const n = Math.min(ready, want, 6000);
+  ol.acc = Math.max(0, Math.min(ol.acc - n * STEP, STEP * 2));
+  ol.quiet = n > 90;
+  for (let i = 0; i < n && !round.over; i++) stepOnline();
+  ol.quiet = false;
+  if (netBadge) {
+    const ms = Math.round(net.rtt);
+    netBadge.textContent = `${ms} ms`;
+    netBadge.classList.toggle('bad', ms > 180);
+  }
+}
+
+/** A cheap fingerprint of the round, compared between players to catch any drift. */
+function hashRound() {
+  let h = 2166136261;
+  const mix = (v) => { h = Math.imul(h ^ (v | 0), 16777619); };
+  for (const p of round.players) { mix(Math.round(p.x * 1000)); mix(Math.round(p.y * 1000)); mix(p.alive ? 1 : 0); mix(p.bombs); mix(p.range); mix(p.speed); }
+  for (const b of round.bombs) { mix(b.cx); mix(b.cy); mix(Math.round(b.t * 1000)); }
+  for (let k = 0; k < round.grid.length; k++) mix(round.grid[k]);
+  return h >>> 0;
+}
+
 // ------------------------------------------------------------------ input
 const held = [];                   // direction keys, most recent last
 let bombQueued = false;
@@ -361,7 +534,7 @@ addEventListener('keydown', (e) => {
   if (screen === 'hud' && (k === ' ' || k === 'x' || k === 'enter' || k === 'e')) queueBomb();
   if (k === 'escape' || k === 'p') { if (screen === 'hud') pause(); else if (screen === 'paused') resume(); }
   if (k === 'enter' && screen === 'setup') startMatch();
-  if (k === 'enter' && screen === 'over') startMatch();
+  if (k === 'enter' && screen === 'over' && !net) startMatch();
 });
 addEventListener('keyup', (e) => { const i = held.indexOf(e.key.toLowerCase()); if (i >= 0) held.splice(i, 1); });
 addEventListener('blur', () => { held.length = 0; });
@@ -455,7 +628,7 @@ function readPad() {
     if (Math.hypot(ax, ay) < 0.3) { ax = 0; ay = 0; }
     if (b(14)) ax = -1; if (b(15)) ax = 1; if (b(12)) ay = -1; if (b(13)) ay = 1;
     const bomb = b(0) || b(2);
-    if (bomb && !padBomb) { if (screen === 'hud') queueBomb(); else if (screen === 'setup' || screen === 'over') startMatch(); }
+    if (bomb && !padBomb) { if (screen === 'hud') queueBomb(); else if (screen === 'setup' || (screen === 'over' && !net)) startMatch(); }
     padBomb = bomb;
     if (b(9) && !padPause) { if (screen === 'hud') pause(); else if (screen === 'paused') resume(); }
     padPause = b(9);
@@ -501,6 +674,8 @@ function humanInput() {
 // ------------------------------------------------------------------ pause
 function pause() {
   if (screen !== 'hud' || phase === 'done') return;
+  $('#restart').classList.toggle('hidden', !!net);
+  $('#quit').lastChild.textContent = net ? 'Leave online match' : 'Leave match';
   show('paused', { keepHud: true });
 }
 function resume() {
@@ -509,6 +684,7 @@ function resume() {
   last = performance.now();
 }
 function leave() {
+  endOnline();
   match = null;
   show('setup');
   renderSetup();
@@ -589,7 +765,22 @@ $('#resume').addEventListener('click', resume);
 $('#quit').addEventListener('click', leave);
 $('#restart').addEventListener('click', () => { if (screen === 'paused') startMatch(); });
 $('#skip').addEventListener('click', () => { fast = true; $('#skip').classList.add('hidden'); });
-$('#o-again').addEventListener('click', startMatch);
+$('#o-again').addEventListener('click', () => {
+  if (!net) { startMatch(); return; }
+  net.send({ t: 'again' });
+  const b = $('#o-again');
+  b.disabled = true;
+  b.lastChild.textContent = 'Waiting for the others…';
+});
+$('#online').addEventListener('click', () => goOnline());
+function goOnline(joinCode) {
+  audio.unlock();
+  openOnline({
+    game: 'fuse', title: 'Fuse', look: Save.data.look, joinCode, colors: FUSELINGS.map((f) => f.color),
+    onRoom: (conn, first) => startOnline(conn, first),
+    onBots: () => startMatch(),
+  });
+}
 $('#o-setup').addEventListener('click', leave);
 $('#o-share').addEventListener('click', () => {
   const r = lastResult;
@@ -618,6 +809,20 @@ function frame(now) {
   last = now;
   quality.sample();
   if (screen === 'loading') return;
+  if (net) {
+    // online games never pause: the menu opens over the running match
+    runOnline(dt);
+    if (phase === 'after') {
+      afterT -= dt;
+      if (afterT <= 0 && Math.max(...match.wins) >= match.target && phase !== 'done') endMatch();
+    }
+    world.update(dt);
+    if (screen === 'hud' || screen === 'paused') renderClock();
+    if ((screen === 'hud' || screen === 'paused') && closeView() && (miniT -= dt) <= 0) { miniT = 0.1; drawMini(); }
+    if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
+    post.render(dt);
+    return;
+  }
   if (screen === 'paused') { post.render(0); return; }
 
   const sim = phase === 'play' || phase === 'demo' || phase === 'demo-after' || (phase === 'after' && !round.over);
@@ -661,6 +866,7 @@ window.fuse = {
   state: () => ({
     screen, phase, time: round ? round.time : 0, alive: round ? round.alive().length : 0, arena: round ? round.arena.id : null,
     wins: match ? [...match.wins] : null, rounds: match ? match.rounds : 0, last: lastResult, bombs: round ? round.bombs.length : 0,
+    online: net ? { seat: HUMAN, r: ol.r, sim: ol.sim, confirmed: ol.confirmed, bots: [...ol.botSeats], desyncs: ol.desyncs, hash: round ? hashRound() : 0, rtt: net.rtt } : null,
     me: round && match ? (({ x, y, alive, bombs, range, speed }) => ({ x, y, alive, bombs, range, speed }))(round.players[HUMAN]) : null,
   }),
   start: startMatch, world, get round() { return round; },
@@ -689,7 +895,10 @@ async function boot() {
   document.body.classList.toggle('lefty', !!Save.data.settings.lefty);
   if (!touch) $('#title-help').textContent = 'Arrows or WASD to move · Space to drop a bomb';
   else $('#title-help').textContent = useDpad() ? 'Move with the D-pad · tap BOMB to drop one' : 'Drag anywhere to move · tap BOMB to drop one';
-  if (AUTO) startMatch(); else show('title');
+  const roomCode = params.get('room');
+  if (AUTO) startMatch();
+  else if (roomCode) { renderSetup(); show('setup'); goOnline(roomCode.toUpperCase()); }
+  else show('title');
   requestAnimationFrame((t) => { last = t; frame(t); });
 }
 boot();
