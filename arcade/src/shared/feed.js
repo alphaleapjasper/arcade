@@ -16,6 +16,7 @@
 //   m.finish(res)   your result for this round
 import * as ui from './ui.js';
 import { mountEmotes } from './online.js';
+import { xpStrip } from './xpbar.js';
 import { Profile } from './profile.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -79,13 +80,13 @@ export function feedMatch(conn, first, opts) {
     card.className = 'screen g-screen g-scrim fd-over';
     card.innerHTML = `<div class="g-card g-panel">
       <h2 class="result ${won || draw ? 'win' : 'lose'}">${won ? 'YOU WIN!' : draw ? 'DRAW!' : `${PLACE[place] || ''} PLACE`}</h2>
-      <p class="g-sub">+${counted.xp} XP · level ${Profile.level()}${counted.levelUp ? ' · LEVEL UP!' : ''}</p>
       <div class="fd-rank">${rows.map((x, i) => `<div class="fd-row${x.seat === me ? ' fd-me' : ''} g-pop"><i>${PLACE[places[i]]}</i><span class="on-dot" style="--c:${colorOf(x.seat)}"></span><span class="fd-n">${esc(nameOf(x.seat))}</span><b>${x.res ? esc(opts.label(x.res)) : x.left ? 'left' : 'no result'}</b></div>`).join('')}</div>
       <button class="g-btn primary xl" data-a="again" data-icon="restart">Rematch</button>
       <button class="g-btn ghost" data-a="leave" data-icon="home">Leave</button>
     </div>`;
     document.body.appendChild(card);
     ui.hydrateIcons(card);
+    xpStrip(card.querySelector('.g-card'), counted, card.querySelector('[data-a="again"]'));
     ui.popIn(card.querySelectorAll('.fd-row'));
     if (won) ui.haptic('success');
     card.addEventListener('click', (e) => {

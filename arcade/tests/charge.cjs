@@ -75,7 +75,13 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
 
     // The win card's Share: falls back to copy + download in a headless browser.
     await page.evaluate(() => window.chargeStart(3)); await sleep(600); await act('start'); await sleep(900);
+    const xp0 = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.profile') || '{}').xp | 0);
     await page.evaluate(() => window.chargeFinish(true)); await sleep(900);
+    // a solo win earns arcade XP, shown on the card (see src/shared/xpbar.js)
+    const xp1 = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.profile') || '{}').xp | 0);
+    const strip = await page.$eval('#card .g-xp .g-xp-gain', (e) => e.textContent).catch(() => null);
+    if (xp1 > xp0 && strip && strip.includes(`+${xp1 - xp0} XP`)) console.log(`${name}: the win earned ${xp1 - xp0} XP, shown on the card`);
+    else fail(`${name}: XP after a win: ${xp0} -> ${xp1}, strip ${strip}`);
     await page.waitForSelector('#card .buttons .btn.g-pop.on', { timeout: 6000 }).then(() => console.log(`${name}: win card ends with its buttons popped in`)).catch(() => fail(`${name}: win card buttons never popped in`));
     await shot('8-win-card');
     const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);

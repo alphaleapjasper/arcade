@@ -5,6 +5,8 @@
 //   ?song=<id>&diff=<easy|normal|hard>  jump straight into a song
 //   ?autoplay                           the game plays itself (every note Perfect)
 //   ?simclock=<rate>                    run on a simulated clock without audio, rate x real time
+import { Profile } from '../shared/profile.js';
+import { xpStrip } from '../shared/xpbar.js';
 import { setPlaying, settingsRows, toggleSetting, canVibrate, buzz } from '../shared/mobile.js';
 import '../shared/base.css';
 import * as ui from '../shared/ui.js';
@@ -491,15 +493,19 @@ function commit() {
     save('pulse.best', bests);
   }
   prefs.played++; save('pulse.prefs', prefs);
-  run.counted = { r, isNew };
+  // a duel counts once for both players in feed.js (online XP); autoplay earns nothing
+  const award = duel || AUTOPLAY ? null : Profile.award('pulse', r.failed ? 5 : 10 + 5 * r.stars,
+    { clears: r.failed ? 0 : 1, gradeA: !r.failed && ['A', 'S', 'S+'].includes(r.grade) ? 1 : 0, combo: r.maxCombo });
+  run.counted = { r, isNew, award };
   return run.counted;
 }
 
 function finish() {
   if (!run || run.ended) return;
   run.ended = true;
-  const { r, isNew } = commit();
+  const { r, isNew, award } = commit();
   run.result = r;
+  xpStrip($('results').querySelector('.panel'), award, $('r-retry'));
   $('r-song').textContent = `${run.song.title} · ${diff.toUpperCase()} Lv ${run.song.levels[diff]}`;
   const g = $('r-grade');
   g.textContent = r.grade; g.className = 'grade' + (r.grade === 'F' ? ' F' : '');

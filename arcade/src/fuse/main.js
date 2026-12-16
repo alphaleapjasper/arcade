@@ -15,6 +15,7 @@ import { quality } from '../shared/quality.js';
 import { shareScore } from '../shared/share.js';
 import '../shared/pwa.js';
 import { openOnline, mountEmotes } from '../shared/online.js';
+import { xpStrip } from '../shared/xpbar.js';
 import { Profile } from '../shared/profile.js';           // offline play and updates (built site only)
 import { Round, ARENAS, STEP } from './rules.js';
 import { Bot, LEVELS } from './ai.js';
@@ -202,8 +203,9 @@ function countMatch() {
   if (match.counted) return match.counted;
   const w = match.wins;
   const won = w.indexOf(Math.max(...w)) === HUMAN;
-  if (net) { const p = Profile.addOnline('fuse', won); match.counted = { won, streak: 0, xp: p.xp, levelUp: p.levelUp }; return match.counted; }
+  if (net) { const p = Profile.addOnline('fuse', won); match.counted = { won, streak: 0, xp: p.xp, levelUp: p.levelUp, award: p }; return match.counted; }
   match.counted = Save.finishMatch({ won, rounds: w[HUMAN], kos: match.kos[HUMAN], level: match.level });
+  match.counted.award = AUTO ? null : Profile.award('fuse', won ? 30 : 15, { matches: 1, wins: won ? 1 : 0, kos: match.kos[HUMAN] });
   return match.counted;
 }
 
@@ -221,7 +223,7 @@ function endMatch() {
   t.textContent = won ? 'VICTORY' : 'DEFEAT';
   t.className = 'result ' + (won ? 'win' : 'lose');
   $('#o-sub').textContent = net
-    ? (won ? `You won online, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))} · +${res.xp} XP` : `${nameOf(champ)} took the match · +${res.xp} XP`)
+    ? (won ? `You won online, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}` : `${nameOf(champ)} took the match`)
     : won
     ? `You beat three ${LEVEL_NAMES[match.level].toLowerCase()} bots, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}`
     : `${FUSELINGS[match.looks[champ]].name} took the match`;
@@ -245,6 +247,7 @@ function endMatch() {
   ui.hydrateIcons($('#over'));
   setTimeout(() => {
     show('over');
+    xpStrip($('#over .over-card'), res.award, $('#o-again'));
     ui.reward({
       pops: $('#o-podium').children,
       counts: [...$('#o-stats').querySelectorAll('b')].slice(0, 3).map((b) => [b, +b.dataset.v]),

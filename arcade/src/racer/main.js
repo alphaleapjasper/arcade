@@ -17,6 +17,8 @@ import { ROAD_HALF } from './course.js';
 import { Save } from './save.js';
 import { sfx, vibrate, playMusic, music, countdown, beep, engine, loadSounds, setPrefs } from './sound.js';
 import { openOnline } from '../shared/online.js';
+import { Profile } from '../shared/profile.js';
+import { xpStrip } from '../shared/xpbar.js';
 import { feedMatch } from '../shared/feed.js';
 import * as THREE from 'three';
 import { shareScore } from '../shared/share.js';
@@ -132,7 +134,12 @@ let lastSummary = null;
 // This run's saved result. A run is over the moment the car wrecks; the 1.7 s crash plays out
 // before the results, so if the page is hidden or closed in that time the run is counted then.
 let counted = null;
-function countRun(sum) { return (counted ??= Save.finishRun(sum)); }
+function countRun(sum) {
+  if (counted) return counted;
+  counted = Save.finishRun(sum);
+  counted.award = AUTO ? null : Profile.award('racer', Math.min(40, Math.floor(sum.dist / 100)), { dist: Math.round(sum.dist), near: sum.near, cells: sum.cells });
+  return counted;
+}
 function gameOver(sum) {
   engine.stop();
   sfx('gameover', { volume: 0.8 });
@@ -150,6 +157,7 @@ function gameOver(sum) {
   ].join('');
   setTimeout(() => {
     show('over');
+    xpStrip($('#over .over-card'), res.award, $('#o-retry'));
     const b = [...$('#o-stats').querySelectorAll('b')];
     ui.reward({
       counts: [[$('#o-score'), sum.score, (v) => Math.round(v).toLocaleString()], [b[0], sum.dist, (v) => `${Math.round(v).toLocaleString()} m`], [b[1], sum.near], [b[2], sum.cells]],

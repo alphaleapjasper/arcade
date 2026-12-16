@@ -24,6 +24,8 @@ import '../shared/pwa.js';           // offline play and updates (built site onl
 
 import { openOnline } from '../shared/online.js';
 import { feedMatch } from '../shared/feed.js';
+import { Profile } from '../shared/profile.js';
+import { xpStrip } from '../shared/xpbar.js';
 const $ = (s) => document.querySelector(s);
 const TIPS = {
   1: 'Tap a gem to add a charge. The dots show how full it is.',
@@ -347,7 +349,9 @@ function commitWin(force = false) {
   if (duel) return null;            // a duel never touches the map, stars or streak
   if (winResult || !board || !(force || board.g.state === 'win')) return winResult;
   const g = board.g;
+  const had = Save.stars(levelN) | 0;
   winResult = Save.recordWin(levelN, g.moves - g.used, getLevel(levelN).moves);
+  winResult.award = Profile.award('charge', 5 + 5 * Math.max(0, winResult.stars - had), { wins: 1, three: winResult.stars === 3 ? 1 : 0, chain: g.best });
   return winResult;
 }
 
@@ -360,7 +364,7 @@ function onFinished(win) {
   }
   if (win) {
     const left = g.moves - g.used;
-    const { stars, gift, chests } = commitWin(true);
+    const { stars, gift, chests, award } = commitWin(true);
     Sfx.play('win');
     Haptics.success();
     fx.confetti(160);
@@ -374,6 +378,7 @@ function onFinished(win) {
     const card = showCard(html, [['Map', 'ghost', 'map', () => after(showMap)],
       [next ? 'Next level' : 'All done', 'go', 'next', () => after(() => (next ? showLevelCard(levelN + 1) : showMap()))]]);
     // the stars pop in one by one (each with its chime), then the off ones and the buttons
+    xpStrip(card.querySelector('.buttons').parentElement, award, card.querySelector('.buttons'));
     const imgs = [...card.querySelectorAll('.stars img')], btns = [...card.querySelectorAll('.buttons .btn')];
     btns.forEach((b) => b.classList.add('g-pop'));
     (async () => {
@@ -416,6 +421,7 @@ function onFinished(win) {
 
 function lost() {
   const had = Save.data.streak | 0;
+  if (board) Profile.award('charge', 0, { chain: board.g.best });   // a long chain still counts for today's challenge
   Save.recordLoss();
   showCard(`<p class="kicker">LEVEL ${levelN}</p><h2>Level failed</h2><p>${had > 0 ? `Your ${had}-win streak is over. ` : ''}Every try deals a new board.</p>`,
     [['Map', 'ghost', 'map', showMap], ['Try again', 'go', 'retry', () => startLevel(levelN)]]);
