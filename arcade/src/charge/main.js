@@ -163,7 +163,7 @@ function showMap() {
   screen = 'map';
   setPlaying(false);
   buildMap();
-  show('#map', true); show('#map-top', true); show('#play-next', true); show('#game', false);
+  show('#map', true); show('#map-top', true); show('#play-next', true); show('#duel', true); show('#game', false);
   backdrop.dim(1);
   actions = { play: () => showLevelCard(Save.unlocked()) };
   setPalette(Save.unlocked());
@@ -251,7 +251,7 @@ function startLevel(n, seed = (Math.random() * 2 ** 32) >>> 0) {
   ui.screenChanged();
   setPalette(n);
   Music.forZone(zoneOf(n));
-  show('#map', false); show('#map-top', false); show('#play-next', false); show('#game', true);
+  show('#map', false); show('#map-top', false); show('#play-next', false); show('#duel', false); show('#game', true);
   backdrop.dim(0.92);
   const lv = getLevel(n);
   renderer.shadowMap.enabled = quality.tier >= 1;
