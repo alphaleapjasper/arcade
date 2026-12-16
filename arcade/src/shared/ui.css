@@ -246,3 +246,20 @@ body.g-kit .icon-btn { font-size: 0; }
 .g-xp-daily li.all { color: var(--accent-2); }
 .g-xp-daily b { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .g-xp-daily li { opacity: 1; transform: none; } }
+
+/* ------------------------------------------------------------------ first-time tips (coach.js) */
+.g-coach { position: fixed; inset: 0; z-index: 60; }
+.g-coach-hole { position: fixed; border-radius: 16px; box-shadow: 0 0 0 200vmax rgba(8, 3, 24, .66), 0 0 0 3px var(--accent-2), 0 0 24px var(--accent-2);
+  transition: left .35s var(--ease-out), top .35s var(--ease-out), width .35s var(--ease-out), height .35s var(--ease-out); pointer-events: none;
+  animation: g-coach-pulse 1.6s ease-in-out infinite; }
+.g-coach.free .g-coach-hole { left: 50% !important; top: 50% !important; width: 0 !important; height: 0 !important; box-shadow: 0 0 0 200vmax rgba(8, 3, 24, .72); animation: none; }
+@keyframes g-coach-pulse { 50% { box-shadow: 0 0 0 200vmax rgba(8, 3, 24, .66), 0 0 0 5px var(--accent-2), 0 0 34px var(--accent-2); } }
+.g-coach-tip { position: fixed; left: 50%; width: min(340px, calc(100vw - 32px)); transform: translateX(-50%); padding: 14px 16px; border-radius: 18px; text-align: left; box-sizing: border-box; }
+.g-coach.free .g-coach-tip { top: 50% !important; bottom: auto !important; transform: translate(-50%, -50%); }
+.g-coach-tip.in { animation: g-coach-in .38s var(--spring) both; }
+@keyframes g-coach-in { from { opacity: 0; scale: .85; } }
+.g-coach-k { margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-2); }
+.g-coach-t { margin: 0 0 12px; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+.g-coach-b { display: flex; justify-content: flex-end; gap: 8px; }
+.g-coach-b [hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .g-coach-hole { animation: none; transition: none; } .g-coach-tip.in { animation: none; } }

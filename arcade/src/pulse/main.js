@@ -7,6 +7,7 @@
 //   ?simclock=<rate>                    run on a simulated clock without audio, rate x real time
 import { Profile } from '../shared/profile.js';
 import { xpStrip } from '../shared/xpbar.js';
+import { coach, coaching, say, resetTips, onlineTip } from '../shared/coach.js';
 import { setPlaying, settingsRows, toggleSetting, canVibrate, buzz } from '../shared/mobile.js';
 import '../shared/base.css';
 import * as ui from '../shared/ui.js';
@@ -272,7 +273,14 @@ function previewTime() {
 
 // ---------- play ----------
 async function startPlay(goAt = 0) {
-  if (duel && !goAt) return;
+  if ((duel && !goAt) || coaching()) return;
+  if (!duel && !SIM) {
+    await coach('pulse', [
+      { title: 'How to play', text: say('Notes slide down four lanes. Tap a lane just as its note reaches the line.', 'Notes slide down four lanes. Press D, F, J or K just as a note reaches the line.') },
+      { title: 'Long notes', text: say('A note with a tail is a hold: keep your finger down until the tail passes the line.', 'A note with a tail is a hold: keep the key down until the tail passes the line.') },
+      { title: 'Fever', text: 'Keep a combo going to fill the Fever meter. During Fever every hit scores double. Misses drain your life.' },
+    ]);
+  }
   const s = songs[songIndex];
   const chart = charts.get(s.id);
   stopPreview();
@@ -563,6 +571,7 @@ function syncSettings() {
     { head: 'Device' },
     ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
     { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'tips', label: 'Show tips again', value: 'Reset' },
   ]);
 }
 function saveSettings() { save('pulse.settings', settings); clock.inputOffset = settings.inputOffset / 1000; applyVolumes(); syncSettings(); }
@@ -580,6 +589,7 @@ $('set-list').addEventListener('click', (e) => {
   if (k === 'hits') settings.hitSounds = !settings.hitSounds;
   else if (k === 'el') settings.earlyLate = !settings.earlyLate;
   else if (k === 'vib') { settings.vibrate = !settings.vibrate; if (settings.vibrate) buzz('hit'); }
+  else if (k === 'tips') { resetTips('pulse'); ui.toast('Tips will show before your next song'); return; }
   else if (k === 'quality') { quality.setMode({ auto: 'high', high: 'low', low: 'auto' }[quality.mode]); syncSettings(); return; }
   saveSettings();
 });
@@ -726,3 +736,4 @@ window.pulse = {
 
 requestAnimationFrame(frame);
 boot().catch((e) => { $('loadmsg').textContent = 'Could not load: ' + e.message; console.error(e); });
+onlineTip('#title-online');

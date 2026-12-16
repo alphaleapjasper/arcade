@@ -16,6 +16,7 @@ import { shareScore } from '../shared/share.js';
 import '../shared/pwa.js';
 import { openOnline, mountEmotes } from '../shared/online.js';
 import { xpStrip } from '../shared/xpbar.js';
+import { coach, say, resetTips, onlineTip } from '../shared/coach.js';
 import { Profile } from '../shared/profile.js';           // offline play and updates (built site only)
 import { Round, ARENAS, STEP } from './rules.js';
 import { Bot, LEVELS } from './ai.js';
@@ -177,7 +178,13 @@ function startRound() {
     }
   };
   if (AUTO && TIMESCALE > 1) { go(3); return; }
-  setTimeout(() => countdown(go), 700);
+  const begin = () => setTimeout(() => countdown(go), 700);
+  if (net || match.rounds > 1) { begin(); return; }
+  coach('fuse', [
+    { el: ['#dpad', '#stick'], title: 'Moving', text: say('Move with this pad. Hold a direction and you turn at the next gap.', 'Move with the arrow keys or WASD (or a gamepad).') },
+    { el: '#bomb', text: say('Drop a bomb. It blasts in a cross after a few seconds: crates break, rivals in the blast are out, and so are you.', 'Drop a bomb with Space. It blasts in a cross after a few seconds: crates break, rivals in the blast are out, and so are you.') },
+    { title: 'Winning', text: 'Crates hide power-ups: more bombs, a bigger blast, speed, kick and a shield. Be the last one standing to win the round.' },
+  ]).then(begin);
 }
 
 function endRound(winner) {
@@ -735,6 +742,7 @@ function renderSettings() {
     { head: 'Device' },
     ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
     { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'tips', label: 'Show tips again', value: 'Reset' },
     { k: 'reset', label: 'Reset stats', danger: true },
   ]);
 }
@@ -746,6 +754,7 @@ $('#set-list').addEventListener('click', (e) => {
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
   else if (k === 'controls') s.controls = (s.controls ?? 'dpad') === 'dpad' ? 'stick' : 'dpad';
   else if (k === 'view') s.view = (s.view ?? 'close') === 'close' ? 'whole' : 'close';
+  else if (k === 'tips') { resetTips('fuse'); ui.toast('Tips will show in your next match'); }
   else if (k === 'reset') {
     ui.confirmBox('Reset your matches, wins and knock-outs?', { yes: 'Reset' }).then((ok) => { if (ok) { Save.reset(); toast('Stats reset'); renderSettings(); } });
     return;
@@ -907,3 +916,4 @@ async function boot() {
   requestAnimationFrame((t) => { last = t; frame(t); });
 }
 boot();
+onlineTip('#title-online');

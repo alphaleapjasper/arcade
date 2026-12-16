@@ -19,6 +19,7 @@ import { sfx, vibrate, playMusic, music, countdown, beep, engine, loadSounds, se
 import { openOnline } from '../shared/online.js';
 import { Profile } from '../shared/profile.js';
 import { xpStrip } from '../shared/xpbar.js';
+import { coach, coaching, say, resetTips, onlineTip } from '../shared/coach.js';
 import { feedMatch } from '../shared/feed.js';
 import * as THREE from 'three';
 import { shareScore } from '../shared/share.js';
@@ -96,8 +97,8 @@ function toGarage() {
 
 // ------------------------------------------------------------------ race
 let counting = false;
-function race() {
-  if (online) return;
+async function race() {
+  if (online || coaching()) return;
   if (!AUTO) audio.unlock();
   zeroTilt();
   world.reset(SEED ?? ((Math.random() * 2 ** 31) | 0));
@@ -107,6 +108,11 @@ function race() {
   $('#hud').classList.remove('hidden');
   hudShields();
   counting = true;
+  await coach('racer', [
+    { title: 'Steering', text: say('Drag left and right anywhere on the screen to steer (or turn on Tilt to steer in Settings).', 'Steer with the arrow keys or A and D.') },
+    { el: '#boost', text: say('Energy cells fill this meter. Tap it to boost: you smash through anything while it lasts.', 'Energy cells fill this meter. Press Space to boost: you smash through anything while it lasts.') },
+    { el: '#mult', text: 'Pass close to barriers and pods without touching them: near misses build your score multiplier. Ramps launch you over gaps.' },
+  ]);
   const words = ['3', '2', '1', 'GO'];
   countdown((i) => {
     $('#count').innerHTML = `<b>${words[i]}</b>`;
@@ -310,6 +316,7 @@ function renderSettings() {
     { head: 'Device' },
     ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
     { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'tips', label: 'Show tips again', value: 'Reset' },
     { k: 'reset', label: 'Reset progress', danger: true },
   ]);
 }
@@ -319,6 +326,7 @@ $('#set-list').addEventListener('click', async (e) => {
   const k = b.dataset.k, s = Save.data.settings;
   if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
+  else if (k === 'tips') { resetTips('racer'); toast('Tips will show before your next run'); }
   else if (k === 'reset') { if (await ui.confirmBox('Reset your best score, missions and colours?', { yes: 'Reset' })) { Save.reset(); world.setSkin(0); toast('Progress reset'); } }
   else if (k === 'steer') s.steer = ((s.steer ?? 1) + 1) % 3;
   else if (k === 'lefty') { s.lefty = !s.lefty; document.body.classList.toggle('lefty', s.lefty); }
@@ -575,3 +583,4 @@ async function boot() {
   requestAnimationFrame((t) => { last = t; frame(t); });
 }
 boot();
+onlineTip('#title-online');

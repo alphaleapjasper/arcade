@@ -22,6 +22,7 @@ import { Save } from './save.js';
 import { sfx, tick, vibrate, playMusic, music, loadSounds, setPrefs } from './sound.js';
 import { openOnline, mountEmotes } from '../shared/online.js';
 import { xpStrip } from '../shared/xpbar.js';
+import { coach, say, resetTips, onlineTip } from '../shared/coach.js';
 import { lockstep } from '../shared/lockstep.js';
 import { Profile } from '../shared/profile.js';
 import { OWNER_COLORS } from './world.js';
@@ -149,6 +150,12 @@ function startGame(i = mapIndex) {
   const m = MAPS[i];
   banner(`${m.name}<small>${m.waves} waves · build, then start</small>`, PALETTES[m.id].edge);
   updateHud();
+  setTimeout(() => { if (phase === 'play' && !co) coach('guard', [
+    { el: '#towers', title: 'Building', text: say('Pick a tower here, then tap a free pad beside the road. Tap the pad again to build.', 'Pick a tower here (or press 1 to 5), then click a free pad beside the road.') },
+    { el: '#next', text: 'Start the first wave when you are ready. Calling the next wave early pays bonus gold.' },
+    { title: 'Your towers', text: say('Tap a tower to upgrade it, choose what it aims at, or sell it to rebuild somewhere else.', 'Click a tower (or press U) to upgrade it, choose what it aims at, or sell it to rebuild somewhere else.') },
+    { el: '#speed', text: 'Speed the game up to 2× or 3× once your defence holds.' },
+  ]); }, 900);
   // small screens: say once that the board can be zoomed
   if (!AUTO && Math.min(innerWidth, innerHeight) < 520 && matchMedia('(pointer: coarse)').matches && !localStorage.getItem('guard.pinchHint')) {
     localStorage.setItem('guard.pinchHint', '1');
@@ -633,6 +640,7 @@ function renderSettings() {
     { head: 'Device' },
     ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
     { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'tips', label: 'Show tips again', value: 'Reset' },
     { k: 'reset', label: 'Reset progress', danger: true },
   ]);
 }
@@ -642,6 +650,7 @@ $('#set-list').addEventListener('click', (e) => {
   const k = b.dataset.k, s = Save.data.settings;
   if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
+  else if (k === 'tips') { resetTips('guard'); toast('Tips will show on your next map'); }
   else if (k === 'reset') {
     ui.confirmBox('Reset your stars, unlocked maps and totals?', { yes: 'Reset' }).then((ok) => { if (ok) { Save.reset(); toast('Progress reset'); renderSettings(); } });
     return;
@@ -928,3 +937,4 @@ async function boot() {
   setTimeout(() => { try { icons = world.towerIcons(); renderBar(); } catch (err) { console.warn('icons:', err); } }, 600);
 }
 boot();
+onlineTip('#title-online');

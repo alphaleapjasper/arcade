@@ -9,6 +9,8 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 
 **Level, XP and daily challenges.** Every finished run earns arcade XP toward one level shared by all five games (`src/shared/profile.js`), shown as a bar on each result screen (`src/shared/xpbar.js`). Online matches earn more: 60 for a win, 25 otherwise. Each day brings three challenges for three different games, the same for every player (`src/shared/daily.js`): each pays +50 XP, and finishing all three grows a day streak worth +50 XP per day, up to 250. The phone lobby's **Today** button and the desktop page show them.
 
+**First-time tips.** Each game explains itself in two to four short steps the first time you play (`src/shared/coach.js`), and the title screens point once at Play online. Settings, **Show tips again**, brings a game's tips back.
+
 | Game | What it is |
 |---|---|
 | **Pulse** (`pulse/`) | Rhythm game. Notes slide down four neon lanes; tap (or press D F J K) as they reach the line. Five original songs, three difficulties each, holds, chords, Fever, life gauge, timing calibration. |
@@ -89,6 +91,7 @@ node tests/online.cjs  http://localhost:5173/  # starts a local game server: Fus
                                               # (same course, rival car, versus card, rematch), Pulse and Charge duels, Glowguard
                                               # co-op (same map, towers show on both, same result and hash, hand-over on leave);
                                               # NET=wss://... for live, ONLY=racer,pulse... to narrow, PHONE=1 for a phone screen
+node tests/tips.cjs    http://localhost:5173/  # first-time tips: shown once, step by step, Show tips again, none with autoplay
 node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier
 node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 15 (portrait, sideways, notch), budget Android

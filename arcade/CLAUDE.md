@@ -16,7 +16,7 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 
 ## Hooks the tests and you can use
 
-- URL flags: `?autoplay` (Pulse, Fuse, Glowguard), `?autopilot` (Skyline Rush), `?seed=N`, `?timescale=N` (capped: racer 8, Fuse 16, Glowguard 30), `?simclock=N` (Pulse, silent clock), `?song=<id>&diff=easy|normal|hard` (Pulse), `?map=0..3` (Glowguard), `?target=N` (Fuse), `?tier=0|1|2`, `?fps`, `?page` (gallery: desktop hall on a touch screen).
+- URL flags: `?tips=on` (first-time tips, which are otherwise skipped in automated browsers and always under autoplay/autopilot), `?autoplay` (Pulse, Fuse, Glowguard), `?autopilot` (Skyline Rush), `?seed=N`, `?timescale=N` (capped: racer 8, Fuse 16, Glowguard 30), `?simclock=N` (Pulse, silent clock), `?song=<id>&diff=easy|normal|hard` (Pulse), `?map=0..3` (Glowguard), `?target=N` (Fuse), `?tier=0|1|2`, `?fps`, `?page` (gallery: desktop hall on a touch screen).
 - Window objects: `window.pulse`, `window.racer`, `window.fuse`, `window.guard`, `window.gallery` each have `state()`; Charge has `chargeState()`, `chargeStart(n)`, `chargeTap(i)`, `chargeFinish(win)`, `chargeDuel()`; `window.pulse.duel()`, `window.racer.state().online` and `window.guard.state().online` show an online match (Glowguard also has `goOnline()` and `leaveOnline()`); Fuse and Glowguard have `hold` to freeze the sim; `window.__perf.snapshot()` gives frame numbers.
 
 ## Don't "clean up" these
@@ -43,6 +43,7 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 - `Profile.award(game, xp, stats)` (`src/shared/profile.js`) counts a finished solo run: its XP, and its `stats` toward today's challenges (`src/shared/daily.js`, stat names in `POOL`). `addOnline` goes through it as game `'online'`. Each game calls it once per run, beside its own save; autoplay and autopilot runs earn nothing, and a feed duel counts only through `feed.js`.
 - `daily.js` has no DOM and no clock (the day key is passed in): picks come from a hash of the local date, so every player gets the same three. Tests: `tests/daily.test.js`.
 - `xpStrip(card, award, before)` (`src/shared/xpbar.js`) draws the level bar on a results card.
+- First-time tips: `coach(game, steps)` (`src/shared/coach.js`) shows once per game; seen ones live in `arcade.coach`. They skip themselves when `navigator.webdriver` is set, so browser tests never meet them unless the page has `?tips=on` (`tests/tips.cjs`).
 
 ## Rules for changes
 
