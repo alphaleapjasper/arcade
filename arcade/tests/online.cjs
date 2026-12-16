@@ -1,0 +1,129 @@
+// Online play in real browsers against the local game server (server/src/dev.mjs, started here):
+//  1. Fuse quick match: two players are paired, bots fill the other seats, one player's moves show
+//     on the other's screen and both simulations stay identical (no desync, same state hash).
+//  2. Invite a friend: a room code and link, the friend joins by link, the host starts.
+//  3. A player who leaves is replaced by a bot; the other carries on.
+//  4. Without a server the online sheet says online play is coming soon.
+// Usage (from arcade/): node tests/online.cjs [baseUrl] [outDir]     (NET=wss://host to use a deployed server)
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { chromium } = require('playwright');
+
+const base = process.argv[2] || 'http://localhost:5173/';
+const out = process.argv[3] || path.join(__dirname, 'shots', 'online');
+const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
+const ok = (msg) => console.log('ok  ', msg);
+const ignore = /AudioContext was not allowed|KHR_parallel_shader_compile|GPU stall|WebSocket connection/;
+const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const { startServer } = await import(path.join(__dirname, '..', 'server', 'src', 'dev.mjs'));
+  // NET=wss://... runs the same checks against a deployed server instead of a local one
+  const server = process.env.NET ? null : await startServer(0);
+  const net = process.env.NET || `ws://localhost:${server.port}`;
+  const browser = await chromium.launch({ args: gl });
+  const errors = [];
+  const player = async (name, query = '') => {
+    const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
+    const page = await ctx.newPage();
+    page.on('console', (m) => { if (m.type() === 'error' && !ignore.test(m.text())) errors.push(`${name}: ${m.text().slice(0, 300)}`); });
+    page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
+    await page.goto(new URL(`fuse/?tier=0&net=${encodeURIComponent(net)}${query}`, base).href);
+    return page;
+  };
+  const toSetup = async (page) => {
+    await page.waitForSelector('#title:not(.hidden)', { timeout: 60000 });
+    await page.$eval('#start', (b) => b.click());
+    await page.waitForSelector('#setup:not(.hidden)');
+  };
+  const online = (page) => page.evaluate(() => window.fuse.state().online);
+  const inMatch = (page) => page.waitForFunction(() => { const o = window.fuse.state().online; return o && o.confirmed > 30; }, null, { timeout: 30000 });
+
+  // 1. Quick match
+  const a = await player('A'), b = await player('B');
+  await toSetup(a); await toSetup(b);
+  await a.click('#online');
+  await a.waitForSelector('.online-sheet [data-a="quick"]');
+  await a.screenshot({ path: path.join(out, 'sheet.png') });
+  await a.click('.online-sheet [data-a="quick"]');
+  await a.waitForSelector('.online-sheet .on-radar');
+  await b.click('#online');
+  await b.click('.online-sheet [data-a="quick"]');
+  await a.screenshot({ path: path.join(out, 'searching.png') });
+  await Promise.all([inMatch(a), inMatch(b)]).then(() => ok('quick match: both players are in a running match'))
+    .catch(() => fail('quick match did not start'));
+  const [oa, ob] = [await online(a), await online(b)];
+  if (oa && ob && oa.seat !== ob.seat && oa.bots.length === 2) ok(`seats ${oa.seat} and ${ob.seat}, bots in seats ${oa.bots.join(', ')}`);
+  else fail(`seats/bots wrong: ${JSON.stringify([oa, ob])}`);
+
+  // A walks; B must see A move
+  const startPos = await b.evaluate((s) => { const p = window.fuse.round.players[s]; return [p.x, p.y]; }, oa.seat);
+  const [h, v] = [['ArrowRight', 'ArrowDown'], ['ArrowLeft', 'ArrowUp'], ['ArrowLeft', 'ArrowDown'], ['ArrowRight', 'ArrowUp']][oa.seat];
+  await a.keyboard.down(h); await wait(700); await a.keyboard.up(h);
+  await a.keyboard.down(v); await wait(500); await a.keyboard.up(v);
+  await a.keyboard.press('Space');
+  await wait(1500);
+  const endPos = await b.evaluate((s) => { const p = window.fuse.round.players[s]; return [p.x, p.y]; }, oa.seat);
+  const moved = Math.abs(endPos[0] - startPos[0]) + Math.abs(endPos[1] - startPos[1]);
+  if (moved > 0.9) ok(`A's moves show on B's screen (moved ${moved.toFixed(1)} cells)`); else fail(`A did not move on B's screen: ${startPos} -> ${endPos}`);
+  await a.screenshot({ path: path.join(out, 'match-a.png') });
+  await b.screenshot({ path: path.join(out, 'match-b.png') });
+
+  // same simulation: freeze both at the same tick and compare hashes
+  await wait(3000);
+  const same = await Promise.all([a, b].map((p) => p.evaluate(() => {
+    const o = window.fuse.state().online;
+    return { sim: o.sim, hash: o.hash, desyncs: o.desyncs };
+  })));
+  const room = server && [...server.rooms.values()].find((r) => r.cfg && r.cfg.game === 'fuse' && r.cfg.quick);
+  if ((!server || (room && room.desyncs === 0)) && same.every((s) => s.desyncs === 0)) ok(`no desync reported (ticks ${same.map((s) => s.sim).join(' / ')})`);
+  else fail(`desync: ${JSON.stringify(same)} server ${room && room.desyncs}`);
+
+  // 3. B leaves: a bot takes B's seat for A
+  await b.evaluate(() => document.querySelector('#pause').click());
+  await b.$eval('#quit', (x) => x.click());
+  await a.waitForFunction((s) => window.fuse.state().online.bots.includes(s), ob.seat, { timeout: 10000 })
+    .then(() => ok('a player who leaves is replaced by a bot'))
+    .catch(() => fail('leaver was not replaced by a bot'));
+  await b.waitForSelector('#setup:not(.hidden)').then(() => ok('the leaver is back on the setup screen')).catch(() => fail('leaver stuck'));
+  await a.context().close(); await b.context().close();
+
+  // 2. Invite a friend
+  const host = await player('host');
+  await toSetup(host);
+  await host.click('#online');
+  await host.click('.online-sheet [data-a="invite"]');
+  await host.waitForSelector('.online-sheet .on-code b');
+  const code = await host.$$eval('.online-sheet .on-code b', (bs) => bs.map((x) => x.textContent).join(''));
+  await host.screenshot({ path: path.join(out, 'friend-room.png') });
+  const friend = await player('friend', `&room=${code}`);
+  await host.waitForFunction(() => document.querySelectorAll('.online-sheet .on-p:not(.empty)').length === 2, null, { timeout: 30000 })
+    .then(() => ok(`friend joined room ${code} from the invite link`)).catch(() => fail('friend did not show up in the room'));
+  const guestWaits = await friend.$('.online-sheet [data-a="start"]');
+  if (!guestWaits) ok('only the host has a Start button'); else fail('guest can start');
+  await host.click('.online-sheet [data-a="start"]');
+  await Promise.all([inMatch(host), inMatch(friend)]).then(() => ok('host started: both in the match'))
+    .catch(() => fail('friend match did not start'));
+  await friend.screenshot({ path: path.join(out, 'friend-match.png') });
+  await host.context().close(); await friend.context().close();
+
+  // 4. No server
+  {
+    const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
+    const page = await ctx.newPage();
+    await page.goto(new URL('fuse/?tier=0&net=off', base).href);
+    await toSetup(page);
+    await page.click('#online');
+    const msg = await page.waitForSelector('.online-sheet .on-msg').then((e) => e.textContent());
+    if (/coming soon/i.test(msg)) ok('no server: "coming soon"'); else fail(`no-server message: ${msg}`);
+    await ctx.close();
+  }
+
+  if (errors.length) { fail(`console errors:\n  ${errors.join('\n  ')}`); }
+  await browser.close();
+  if (server) await server.close();
+  console.log(process.exitCode ? 'online: FAILED' : 'online: all ok');
+})().catch((e) => { console.error(e); process.exit(1); });

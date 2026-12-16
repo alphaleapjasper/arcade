@@ -1,6 +1,6 @@
 # Arcade
 
-A free gallery of 3D browser games, made to be served as static files from GitHub Pages. No backend, no sign-up: everything runs on the player's device, and progress is saved in the browser (localStorage).
+A free gallery of 3D browser games, made to be served as static files from GitHub Pages. No sign-up: everything runs on the player's device, and progress is saved in the browser (localStorage). Online play (quick match with anyone, or a friend by link or code) goes through a small free game server, `server/` (see `server/README.md`); Fuse is online first.
 
 | Game | What it is |
 |---|---|
@@ -34,6 +34,7 @@ Useful URL flags:
 - `pulse/?autoplay` plays itself; add `&simclock=4` to run on a silent simulated clock at 4x speed.
 - `racer/?autopilot&seed=7` drives itself on a fixed course; `&timescale=4` runs it faster.
 - `fuse/?autoplay` starts a match where your Fuseling is a bot too; `&seed=3` fixes the rounds, `&target=1` sets the round wins per match, `&timescale=8` runs it faster.
+- any game: `?net=ws://localhost:8787` uses a local game server (`node server/src/dev.mjs`), `?net=off` none; `fuse/?room=CODE` joins a friend room.
 - `guard/?autoplay` starts a game the auto-player builds and runs; `&map=0..3` picks the map, `&timescale=20` runs it faster.
 
 The service worker only runs on the built site (`npm run build`, then `npm run preview`), never in `npm run dev`. `vite.config.js` writes `dist/sw.js` from `src/pwa/sw.js` with the list of built files.
@@ -68,7 +69,7 @@ Options for `tests/mobile.cjs`: `PAGES=pulse,guard` limits the pages, `PROFILES=
 With the dev server (or `npm run preview`) running, from `arcade/`:
 
 ```sh
-node --test tests/*.test.js                   # Pulse judging, racer course, Fuse rules and bots, Glowguard rules,
+node --test tests/*.test.js                   # online server (lobby, rooms, ticks, reconnects, limits), Pulse judging, racer course, Fuse rules and bots, Glowguard rules,
                                               # saves (bests never go down) and end-of-run event orderings (fast-check),
                                               # and cheap wins (tests/exploits.test.js: mashing, idling, one-key play don't win)
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
@@ -76,6 +77,8 @@ node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/s
 node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game; phone lobby swipe, sheets, Continue
 node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no hit; title, garage, pause, crash, best, share
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
+node tests/online.cjs  http://localhost:5173/  # starts a local game server: Fuse quick match in two browsers (moves show,
+                                              # no desync), a leaver becomes a bot, invite link + host start; NET=wss://... for live
 node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier
 node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 15 (portrait, sideways, notch), budget Android

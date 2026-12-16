@@ -4,3 +4,6 @@ public/charge/
 public/fonts/
 tests/shots/
 tools/assets/.cache/
+
+# wrangler dev local state
+server/.wrangler/
