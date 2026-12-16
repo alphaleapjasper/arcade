@@ -5,8 +5,7 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 - **Skyline Rush:** a race to 3,000 m for up to 4, where you see your rivals as see-through cars.
 - **Pulse:** a two-player duel on the same song.
 - **Charge:** a two-player duel on the same board.
-
-Glowguard co-op is next.
+- **Glowguard:** two-player co-op on one map. Each player has their own gold and towers (tinted cyan or pink); lives, waves and speed are shared, and a player who leaves hands their towers to the one who stays.
 
 | Game | What it is |
 |---|---|
@@ -85,7 +84,8 @@ node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no 
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
 node tests/online.cjs  http://localhost:5173/  # starts a local game server: Fuse quick match in two browsers (moves show,
                                               # no desync), a leaver becomes a bot, invite link + host start; Skyline Rush race
-                                              # (same course, rival car, versus card, rematch), Pulse and Charge duels;
+                                              # (same course, rival car, versus card, rematch), Pulse and Charge duels, Glowguard
+                                              # co-op (same map, towers show on both, same result and hash, hand-over on leave);
                                               # NET=wss://... for live, ONLY=racer,pulse... to narrow, PHONE=1 for a phone screen
 node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier

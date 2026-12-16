@@ -127,6 +127,7 @@ body.g-kit .tp-actions .btn { --edge: 4px; min-width: 0; min-height: 44px; flex:
   .tw .nm { font-size: 12px; }
   .res > span { padding: 5px 9px; font-size: 13px; } .res b { font-size: 16px; }
   .res { flex-direction: column; gap: 4px; align-items: flex-start; }
+  #hud .on-emotes { top: calc(var(--sat, 0px) + 132px); } /* below the stacked lives, gold and partner's gold */
   .wave b { font-size: 17px; }
   .map-list { grid-template-columns: repeat(2, 1fr); }
   .dock.sel .bar-towers { display: none; }

@@ -28,7 +28,7 @@ host, so the Node tests (`tests/online-server.test.js`, fake clock) and the brow
   `<game>/?room=CODE`. Anyone joins until the host presses Start (2+ people; Fuse fills the rest with bots).
 - **Room**: `GET /r/<code>?token=&name=&look=` (WebSocket). The token (kept in sessionStorage) takes
   your seat back after a drop; the seat is kept 15 s, then a bot plays it (Fuse) or you forfeit (duels).
-- **Lockstep** (Fuse; Glowguard next): a 60 Hz tick clock. Inputs are stamped with the next tick nobody
+- **Lockstep** (Fuse, Glowguard co-op): a 60 Hz tick clock. Inputs are stamped with the next tick nobody
   has simulated and sent out about 30 times a second as `{t:'tk', r, n, i:[[tick, seat, input]...]}`.
   Every client runs the same seeded rules with the same inputs; bots are the same seeded `Bot` on every
   client. The room never waits for a slow player; a tab that falls behind replays what it missed (a
