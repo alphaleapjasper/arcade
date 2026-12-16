@@ -2,7 +2,7 @@
 // first three maps; doing nothing must lose every map).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, MAPS, TOWERS, ENEMIES, W, H, pathCells, makeWaves, SELL_BACK } from '../src/guard/rules.js';
+import { Game, MAPS, TOWERS, ENEMIES, W, H, pathCells, makeWaves, SELL_BACK, COOP } from '../src/guard/rules.js';
 import { Planner } from '../src/guard/ai.js';
 
 const run = (g, sec, each) => { for (let i = 0; i < sec * 60 && !g.over; i++) { if (each) each(); g.step(); } };
@@ -129,4 +129,71 @@ test('balance: the auto-player wins the first three maps, and the same game play
   const p = new Planner(again);
   while (!again.over) { p.act(); again.step(); }
   assert.deepEqual([again.lives, again.gold, again.stats.kills], results[0]);
+});
+
+// ------------------------------------------------------------------ online co-op (two players)
+test('co-op: two purses share income, towers belong to who built them, a leaver hands over', () => {
+  const g = new Game({ map: 0, players: 2 });
+  const start = Math.round(MAPS[0].gold * COOP.share);
+  assert.deepEqual(g.purse, [start, start]);
+  const free = [];
+  for (let y = 0; y < H && free.length < 2; y++) for (let x = 0; x < W && free.length < 2; x++) if (g.canBuild(x, y)) free.push([x, y]);
+  const a = g.build('pulse', free[0][0], free[0][1], 0);
+  assert.ok(a && a.owner === 0);
+  assert.equal(g.purse[0], start - TOWERS.pulse.levels[0].cost);
+  assert.equal(g.purse[1], start, "player 1's gold is untouched");
+  assert.equal(g.upgrade(a, 1), false, 'only the owner upgrades');
+  assert.equal(g.sell(a, 1), 0, 'only the owner sells');
+  const before = [...g.purse];
+  g.earn(10);
+  assert.deepEqual(g.purse, before.map((v) => v + Math.round(10 * COOP.share)));
+  g.adopt(0, 1);
+  assert.equal(a.owner, 1);
+  assert.equal(g.purse[0], 0);
+  assert.ok(g.upgrade(a, 1) || g.purse[1] < g.cost('pulse', 1));
+  const kept = g.purse[1];
+  g.earn(10);
+  assert.equal(g.purse[0], 0, 'the leaver earns nothing more');
+  assert.equal(g.purse[1], kept + 2 * Math.round(10 * COOP.share), "the one who stays gets the leaver's share too");
+});
+
+test('co-op: the same actions give the same game (online lockstep relies on it)', () => {
+  const play = () => {
+    const g = new Game({ map: 1, players: 2 });
+    const bots = [0, 1].map((owner) => new Planner(g, { owner, eager: true }));
+    const hashes = [];
+    while (!g.over && g.time < 3600) { for (const b of bots) b.act(); g.step(); if (Math.round(g.time * 60) % 600 === 0) hashes.push(g.hash()); }
+    return { hashes, won: g.won, lives: g.lives, purse: g.purse };
+  };
+  assert.deepEqual(play(), play());
+});
+
+test('co-op balance: two auto-players win Glow Valley with tougher enemies', () => {
+  const g = new Game({ map: 0, players: 2 });
+  const bots = [0, 1].map((owner) => new Planner(g, { owner }));
+  while (!g.over && g.time < 3600) { for (const b of bots) b.act(); g.step(); }
+  assert.ok(g.won, `co-op auto-players lost at wave ${g.wave}`);
+  assert.ok(g.towers.some((t) => t.owner === 0) && g.towers.some((t) => t.owner === 1), 'both players built');
+});
+
+test('co-op online auto-players start the first wave on every map (no stall when both purses run dry)', () => {
+  for (let map = 0; map < MAPS.length; map++) {
+    const g = new Game({ map, players: 2 });
+    const queue = [];                      // actions land 6 ticks later, as through the server
+    let tick = 0;
+    const bots = [0, 1].map((owner) => new Planner(g, { owner, eager: true, send: (a) => queue.push({ at: tick + 6, owner, a }) }));
+    while (g.wave === 0 && tick < 60 * 120) {
+      for (const b of bots) b.act();
+      for (let i = queue.length - 1; i >= 0; i--) {
+        const { at, owner, a } = queue[i];
+        if (tick < at) continue;
+        queue.splice(i, 1);
+        if (a.op === 'build') g.build(a.kind, a.x, a.y, owner);
+        else if (a.op === 'up') g.upgrade(g.towerById(a.id), owner);
+        else if (a.op === 'wave') g.callWave(owner);
+      }
+      g.step(); tick++;
+    }
+    assert.ok(g.wave > 0, `${MAPS[map].name}: wave 1 never started (towers ${g.towers.length}, purses ${g.purse})`);
+  }
 });

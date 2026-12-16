@@ -8,8 +8,10 @@
 //     same ranking on the versus card, and a rematch starts a new round.
 //  6. Pulse duel: one song for both, the rival's score shows live, the same winner on both screens.
 //  7. Charge duel: identical boards, a cleared board beats an unfinished one.
+//  8. Glowguard co-op: one map, a tower built by one player shows on the other's screen as theirs,
+//     no desync, both reach the same result card; a rematch, then a leaver's towers pass to the other.
 // Usage (from arcade/): node tests/online.cjs [baseUrl] [outDir]     (NET=wss://host to use a deployed server)
-//   ONLY=fuse,racer,pulse,charge,off runs just those parts; PHONE=1 uses a small phone screen.
+//   ONLY=fuse,racer,pulse,charge,guard,off runs just those parts; PHONE=1 uses a small phone screen.
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -226,6 +228,52 @@ const run = (k) => !only || only.includes(k);
     if (aWon) ok('the cleared board beats the unfinished one'); else fail('charge ranking wrong');
     const stars = await a.evaluate(() => JSON.parse(localStorage.getItem('arcade.charge.save') || '{}').stars || []);
     if (!stars.some((x) => x > 0)) ok('a duel win is not saved to the level map'); else fail(`duel changed the map: ${stars}`);
+    await a.context().close(); await b.context().close();
+  }
+
+  // 8. Glowguard co-op (both auto-play at 3x once in the game)
+  if (run('guard')) {
+    const gs = () => window.guard.state();
+    const a = await player('guard A', '&autoplay', 'guard'), b = await player('guard B', '&autoplay', 'guard');
+    for (const p of [a, b]) await p.waitForFunction(() => window.guard && window.guard.state().screen === 'hud', null, { timeout: 60000 });
+    const open = (p) => p.evaluate(() => window.guard.goOnline());
+    await quickPair(a, b, open, open, () => { const o = window.guard.state().online; return o && o.r >= 1; })
+      .then(() => ok('guard quick match: both in a co-op game')).catch(() => fail('guard co-op did not start'));
+    const [sa, sb] = [await a.evaluate(gs), await b.evaluate(gs)];
+    if (sa.map === sb.map && sa.online.me !== sb.online.me) ok(`same map for both (${sa.map}), seats ${sa.online.me} and ${sb.online.me}`);
+    else fail(`maps or seats wrong: ${sa.map}/${sb.map} ${sa.online.me}/${sb.online.me}`);
+    // A builds by hand on a free pad far from where the auto-player starts
+    // (A's auto-player spends A's gold too, so retry until A can afford it and the cell is still free)
+    const cell = await a.waitForFunction(() => {
+      const g = window.guard.game; if (!g) return null;
+      for (let y = 9; y >= 0; y--) for (let x = 15; x >= 0; x--) if (g.canBuild(x, y) && window.guard.build('pulse', x, y)) return [x, y];
+      return null;
+    }, null, { timeout: 30000, polling: 250 }).then((h) => h.jsonValue()).catch(() => null);
+    if (!cell) fail('A could not build a tower');
+    else await b.waitForFunction(([x, y, me]) => { const t = window.guard.game.towerAt(x, y); return t && t.owner === me; }, [cell[0], cell[1], sa.online.me], { timeout: 10000 })
+      .then(() => ok(`A's tower at ${cell} shows on B's screen as A's`)).catch(() => fail("A's tower never showed on B's screen"));
+    await wait(4000);
+    const [ha, hb] = [await a.evaluate(gs), await b.evaluate(gs)];
+    if (ha.online.owners.includes(0) && ha.online.owners.includes(1)) ok(`both players have towers (${ha.online.owners.length} on the board)`);
+    else fail(`owners: ${ha.online.owners}`);
+    await a.screenshot({ path: path.join(out, 'guard-coop.png') });
+    await Promise.all([a, b].map((p) => p.waitForFunction(() => { const o = window.guard.state().online; return o && o.outcome && window.guard.state().screen === 'over'; }, null, { timeout: 420000 })))
+      .then(() => ok('guard: both reached the co-op result card')).catch(() => fail('guard: no result card'));
+    const [ea, eb] = [await a.evaluate(gs), await b.evaluate(gs)];
+    const room = server && [...server.rooms.values()].find((r) => r.cfg && r.cfg.game === 'guard');
+    if (ea.online.outcome && ea.online.outcome === eb.online.outcome && ea.online.desyncs === 0 && eb.online.desyncs === 0 && (!room || room.desyncs === 0)) ok(`same result on both screens (${ea.online.outcome}, wave ${ea.wave}/${ea.waves}), no desync`);
+    else fail(`co-op results differ or desync: ${JSON.stringify([ea.online, eb.online])}`);
+    if (ea.online.hash === eb.online.hash) ok('final states identical (same hash)'); else fail(`final hashes differ: ${ea.online.hash} / ${eb.online.hash}`);
+    await wait(1200);
+    await b.screenshot({ path: path.join(out, 'guard-result.png') });
+    // rematch, then B leaves: A takes over B's towers and gold
+    for (const p of [a, b]) await p.click('#o-retry');
+    await Promise.all([a, b].map((p) => p.waitForFunction(() => window.guard.state().screen === 'hud' && !window.guard.state().online.outcome, null, { timeout: 20000 })))
+      .then(() => ok('rematch: a new co-op game')).catch(() => fail('guard rematch did not start'));
+    await b.waitForFunction(() => window.guard.state().online.owners.length >= 2, null, { timeout: 30000 }).catch(() => {});
+    await b.evaluate(() => window.guard.leaveOnline());
+    await a.waitForFunction(() => { const o = window.guard.state().online; return o.owners.every((x) => x === o.me) && o.purse[1 - o.me] === 0; }, null, { timeout: 30000 })
+      .then(() => ok("the leaver's towers and gold pass to the player who stays")).catch(async () => fail(`no hand-over: ${JSON.stringify((await a.evaluate(gs)).online)}`));
     await a.context().close(); await b.context().close();
   }
 

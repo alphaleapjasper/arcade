@@ -165,6 +165,22 @@ test('lockstep: rounds, the match result and a rematch', async () => {
   assert.ok(w.notes.some(([, what]) => what === 'ended'));
 });
 
+test('co-op (Glowguard): one round is the match, won or lost together, and inputs may be arrays', async () => {
+  for (const w0 of [0, -1]) {
+    const w = world();
+    const { room, c } = await lockstepRoom(w, 'guard');
+    await w.advance(3100);
+    room.message(c[0], { t: 'in', r: 1, k: [1, 2, 5, 3] });
+    await w.advance(40);
+    assert.ok(c[1].all('tk').some((m) => m.i.some((e) => Array.isArray(e[2]) && e[2][0] === 1)), 'an array input reaches the partner');
+    room.message(c[1], { t: 'end', r: 1, w: w0 });
+    assert.equal(room.phase, 'over', `co-op ends after one round (w=${w0})`);
+    room.message(c[0], { t: 'again' });
+    room.message(c[1], { t: 'again' });
+    assert.equal(room.phase, 'count', 'rematch');
+  }
+});
+
 test('reconnect within the grace period keeps the seat and replays the round', async () => {
   const w = world();
   const { room, c, tokens } = await lockstepRoom(w);

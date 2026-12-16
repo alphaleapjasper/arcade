@@ -42,6 +42,7 @@
     <h1 class="logo g-rise">GLOWGUARD</h1>
     <p class="tag g-rise">Build towers. Hold the line. Keep the core alight.</p>
     <button class="g-btn primary xl breathe g-rise" id="start" data-icon="play">Play</button>
+    <button class="g-btn ghost g-rise" id="title-online" data-icon="games">Co-op online</button>
     <p class="tiny" id="title-help">Pick a tower, then tap a pad to build it</p>
   </section>
 
@@ -51,6 +52,7 @@
       <button class="g-icon" id="open-settings" aria-label="Settings" data-icon="settings"></button>
     </div>
     <div class="panel g-panel g-rise">
+      <button class="g-btn ghost coop-btn" id="maps-online" data-icon="games">Defend together online</button>
       <p class="g-label">Choose a map</p>
       <div class="map-list" id="map-list"></div>
     </div>
@@ -58,7 +60,7 @@
 
   <section class="hud hidden" id="hud">
     <div class="hud-top">
-      <div class="res"><span class="lives" title="Core lives">♥ <b id="lives">20</b></span><span class="gold" title="Gold">◆ <b id="gold">0</b></span></div>
+      <div class="res"><span class="lives" title="Core lives">♥ <b id="lives">20</b></span><span class="gold" title="Gold">◆ <b id="gold">0</b></span><span class="mate hidden" id="mate" title="Your partner's gold"><i></i>◆ <b id="mate-gold">0</b></span></div>
       <div class="wave"><b id="wave">Wave 0/15</b><span id="wave-sub"></span></div>
       <div class="ctl"><button class="g-icon speed" id="speed" aria-label="Game speed">1×</button><button class="g-icon" id="pause" aria-label="Pause" data-icon="pause"></button></div>
     </div>

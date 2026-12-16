@@ -10,7 +10,7 @@ export const GAMES = {
   racer: { min: 2, max: 4, wait: 6000, mode: 'feed', looks: 4, target: 1 },
   pulse: { min: 2, max: 2, wait: 0, mode: 'feed', looks: 2, target: 1 },
   charge: { min: 2, max: 2, wait: 0, mode: 'feed', looks: 2, target: 1 },
-  guard: { min: 2, max: 2, wait: 0, mode: 'lockstep', looks: 2, target: 1 },
+  guard: { min: 2, max: 2, wait: 0, mode: 'lockstep', looks: 2, target: 1, coop: true },
 };
 
 // Quick emotes: the only thing players can "say" to strangers.
