@@ -145,3 +145,8 @@ body.touch.close-view .minimap { display: block; }
 
 /* left-handed: the bomb button on the left, the stick on the right */
 body.lefty .bomb-btn { right: auto; left: max(22px, env(safe-area-inset-left)); }
+/* short landscape screens: Play and Play online side by side, so the help line stays clear of the home bar */
+@media (orientation: landscape) and (max-height: 560px) {
+  .title-go { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px 14px; }
+  .title-go .tiny { flex-basis: 100%; text-align: center; margin: 0; }
+}
