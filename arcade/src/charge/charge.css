@@ -145,3 +145,11 @@ body.g-kit .play-next { position: fixed; z-index: 4; left: 0; right: 0; margin: 
   .zone-tag { font-size: 18px; }
   .tip { font-size: 17px; }
 }
+
+/* Online duel: the Duel button on the map bar; no boosters on a duel board. */
+.duel-btn { padding: 6px 14px; min-height: 40px; font-size: 16px; }
+body.duel .hud-foot .booster { display: none; }
+.duel-count { font-size: 64px; font-weight: 900; margin: 6px 0 0; }
+/* The rivals bar sits where the boosters would be. */
+.game > .fd-rivals { width: auto; max-width: min(92vw, 420px); margin: 0; top: auto; right: auto; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--sab, 0px) + 16px); }

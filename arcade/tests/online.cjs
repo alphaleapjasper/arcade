@@ -191,6 +191,42 @@ const run = (k) => !only || only.includes(k);
     await a.context().close(); await b.context().close();
   }
 
+  // 7. Charge duel
+  if (run('charge')) {
+    const cs = () => ({ ...window.chargeState(), online: window.chargeDuel() });
+    const a = await player('charge A', '', 'charge'), b = await player('charge B', '', 'charge');
+    for (const p of [a, b]) await p.waitForSelector('#loader.done', { state: 'attached', timeout: 60000 });
+    // close the daily gift card if it is up
+    for (const p of [a, b]) await p.evaluate(() => window.chargeAction('collect') || window.chargeAction('close'));
+    const open = (p) => p.$eval('#duel', (x) => x.click());
+    await quickPair(a, b, open, open, () => { const o = window.chargeDuel(); return o && o.r >= 1 && window.chargeState().screen === 'game'; })
+      .then(() => ok('charge quick match: both in a duel')).catch(() => fail('charge duel did not start'));
+    await Promise.all([a, b].map((p) => p.waitForFunction(() => !window.chargeState().modal, null, { timeout: 10000 })));
+    const [sa, sb] = [await a.evaluate(cs), await b.evaluate(cs)];
+    const cells = (x) => JSON.stringify(x.cells.map((c) => [c.p, c.s, c.tap]));
+    if (sa.level === sb.level && sa.level >= 8 && sa.level <= 40 && cells(sa) === cells(sb)) ok(`identical boards (level ${sa.level}, ${sa.cells.length} cells)`);
+    else fail(`boards differ: level ${sa.level} / ${sb.level}`);
+    const tap = sa.cells.find((c) => c.tap);
+    if (tap) {
+      await a.evaluate((i) => window.chargeTap(i), tap.i);
+      const rival = 1 - sa.online.seat;
+      await b.waitForFunction((s) => (window.chargeDuel().live[1 - s]?.used || 0) >= 1, rival, { timeout: 15000 })
+        .then(() => ok("A's move shows on B's rivals bar")).catch(() => fail("A's move never reached B"));
+    }
+    await b.screenshot({ path: path.join(out, 'charge-duel.png') });
+    await a.evaluate(() => window.chargeFinish(true));
+    await b.evaluate(() => window.chargeFinish(false));
+    await Promise.all([a, b].map((p) => p.waitForFunction(() => window.chargeDuel()?.over, null, { timeout: 20000 })))
+      .then(() => ok('charge: both reached the versus card')).catch(() => fail('charge: no versus card'));
+    await wait(1200);
+    await b.screenshot({ path: path.join(out, 'charge-versus.png') });
+    const aWon = await versusSame(a, b, 'charge', cs);
+    if (aWon) ok('the cleared board beats the unfinished one'); else fail('charge ranking wrong');
+    const stars = await a.evaluate(() => JSON.parse(localStorage.getItem('arcade.charge.save') || '{}').stars || []);
+    if (!stars.some((x) => x > 0)) ok('a duel win is not saved to the level map'); else fail(`duel changed the map: ${stars}`);
+    await a.context().close(); await b.context().close();
+  }
+
   // 4. No server
   if (run('off')) {
     const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });

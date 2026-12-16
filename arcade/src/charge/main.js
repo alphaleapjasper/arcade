@@ -22,6 +22,8 @@ import { Board } from './board.js';
 import { Fx } from './fx.js';
 import '../shared/pwa.js';           // offline play and updates (built site only)
 
+import { openOnline } from '../shared/online.js';
+import { feedMatch } from '../shared/feed.js';
 const $ = (s) => document.querySelector(s);
 const TIPS = {
   1: 'Tap a gem to add a charge. The dots show how full it is.',
@@ -236,7 +238,7 @@ function endBoard() {
   fx.clear();
 }
 
-function startLevel(n) {
+function startLevel(n, seed = (Math.random() * 2 ** 32) >>> 0) {
   closeModal();
   endBoard();
   levelN = n;
@@ -253,7 +255,7 @@ function startLevel(n) {
   backdrop.dim(0.92);
   const lv = getLevel(n);
   renderer.shadowMap.enabled = quality.tier >= 1;
-  board = new Board(lv, (Math.random() * 2 ** 32) >>> 0, palette(n), fx, camera, {
+  board = new Board(lv, seed, palette(n), fx, camera, {
     shadows: quality.tier >= 1,
     on: {
       moved: refresh,
@@ -296,6 +298,7 @@ function refresh() {
     if ((g.got[k] | 0) !== (lastGot[k] | 0)) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
   }
   lastGot = Object.assign({}, g.got);
+  if (duel) duel.progress({ left: Core.left(g), used: g.used, w: g.state === 'win' ? 1 : 0 });
   for (const b of document.querySelectorAll('.booster')) {
     const name = b.dataset.b, on = board.mode === name;
     b.querySelector('b').textContent = Save.booster(name);
@@ -322,6 +325,11 @@ for (const b of document.querySelectorAll('.booster')) {
 $('#leave').addEventListener('click', () => { clickSound(); askLeave(); });
 
 function askLeave() {
+  if (duel) {
+    showCard('<h2>Leave the duel?</h2><p>Your rival wins this one.</p>',
+      [['Keep playing', 'ghost', 'close', closeModal], ['Leave', 'go', 'leave', () => { closeModal(); duel?.leave(); }]]);
+    return;
+  }
   if (board && board.g.state === 'win') commitWin();
   // A won level is already counted; out of moves is still this try, so leaving it ends the streak too.
   if (!board || board.g.used === 0 || board.g.state === 'win') { showMap(); return; }
@@ -336,6 +344,7 @@ function askLeave() {
 // few seconds to play out, and leaving, Back or closing the page in that time must not lose it.
 let winResult = null;
 function commitWin(force = false) {
+  if (duel) return null;            // a duel never touches the map, stars or streak
   if (winResult || !board || !(force || board.g.state === 'win')) return winResult;
   const g = board.g;
   winResult = Save.recordWin(levelN, g.moves - g.used, getLevel(levelN).moves);
@@ -344,6 +353,11 @@ function commitWin(force = false) {
 
 function onFinished(win) {
   const g = board.g;
+  if (duel) {
+    duel.finish({ win: !!win, left: Core.left(g), used: g.used });
+    if (win) { Sfx.play('win'); Haptics.success(); fx.confetti(120); toast('Cleared!'); } else { Sfx.play('lose'); toast('Out of moves'); }
+    return;
+  }
   if (win) {
     const left = g.moves - g.used;
     const { stars, gift, chests } = commitWin(true);
@@ -544,6 +558,49 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// ------------------------------------------------------------------ online duel
+// Two players, one level (8-40, picked by the round's seed) dealt from the same seed, so both boards
+// start identical. No boosters and no free extra move; nothing is saved to the map. Clearing beats
+// not clearing (fewer moves used wins between two clears); otherwise fewer goals left wins.
+let duel = null, duelTimers = [];
+const DUEL_COLORS = ['#ffcf4d', '#29e7ff'];
+function goOnline(joinCode) {
+  unlockAudio();
+  openOnline({
+    game: 'charge', title: 'Charge', look: 0, joinCode, colors: DUEL_COLORS, botsLabel: 'Play solo instead',
+    onRoom: (conn, first) => startDuel(conn, first),
+    onBots: () => showLevelCard(Save.unlocked()),
+  });
+}
+function startDuel(conn, first) {
+  document.body.classList.add('duel');
+  duel = feedMatch(conn, first, {
+    game: 'charge', colors: DUEL_COLORS, hud: $('#game'),
+    start: ({ seed, inMs }) => duelRound(seed, inMs),
+    value: (d) => (d.w ? 'cleared!' : `${d.left} left · ${d.used} move${d.used === 1 ? '' : 's'}`),
+    rank: (a, b) => (a.win && b.win ? a.used - b.used : a.win ? -1 : b.win ? 1 : a.left - b.left || a.used - b.used),
+    label: (r) => (r.win ? `cleared · ${r.used} move${r.used === 1 ? '' : 's'}` : `${r.left} left`),
+    onLeave: () => {
+      duelTimers.forEach(clearTimeout); duelTimers = [];
+      duel = null;
+      document.body.classList.remove('duel');
+      showMap();
+    },
+  });
+}
+function duelRound(seed, inMs) {
+  duelTimers.forEach(clearTimeout); duelTimers = [];
+  const n = 8 + (seed % 33);
+  startLevel(n, seed);
+  // The board waits under a card until the shared start.
+  showCard(`<p class="kicker">DUEL · LEVEL ${n}</p><h2>Same board, same moves</h2><p class="duel-count" id="duel-count">3</p>`, []);
+  for (let i = 3; i >= 1; i--) {
+    duelTimers.push(setTimeout(() => { const c = $('#duel-count'); if (c) c.textContent = String(i); clickSound(); }, Math.max(0, inMs - i * 1000)));
+  }
+  duelTimers.push(setTimeout(() => { closeModal(); Sfx.play('star', 1.3); }, Math.max(0, inMs)));
+}
+$('#duel').addEventListener('click', () => { clickSound(); goOnline(); });
+
 // ------------------------------------------------------------------ test hooks
 function debugState() {
   const d = { screen };
@@ -573,6 +630,7 @@ Object.assign(window, {
     startLevel(n);
   },
   chargeTap(i) { if (board) { const p = board.cpos(i); board.tapAt(p.x, p.y); } },
+  chargeDuel: () => duel?.state() ?? null,
   chargeFinish(win) { if (board) { ended = true; onFinished(!!win); } },        // tests: show the end card now
 });
 
@@ -588,7 +646,9 @@ async function boot() {
   ]);
   layout();
   showMap();
-  dailyGift();
+  const roomCode = new URLSearchParams(location.search).get('room');
+  if (roomCode) goOnline(roomCode.toUpperCase());
+  else dailyGift();
   // Compile the board's shaders up front so the first level opens without a hitch.
   const warm = new Board(getLevel(41), 1, PALETTES[0], fx, camera, { shadows: quality.tier >= 1 });
   scene.add(warm.root);
