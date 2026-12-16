@@ -228,7 +228,8 @@ export class Room {
     const w = Number.isInteger(m.w) && m.w >= -1 && m.w < this.seats.length ? m.w : -1;
     this.ended = true;
     if (w >= 0) this.wins[w]++;
-    if (Math.max(0, ...this.wins) >= this.g.target) this.finish();
+    // co-op: one round is the whole match, won or lost together
+    if (this.g.coop || Math.max(0, ...this.wins) >= this.g.target) this.finish();
     else { this.phase = 'between'; this.nextAt = this.host.now() + BETWEEN; }
   }
 
