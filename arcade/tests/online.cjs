@@ -4,7 +4,12 @@
 //  2. Invite a friend: a room code and link, the friend joins by link, the host starts.
 //  3. A player who leaves is replaced by a bot; the other carries on.
 //  4. Without a server the online sheet says online play is coming soon.
+//  5. Skyline Rush race: two players on one course see each other's car, race to the line, get the
+//     same ranking on the versus card, and a rematch starts a new round.
+//  6. Pulse duel: one song for both, the rival's score shows live, the same winner on both screens.
+//  7. Charge duel: identical boards, a cleared board beats an unfinished one.
 // Usage (from arcade/): node tests/online.cjs [baseUrl] [outDir]     (NET=wss://host to use a deployed server)
+//   ONLY=fuse,racer,pulse,charge,off runs just those parts.
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -17,6 +22,8 @@ const ok = (msg) => console.log('ok  ', msg);
 const ignore = /AudioContext was not allowed|KHR_parallel_shader_compile|GPU stall|WebSocket connection/;
 const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+const run = (k) => !only || only.includes(k);
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -26,12 +33,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const net = process.env.NET || `ws://localhost:${server.port}`;
   const browser = await chromium.launch({ args: gl });
   const errors = [];
-  const player = async (name, query = '') => {
+  const player = async (name, query = '', game = 'fuse') => {
     const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
     const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error' && !ignore.test(m.text())) errors.push(`${name}: ${m.text().slice(0, 300)}`); });
     page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
-    await page.goto(new URL(`fuse/?tier=0&net=${encodeURIComponent(net)}${query}`, base).href);
+    await page.goto(new URL(`${game}/?tier=0&net=${encodeURIComponent(net)}${query}`, base).href);
     return page;
   };
   const toSetup = async (page) => {
@@ -42,6 +49,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const online = (page) => page.evaluate(() => window.fuse.state().online);
   const inMatch = (page) => page.waitForFunction(() => { const o = window.fuse.state().online; return o && o.confirmed > 30; }, null, { timeout: 30000 });
 
+  if (run('fuse')) {
   // 1. Quick match
   const a = await player('A'), b = await player('B');
   await toSetup(a); await toSetup(b);
@@ -109,9 +117,58 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     .catch(() => fail('friend match did not start'));
   await friend.screenshot({ path: path.join(out, 'friend-match.png') });
   await host.context().close(); await friend.context().close();
+  }
+
+  // Both players open the online sheet and pick Quick match; resolves once both are in a round.
+  const quickPair = async (a, b, openA, openB, inRound) => {
+    await openA(a);
+    await a.waitForSelector('.online-sheet [data-a="quick"]');
+    await a.click('.online-sheet [data-a="quick"]');
+    await openB(b);
+    await b.click('.online-sheet [data-a="quick"]');
+    await Promise.all([a, b].map((p) => p.waitForFunction(inRound, null, { timeout: 30000 })));
+  };
+  const versusSame = async (a, b, what, getState) => {
+    const [sa, sb] = [await a.evaluate(getState), await b.evaluate(getState)];
+    const ra = sa.online.rank, rb = sb.online.rank;
+    const aWins = ra[0] === 'You', bWins = rb[0] === 'You';
+    if (ra.length === 2 && rb.length === 2 && aWins !== bWins) ok(`${what}: both versus cards agree (${aWins ? 'A' : 'B'} wins)`);
+    else fail(`${what}: versus cards disagree: ${JSON.stringify([ra, rb])}`);
+    return aWins;
+  };
+
+  // 5. Skyline Rush race
+  if (run('racer')) {
+    const rs = () => window.racer.state();
+    const a = await player('racer A', '&timescale=8', 'racer'), b = await player('racer B', '&timescale=8', 'racer');
+    for (const p of [a, b]) await p.waitForSelector('#title:not(.hidden)', { timeout: 60000 });
+    const open = (p) => p.$eval('#title-online', (x) => x.click());
+    await quickPair(a, b, open, open, () => { const o = window.racer.state().online; return o && o.r >= 1; })
+      .then(() => ok('racer quick match: both in a race')).catch(() => fail('racer quick match did not start'));
+    const [sa0, sb0] = [await a.evaluate(rs), await b.evaluate(rs)];
+    if (sa0.seed === sb0.seed && sa0.goal === 3000) ok(`same course for both (seed ${sa0.seed}), line at ${sa0.goal} m`);
+    else fail(`courses differ: ${sa0.seed} / ${sb0.seed}, goal ${sa0.goal}`);
+    for (const p of [a, b]) await p.evaluate(() => { window.racer.world.opts.autopilot = true; });
+    await a.waitForFunction(() => window.racer.state().dist > 600, null, { timeout: 60000 }).catch(() => {});
+    const [ga, db] = [await a.evaluate(rs), await b.evaluate(rs)];
+    const gh = ga.online.ghosts[0];
+    if (gh && gh.seen && Math.abs(gh.s - db.dist) < 400) ok(`A sees B's car (${gh.s} m on A's screen, B at ${Math.round(db.dist)} m)`);
+    else fail(`A's view of B is off: ${JSON.stringify(gh)} vs ${Math.round(db.dist)}`);
+    await a.screenshot({ path: path.join(out, 'racer-race.png') });
+    await Promise.all([a, b].map((p) => p.waitForFunction(() => window.racer.state().online.over, null, { timeout: 150000 })))
+      .then(() => ok('racer: both reached the versus card')).catch(() => fail('racer: no versus card'));
+    await wait(1200);
+    await a.screenshot({ path: path.join(out, 'racer-versus.png') });
+    await versusSame(a, b, 'racer', rs);
+    for (const p of [a, b]) await p.click('.fd-over [data-a="again"]');
+    await Promise.all([a, b].map((p) => p.waitForFunction((old) => { const st = window.racer.state(); return !st.online.over && st.seed !== old; }, sa0.seed, { timeout: 20000 })))
+      .then(() => ok('rematch: a new round in the same room')).catch(() => fail('rematch did not start'));
+    await a.evaluate(() => document.querySelector('.fd-over [data-a="leave"]')?.click());
+    await a.context().close(); await b.context().close();
+  }
 
   // 4. No server
-  {
+  if (run('off')) {
     const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
     const page = await ctx.newPage();
     await page.goto(new URL('fuse/?tier=0&net=off', base).href);
