@@ -1,4 +1,3 @@
-// Where the online game server lives (see server/README.md). Empty until it is deployed: the
-// "Play online" button then says online play is coming soon. Tests and local play override it
-// with ?net=ws://localhost:8787 on any game page.
-export const SERVER = '';
+// Where the online game server lives (see server/README.md): the free Cloudflare Worker.
+// Tests and local play override it with ?net=ws://localhost:8787 on any game page (?net=off: none).
+export const SERVER = 'wss://arcade-online.jasperlai80.workers.dev';

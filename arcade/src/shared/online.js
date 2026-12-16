@@ -55,7 +55,7 @@ export function openOnline(opts) {
     view(`<h2 class="g-title">Play online</h2>
       <div class="on-me"><span class="on-av" style="--c:var(--accent)">${Profile.level()}</span>
         <span class="on-name"><b id="on-name">${esc(Profile.name)}</b><small>Level ${Profile.level()} · ${Profile.data.online.wins} online wins</small></span>
-        <button class="g-btn sm ghost" data-a="reroll" aria-label="New name">New name</button></div>
+        <button class="g-icon" data-a="reroll" aria-label="New name" title="New name" data-icon="restart"></button></div>
       <p class="on-live" id="on-live">&nbsp;</p>
       <button class="g-btn primary xl" data-a="quick" data-icon="bolt">Quick match</button>
       <button class="g-btn" data-a="invite" data-icon="share">Invite a friend</button>
@@ -117,7 +117,7 @@ export function openOnline(opts) {
       <div class="on-code" aria-label="Room code">${[...info.code].map((c) => `<b>${c}</b>`).join('')}</div>
       <button class="g-btn" data-a="share" data-icon="share">Share invite link</button>
       <div class="on-players" id="on-players">${seats.map((p, i) => p
-        ? `<div class="on-p${p.seat === conn.seat ? ' me' : ''}"><span class="on-dot" style="--c:${opts.colors?.[p.look] || '#fff'}"></span>${esc(p.name)}${p.seat === conn.seat ? ' (you)' : ''}${i === conn.host ? ' <small>host</small>' : ''}</div>`
+        ? `<div class="on-p${p.seat === conn.seat ? ' on-you' : ''}"><span class="on-dot" style="--c:${opts.colors?.[p.look] || '#fff'}"></span>${esc(p.name)}${p.seat === conn.seat ? ' (you)' : ''}${i === conn.host ? ' <small>host</small>' : ''}</div>`
         : `<div class="on-p empty"><span class="on-dot"></span>${info.mode === 'lockstep' && opts.game === 'fuse' ? 'Bot (or a friend)' : 'Waiting…'}</div>`).join('')}</div>
       ${amHost ? `<button class="g-btn primary xl" data-a="start" data-icon="play" ${players.length < 2 ? 'disabled' : ''}>Start</button>`
         : '<p class="on-msg">Waiting for the host to start…</p>'}

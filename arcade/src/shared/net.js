@@ -9,6 +9,7 @@ if (qs.get('net')) { try { sessionStorage.setItem('arcade.net', qs.get('net')); 
 export function serverUrl() {
   let u = qs.get('net');
   if (!u) { try { u = sessionStorage.getItem('arcade.net'); } catch { /* private mode */ } }
+  if (u === 'off') return '';         // ?net=off: behave as if there were no server
   return (u || SERVER || '').replace(/\/$/, '');
 }
 export const available = () => !!serverUrl();

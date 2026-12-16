@@ -499,6 +499,7 @@ function runOnline(dt) {
     const ms = Math.round(net.rtt);
     netBadge.textContent = `${ms} ms`;
     netBadge.classList.toggle('bad', ms > 180);
+    netBadge.classList.toggle('hidden', ms < 150);   // only worth showing when the connection is slow
   }
 }
 
@@ -773,6 +774,7 @@ $('#o-again').addEventListener('click', () => {
   b.lastChild.textContent = 'Waiting for the others…';
 });
 $('#online').addEventListener('click', () => goOnline());
+$('#title-online').addEventListener('click', () => { setPrefs(Save.data.settings); playMusic(); renderSetup(); show('setup'); goOnline(); });
 function goOnline(joinCode) {
   audio.unlock();
   openOnline({

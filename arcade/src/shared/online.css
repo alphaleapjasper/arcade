@@ -24,7 +24,7 @@
 .on-players { display: grid; gap: 6px; margin: 4px 0; }
 .on-p { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.07); font-weight: 700;
   animation: g-rise .35s var(--ease-out, ease) both; }
-.on-p.me { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+.on-p.on-you { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .on-p.empty { color: var(--ink-3, #9d92c4); font-weight: 500; background: rgba(255,255,255,.03); }
 .on-p small { margin-left: auto; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: #ffd23d; }
 .on-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c, rgba(255,255,255,.2)); box-shadow: 0 0 10px var(--c, transparent); flex: none; }

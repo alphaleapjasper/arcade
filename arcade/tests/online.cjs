@@ -4,7 +4,7 @@
 //  2. Invite a friend: a room code and link, the friend joins by link, the host starts.
 //  3. A player who leaves is replaced by a bot; the other carries on.
 //  4. Without a server the online sheet says online play is coming soon.
-// Usage (from arcade/): node tests/online.cjs [baseUrl] [outDir]
+// Usage (from arcade/): node tests/online.cjs [baseUrl] [outDir]     (NET=wss://host to use a deployed server)
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -21,8 +21,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const { startServer } = await import(path.join(__dirname, '..', 'server', 'src', 'dev.mjs'));
-  const server = await startServer(0);
-  const net = `ws://localhost:${server.port}`;
+  // NET=wss://... runs the same checks against a deployed server instead of a local one
+  const server = process.env.NET ? null : await startServer(0);
+  const net = process.env.NET || `ws://localhost:${server.port}`;
   const browser = await chromium.launch({ args: gl });
   const errors = [];
   const player = async (name, query = '') => {
@@ -77,8 +78,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const o = window.fuse.state().online;
     return { sim: o.sim, hash: o.hash, desyncs: o.desyncs };
   })));
-  const room = [...server.rooms.values()].find((r) => r.cfg && r.cfg.game === 'fuse' && r.cfg.quick);
-  if (room && room.desyncs === 0 && same.every((s) => s.desyncs === 0)) ok(`no desync reported (ticks ${same.map((s) => s.sim).join(' / ')}, ${room.log.length} inputs this round)`);
+  const room = server && [...server.rooms.values()].find((r) => r.cfg && r.cfg.game === 'fuse' && r.cfg.quick);
+  if ((!server || (room && room.desyncs === 0)) && same.every((s) => s.desyncs === 0)) ok(`no desync reported (ticks ${same.map((s) => s.sim).join(' / ')})`);
   else fail(`desync: ${JSON.stringify(same)} server ${room && room.desyncs}`);
 
   // 3. B leaves: a bot takes B's seat for A
@@ -113,16 +114,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   {
     const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
     const page = await ctx.newPage();
-    await page.goto(new URL('fuse/?tier=0', base).href);
+    await page.goto(new URL('fuse/?tier=0&net=off', base).href);
     await toSetup(page);
     await page.click('#online');
-    const msg = await page.waitForSelector('.online-sheet .on-msg').then((e) => e.textContent);
+    const msg = await page.waitForSelector('.online-sheet .on-msg').then((e) => e.textContent());
     if (/coming soon/i.test(msg)) ok('no server: "coming soon"'); else fail(`no-server message: ${msg}`);
     await ctx.close();
   }
 
   if (errors.length) { fail(`console errors:\n  ${errors.join('\n  ')}`); }
   await browser.close();
-  await server.close();
+  if (server) await server.close();
   console.log(process.exitCode ? 'online: FAILED' : 'online: all ok');
 })().catch((e) => { console.error(e); process.exit(1); });
