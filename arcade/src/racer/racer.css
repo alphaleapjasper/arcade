@@ -101,3 +101,6 @@ body.lefty .hud-bottom { flex-direction: row-reverse; }
   font: 900 28px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 12px #ff3df2, 0 2px 0 #000; letter-spacing: .04em; pointer-events: none; }
 .race-pos small { font-size: 15px; opacity: .75; }
 body.online #pause { display: none; }
+@media (max-width: 600px) {
+  .race-pos { left: var(--sal, 14px); top: calc(var(--sat, 12px) + 124px); transform: none; font-size: 24px; }
+}

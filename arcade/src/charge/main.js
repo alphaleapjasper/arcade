@@ -587,6 +587,7 @@ function startDuel(conn, first) {
       showMap();
     },
   });
+  refresh();
 }
 function duelRound(seed, inMs) {
   duelTimers.forEach(clearTimeout); duelTimers = [];

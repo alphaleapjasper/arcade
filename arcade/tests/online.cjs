@@ -9,7 +9,7 @@
 //  6. Pulse duel: one song for both, the rival's score shows live, the same winner on both screens.
 //  7. Charge duel: identical boards, a cleared board beats an unfinished one.
 // Usage (from arcade/): node tests/online.cjs [baseUrl] [outDir]     (NET=wss://host to use a deployed server)
-//   ONLY=fuse,racer,pulse,charge,off runs just those parts.
+//   ONLY=fuse,racer,pulse,charge,off runs just those parts; PHONE=1 uses a small phone screen.
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -33,8 +33,10 @@ const run = (k) => !only || only.includes(k);
   const net = process.env.NET || `ws://localhost:${server.port}`;
   const browser = await chromium.launch({ args: gl });
   const errors = [];
+  // PHONE=1: a small phone (375 x 667, touch) instead of a desktop window, for screenshots.
+  const phone = process.env.PHONE ? { viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 900, height: 700 } };
   const player = async (name, query = '', game = 'fuse') => {
-    const ctx = await browser.newContext({ viewport: { width: 900, height: 700 } });
+    const ctx = await browser.newContext(phone);
     const page = await ctx.newPage();
     page.on('console', (m) => { if (m.type() === 'error' && !ignore.test(m.text())) errors.push(`${name}: ${m.text().slice(0, 300)}`); });
     page.on('pageerror', (e) => errors.push(`${name}: ${e}`));
