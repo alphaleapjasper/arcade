@@ -2,6 +2,8 @@
 // and starts the waves. Used by ?autoplay, the gallery portal and the balance tests.
 import { W, H, TOWERS, pathCells } from './rules.js';
 
+const CHEAPEST = Math.min(...Object.values(TOWERS).map((t) => t.levels[0].cost));
+
 const ORDER = ['pulse', 'pulse', 'frost', 'mortar', 'pulse', 'arc', 'up', 'lance', 'up', 'mortar', 'up', 'arc', 'up', 'frost', 'lance', 'up', 'up'];
 const LATER = ['up', 'lance', 'up', 'mortar', 'up', 'arc', 'up', 'pulse'];
 
@@ -68,7 +70,9 @@ export class Planner {
   act() {
     const g = this.game, p = this.owner, net = !!this.send;
     if (g.over) return;
-    if (g.wave === 0 && g.towers.length >= 2 * g.players) {
+    // Co-op purses are smaller: a planner that can no longer afford any tower starts the first wave too.
+    const broke = g.players > 1 && g.goldOf(p) < CHEAPEST;
+    if (g.wave === 0 && (g.towers.length >= 2 * g.players || broke)) {
       if (net) { this.think -= 1 / 60; if (this.think <= 0) { this.think = 0.6; this.send({ op: 'wave' }); } } else g.callWave(p);
       return;
     }

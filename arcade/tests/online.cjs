@@ -243,9 +243,14 @@ const run = (k) => !only || only.includes(k);
     if (sa.map === sb.map && sa.online.me !== sb.online.me) ok(`same map for both (${sa.map}), seats ${sa.online.me} and ${sb.online.me}`);
     else fail(`maps or seats wrong: ${sa.map}/${sb.map} ${sa.online.me}/${sb.online.me}`);
     // A builds by hand on a free pad far from where the auto-player starts
-    const cell = await a.evaluate(() => { const g = window.guard.game; for (let y = 9; y >= 0; y--) for (let x = 15; x >= 0; x--) if (g.canBuild(x, y)) return [x, y]; return null; });
-    await a.evaluate(([x, y]) => window.guard.build('pulse', x, y), cell);
-    await b.waitForFunction(([x, y, me]) => { const t = window.guard.game.towerAt(x, y); return t && t.owner === me; }, [cell[0], cell[1], sa.online.me], { timeout: 10000 })
+    // (A's auto-player spends A's gold too, so retry until A can afford it and the cell is still free)
+    const cell = await a.waitForFunction(() => {
+      const g = window.guard.game; if (!g) return null;
+      for (let y = 9; y >= 0; y--) for (let x = 15; x >= 0; x--) if (g.canBuild(x, y) && window.guard.build('pulse', x, y)) return [x, y];
+      return null;
+    }, null, { timeout: 30000, polling: 250 }).then((h) => h.jsonValue()).catch(() => null);
+    if (!cell) fail('A could not build a tower');
+    else await b.waitForFunction(([x, y, me]) => { const t = window.guard.game.towerAt(x, y); return t && t.owner === me; }, [cell[0], cell[1], sa.online.me], { timeout: 10000 })
       .then(() => ok(`A's tower at ${cell} shows on B's screen as A's`)).catch(() => fail("A's tower never showed on B's screen"));
     await wait(4000);
     const [ha, hb] = [await a.evaluate(gs), await b.evaluate(gs)];
@@ -256,7 +261,7 @@ const run = (k) => !only || only.includes(k);
       .then(() => ok('guard: both reached the co-op result card')).catch(() => fail('guard: no result card'));
     const [ea, eb] = [await a.evaluate(gs), await b.evaluate(gs)];
     const room = server && [...server.rooms.values()].find((r) => r.cfg && r.cfg.game === 'guard');
-    if (ea.online.outcome === eb.online.outcome && ea.online.desyncs === 0 && eb.online.desyncs === 0 && (!room || room.desyncs === 0)) ok(`same result on both screens (${ea.online.outcome}, wave ${ea.wave}/${ea.waves}), no desync`);
+    if (ea.online.outcome && ea.online.outcome === eb.online.outcome && ea.online.desyncs === 0 && eb.online.desyncs === 0 && (!room || room.desyncs === 0)) ok(`same result on both screens (${ea.online.outcome}, wave ${ea.wave}/${ea.waves}), no desync`);
     else fail(`co-op results differ or desync: ${JSON.stringify([ea.online, eb.online])}`);
     if (ea.online.hash === eb.online.hash) ok('final states identical (same hash)'); else fail(`final hashes differ: ${ea.online.hash} / ${eb.online.hash}`);
     await wait(1200);

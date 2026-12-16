@@ -171,3 +171,25 @@ test('co-op balance: two auto-players win Glow Valley with tougher enemies', () 
   assert.ok(g.won, `co-op auto-players lost at wave ${g.wave}`);
   assert.ok(g.towers.some((t) => t.owner === 0) && g.towers.some((t) => t.owner === 1), 'both players built');
 });
+
+test('co-op online auto-players start the first wave on every map (no stall when both purses run dry)', () => {
+  for (let map = 0; map < MAPS.length; map++) {
+    const g = new Game({ map, players: 2 });
+    const queue = [];                      // actions land 6 ticks later, as through the server
+    let tick = 0;
+    const bots = [0, 1].map((owner) => new Planner(g, { owner, eager: true, send: (a) => queue.push({ at: tick + 6, owner, a }) }));
+    while (g.wave === 0 && tick < 60 * 120) {
+      for (const b of bots) b.act();
+      for (let i = queue.length - 1; i >= 0; i--) {
+        const { at, owner, a } = queue[i];
+        if (tick < at) continue;
+        queue.splice(i, 1);
+        if (a.op === 'build') g.build(a.kind, a.x, a.y, owner);
+        else if (a.op === 'up') g.upgrade(g.towerById(a.id), owner);
+        else if (a.op === 'wave') g.callWave(owner);
+      }
+      g.step(); tick++;
+    }
+    assert.ok(g.wave > 0, `${MAPS[map].name}: wave 1 never started (towers ${g.towers.length}, purses ${g.purse})`);
+  }
+});
