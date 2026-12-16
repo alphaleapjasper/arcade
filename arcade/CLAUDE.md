@@ -17,7 +17,7 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 ## Hooks the tests and you can use
 
 - URL flags: `?autoplay` (Pulse, Fuse, Glowguard), `?autopilot` (Skyline Rush), `?seed=N`, `?timescale=N` (capped: racer 8, Fuse 16, Glowguard 30), `?simclock=N` (Pulse, silent clock), `?song=<id>&diff=easy|normal|hard` (Pulse), `?map=0..3` (Glowguard), `?target=N` (Fuse), `?tier=0|1|2`, `?fps`, `?page` (gallery: desktop hall on a touch screen).
-- Window objects: `window.pulse`, `window.racer`, `window.fuse`, `window.guard`, `window.gallery` each have `state()`; Charge has `chargeState()`, `chargeStart(n)`, `chargeTap(i)`, `chargeFinish(win)`; Fuse and Glowguard have `hold` to freeze the sim; `window.__perf.snapshot()` gives frame numbers.
+- Window objects: `window.pulse`, `window.racer`, `window.fuse`, `window.guard`, `window.gallery` each have `state()`; Charge has `chargeState()`, `chargeStart(n)`, `chargeTap(i)`, `chargeFinish(win)`, `chargeDuel()`; `window.pulse.duel()` and `window.racer.state().online` show an online match; Fuse and Glowguard have `hold` to freeze the sim; `window.__perf.snapshot()` gives frame numbers.
 
 ## Don't "clean up" these
 
@@ -33,6 +33,7 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 
 - `server/` is the game server (Cloudflare Worker, free plan), live at the address in `src/shared/net-config.js`. `server/README.md` has the protocol. `server/src/lobby.js` and `room.js` take their clock, timers and sockets from the host, so keep Cloudflare and Node specifics in `worker.js` and `dev.mjs`.
 - Lockstep (Fuse online) needs the rules and the bots to give the same result on every device: keep `Math.random`, wall-clock time and engine-dependent maths (`Math.sin`, `hypot`, `atan`...) out of `src/fuse/rules.js` and `ai.js`.
+- **Feed mode.** Skyline Rush, Pulse and Charge each run their own copy of the game from the round's seed, starting at the same moment. `src/shared/feed.js` sends progress, collects results, and draws the rivals bar and the versus card. Online runs don't touch solo saves: no racer best or missions, and no Charge stars or streak. Pulse still records your best, as for any real run.
 - Tests: `tests/online-server.test.js` (no browser) and `tests/online.cjs` (starts its own local server). `?net=ws://localhost:8787` points a page at a local server, `?net=off` at none.
 - Deploying the server needs a Cloudflare API token: `cd server && CLOUDFLARE_API_TOKEN=... npx wrangler deploy`. Never commit the token.
 
