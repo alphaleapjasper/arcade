@@ -45,6 +45,11 @@ export function countdown(onStep) {
   }
 }
 
+/** One beep of the countdown (i: 0-2 ticks, 3 GO), for online races that start on the server's clock. */
+export function beep(i) {
+  if (audio.ctx && prefs.sound) audio.tick({ freq: i < 3 ? 880 : 1760, volume: 0.32, decay: i < 3 ? 0.12 : 0.45, type: 'square' });
+}
+
 // A hovering engine: two detuned saws and a sub through a low-pass that opens with speed.
 export const engine = {
   nodes: null,

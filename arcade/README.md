@@ -1,6 +1,12 @@
 # Arcade
 
-A free gallery of 3D browser games, made to be served as static files from GitHub Pages. No sign-up: everything runs on the player's device, and progress is saved in the browser (localStorage). Online play (quick match with anyone, or a friend by link or code) goes through a small free game server, `server/` (see `server/README.md`); Fuse is online first.
+A free gallery of 3D browser games, made to be served as static files from GitHub Pages. No sign-up: everything runs on the player's device, and progress is saved in the browser (localStorage). Online play (quick match with anyone, or a friend by link or code) goes through a small free game server, `server/` (see `server/README.md`):
+- **Fuse:** a live battle for up to 4, with bots in empty seats.
+- **Skyline Rush:** a race to 3,000 m for up to 4, where you see your rivals as see-through cars.
+- **Pulse:** a two-player duel on the same song.
+- **Charge:** a two-player duel on the same board.
+
+Glowguard co-op is next.
 
 | Game | What it is |
 |---|---|
@@ -78,7 +84,9 @@ node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link 
 node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no hit; title, garage, pause, crash, best, share
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
 node tests/online.cjs  http://localhost:5173/  # starts a local game server: Fuse quick match in two browsers (moves show,
-                                              # no desync), a leaver becomes a bot, invite link + host start; NET=wss://... for live
+                                              # no desync), a leaver becomes a bot, invite link + host start; Skyline Rush race
+                                              # (same course, rival car, versus card, rematch), Pulse and Charge duels;
+                                              # NET=wss://... for live, ONLY=racer,pulse... to narrow, PHONE=1 for a phone screen
 node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier
 node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 15 (portrait, sideways, notch), budget Android

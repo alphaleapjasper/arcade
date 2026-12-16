@@ -42,6 +42,7 @@
     <h1 class="logo g-rise"><span>SKYLINE</span><span>RUSH</span></h1>
     <p class="tag g-rise">Fly the neon highway. Dodge, jump, boost.</p>
     <button class="g-btn primary xl breathe g-rise" id="start" data-icon="play">Play</button>
+    <button class="g-btn ghost g-rise" id="title-online" data-icon="games">Race online</button>
     <p class="tiny" id="title-help">Drag or ← → to steer · tap or Space to boost</p>
   </section>
 
@@ -55,7 +56,10 @@
       <div class="skins" id="skins" role="radiogroup" aria-label="Car colour"></div>
       <p class="g-label">Missions</p>
       <ul class="missions" id="missions"></ul>
-      <button class="g-btn primary xl" id="race" data-icon="bolt">Race</button>
+      <div class="race-row">
+        <button class="g-btn primary xl" id="race" data-icon="bolt">Race</button>
+        <button class="g-btn ghost xl" id="garage-online" data-icon="games">Online</button>
+      </div>
     </div>
   </section>
 
@@ -73,6 +77,8 @@
       <button class="boost-btn" id="boost" aria-label="Boost"><i id="meter"></i><span>BOOST</span></button>
     </div>
     <div class="count" id="count"></div>
+    <div class="tags" id="tags"></div>
+    <div class="race-pos hidden" id="race-pos"></div>
   </section>
 
   <section class="screen g-screen g-scrim paused hidden" id="paused">

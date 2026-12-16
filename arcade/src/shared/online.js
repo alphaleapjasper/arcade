@@ -2,7 +2,7 @@
 // link or code, join with a code; then the friend-room lobby until the host starts. When the first
 // round begins the sheet closes and hands the game its room connection.
 //
-//   openOnline({ game, title, look, onRoom(conn, roundMsg), onBots?, joinCode? })
+//   openOnline({ game, title, look, colors?, onRoom(conn, roundMsg), onBots?, botsLabel?, joinCode? })
 //   mountEmotes(conn, parent, nameOf)   quick emote button and bubbles for the match screen
 import './online.css';
 import * as ui from './ui.js';
@@ -74,7 +74,7 @@ export function openOnline(opts) {
     view(`<h2 class="g-title">Finding players</h2>
       <div class="on-radar" aria-hidden="true"><i></i><i></i><i></i></div>
       <p class="on-msg"><b id="on-secs">0:00</b><br><span id="on-count">Looking for players…</span></p>
-      <button class="g-btn primary hidden" data-a="bots" id="on-bots" data-icon="games">Play with bots instead</button>
+      <button class="g-btn primary hidden" data-a="bots" id="on-bots" data-icon="games">${opts.botsLabel || 'Play with bots instead'}</button>
       <button class="g-btn ghost" data-a="cancel">Cancel</button>`);
     timer = setInterval(() => {
       const s = Math.floor((performance.now() - t0) / 1000);

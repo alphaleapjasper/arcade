@@ -11,10 +11,14 @@ import { audio } from '../shared/audio.js';
 import { makeRenderer, makeComposer } from '../shared/post.js';
 import { quality } from '../shared/quality.js';
 import { World } from './world.js';
-import { ZONES, SKINS } from './look.js';
+import { ZONES, SKINS, BEND } from './look.js';
+const BEND_VALUE = () => BEND.value;
 import { ROAD_HALF } from './course.js';
 import { Save } from './save.js';
-import { sfx, vibrate, playMusic, music, countdown, engine, loadSounds, setPrefs } from './sound.js';
+import { sfx, vibrate, playMusic, music, countdown, beep, engine, loadSounds, setPrefs } from './sound.js';
+import { openOnline } from '../shared/online.js';
+import { feedMatch } from '../shared/feed.js';
+import * as THREE from 'three';
 import { shareScore } from '../shared/share.js';
 import '../shared/pwa.js';           // offline play and updates (built site only)
 
@@ -91,6 +95,7 @@ function toGarage() {
 // ------------------------------------------------------------------ race
 let counting = false;
 function race() {
+  if (online) return;
   if (!AUTO) audio.unlock();
   zeroTilt();
   world.reset(SEED ?? ((Math.random() * 2 ** 31) | 0));
@@ -113,7 +118,7 @@ function race() {
 }
 
 function pause() {
-  if (screen !== 'hud' || world.state !== 'play') return;
+  if (online || screen !== 'hud' || world.state !== 'play') return;
   show('paused', { keepHud: true });
   engine.set(0, false, false);
 }
@@ -179,7 +184,18 @@ function events() {
     hit(it, left) { sfx('crash', { volume: 0.8 }); vibrate([40, 30, 40]); post.setChroma(8); hurt(); hudShields(); if (left === 1) pop('LAST SHIELD', '#ff4d6d'); },
     fall(left) { sfx('crash', { volume: 0.6, rate: 0.8 }); hurt(); hudShields(); pop('FELL!', '#ff4d6d'); },
     wreck() { sfx('crash', { volume: 1, rate: 0.85 }); vibrate([80, 40, 120]); post.setChroma(10); hurt(); hudShields(); engine.stop(); },
-    over(sum) { if (AUTO) { lastSummary = sum; window.racerLast = sum; } gameOver(sum); },
+    over(sum) {
+      if (online) { online.finish({ fin: null, dist: sum.dist, score: sum.score }); return; }
+      if (AUTO) { lastSummary = sum; window.racerLast = sum; }
+      gameOver(sum);
+    },
+    finish(t) {
+      if (!online) return;
+      sfx('boost', { volume: 0.9, rate: 1.2 }); vibrate([30, 40, 60]); post.setChroma(5);
+      $('#count').innerHTML = '<b class="fin">FINISH</b>';
+      setTimeout(() => { if ($('#count').textContent === 'FINISH') $('#count').innerHTML = ''; }, 1800);
+      online.finish({ fin: Math.round(t * 1000), dist: GOAL, score: Math.round(world.score) });
+    },
     zone(name) { const z = $('#zone'); z.textContent = name; z.classList.remove('show'); void z.offsetWidth; z.classList.add('show'); },
     mult(m) { const el = $('#mult'); el.textContent = m > 1 ? `x${m}` : ''; el.classList.toggle('on', m > 1); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); },
   };
@@ -317,6 +333,7 @@ ui.navigation({
   back() {
     if (screen === 'settings') $('#close-settings').click();
     else if (screen === 'garage') show('title');
+    else if (screen === 'hud' && online) ui.confirmBox('Leave the race?', { yes: 'Leave' }).then((y) => y && online?.leave());
     else if (screen === 'hud') pause();
     else if (screen === 'paused') resume();
     else if (screen === 'over') toGarage();
@@ -341,9 +358,146 @@ $('#o-share').addEventListener('click', () => {
     canvas, toast,
   });
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (world.state === 'wreck') countRun(world.summary()); } });
-addEventListener('pagehide', () => { if (world.state === 'wreck') countRun(world.summary()); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (world.state === 'wreck' && !online) countRun(world.summary()); } });
+addEventListener('pagehide', () => { if (world.state === 'wreck' && !online) countRun(world.summary()); });
 addEventListener('blur', () => pause());
+
+// ------------------------------------------------------------------ online race
+// A sprint to GOAL metres on one course (the round's seed) for up to four players. Rivals are
+// translucent cars drawn from their progress messages; there are no collisions between players,
+// so lag never decides a crash. Online runs don't count for the best score or missions.
+const GOAL = 3000;
+const LOOK_SKINS = [0, 1, 2, 3];               // online colour (server "look") -> car skin
+let online = null, startTimers = [];
+const tagEls = new Map();
+const fmtTime = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(1).padStart(4, '0')}`;
+
+function goOnline(joinCode) {
+  audio.unlock();
+  openOnline({
+    game: 'racer', title: 'Skyline Rush', look: Math.min(3, Save.data.skin), joinCode,
+    colors: LOOK_SKINS.map((k) => SKINS[k].neon), botsLabel: 'Race solo instead',
+    onRoom: (conn, first) => startOnline(conn, first),
+    onBots: () => race(),
+  });
+}
+
+function startOnline(conn, first) {
+  setPrefs(Save.data.settings);
+  document.body.classList.add('online');
+  const players = conn.players || [];
+  world.setSkin(LOOK_SKINS[players[conn.seat]?.look ?? 0]);
+  world.setGoal(GOAL);
+  world.setGhosts(players.filter((p) => p.seat !== conn.seat).map((p) => ({ id: p.seat, skin: LOOK_SKINS[p.look] ?? 0 })));
+  $('#tags').innerHTML = '';
+  tagEls.clear();
+  for (const p of players) {
+    if (p.seat === conn.seat) continue;
+    const el = document.createElement('span');
+    el.className = 'tag-n';
+    el.textContent = p.name;
+    el.style.setProperty('--c', SKINS[LOOK_SKINS[p.look] ?? 0].neon);
+    el.style.display = 'none';
+    $('#tags').appendChild(el);
+    tagEls.set(p.seat, el);
+  }
+  online = feedMatch(conn, first, {
+    game: 'racer', colors: LOOK_SKINS.map((k) => SKINS[k].neon), hud: $('#hud'),
+    start: ({ seed, inMs }) => onlineRace(seed, inMs),
+    value: (d) => (d.f ? 'finished' : `${Math.round(d.s || 0).toLocaleString()} m${d.w ? ' · out' : ''}`),
+    rank: (a, b) => (a.fin != null && b.fin != null ? a.fin - b.fin : a.fin != null ? -1 : b.fin != null ? 1 : b.dist - a.dist),
+    label: (r) => (r.fin != null ? fmtTime(r.fin) : `${(r.dist || 0).toLocaleString()} m`),
+    onRival: (seat, d) => world.ghost(seat, d),
+    onLeave: endOnline,
+  });
+}
+
+function onlineRace(seed, inMs) {
+  startTimers.forEach(clearTimeout);
+  startTimers = [];
+  zeroTilt();
+  engine.stop();
+  world.reset(seed);
+  counted = null;
+  show('hud');
+  $('#race-pos').classList.add('hidden');
+  hudShields();
+  counting = true;
+  $('#count').innerHTML = '';
+  const words = ['3', '2', '1', 'GO'];
+  // Everyone's GO is the server's start moment; a late joiner skips the ticks already gone.
+  for (let i = 0; i < 4; i++) {
+    const at = inMs - (3 - i) * 1000;
+    if (i < 3 && at < 0) continue;
+    startTimers.push(setTimeout(() => {
+      $('#count').innerHTML = `<b>${words[i]}</b>`;
+      beep(i);
+      if (i === 3) {
+        counting = false;
+        world.start();
+        engine.start();
+        startTimers.push(setTimeout(() => { if ($('#count').textContent === 'GO') $('#count').innerHTML = ''; }, 700));
+      }
+    }, Math.max(0, at)));
+  }
+}
+
+const tagV = new THREE.Vector3();
+function onlineFrame() {
+  if (world.state !== 'ready') {
+    online.progress({
+      s: Math.round(world.s * 10) / 10, x: Math.round(world.x * 100) / 100, y: Math.round(world.y * 100) / 100,
+      v: Math.round(world.v * 10) / 10, w: world.state === 'wreck' || world.state === 'over' ? 1 : 0, f: world.finished ? 1 : 0,
+    });
+  }
+  // Name tags over rival cars: project like the road's bend (look.js bendView) does.
+  const cam = world.camera, bx = BEND_VALUE().x, by = BEND_VALUE().y;
+  for (const [id, g] of world.ghosts) {
+    const el = tagEls.get(id);
+    if (!el) continue;
+    if (!g.car.group.visible) { el.style.display = 'none'; continue; }
+    tagV.set(g.x, g.y + 1.5, g.z).applyMatrix4(cam.matrixWorldInverse);
+    const d = Math.max(0, -tagV.z);
+    tagV.x += bx * d * d; tagV.y -= by * d * d;
+    tagV.applyMatrix4(cam.projectionMatrix);
+    if (tagV.z > 1) { el.style.display = 'none'; continue; }
+    el.style.display = '';
+    el.style.transform = `translate(${((tagV.x + 1) / 2) * innerWidth}px, ${((1 - tagV.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+    el.style.opacity = Math.max(0.35, Math.min(1, 1 - d / 260)).toFixed(2);
+  }
+  // Your place: finished players first (by result), then by distance.
+  const me = online.seat, st = online.state();
+  const mine = world.finished ? Infinity : world.s;
+  let place = 1, n = 1;
+  for (const [id, g] of world.ghosts) {
+    n++;
+    const theirs = st.done[id]?.fin != null || g.f ? Infinity : g.s;
+    if (theirs > mine || (theirs === Infinity && mine === Infinity && st.done[id] && (!st.done[me] || st.done[id].fin < st.done[me].fin))) place++;
+  }
+  const pos = $('#race-pos');
+  pos.classList.toggle('hidden', world.state === 'ready');
+  const html = `P${place}<small>/${n}</small>`;
+  if (pos.innerHTML !== html) pos.innerHTML = html;
+}
+
+function endOnline() {
+  startTimers.forEach(clearTimeout);
+  startTimers = [];
+  online = null;
+  document.body.classList.remove('online');
+  world.setGhosts([]);
+  world.setGoal(0);
+  world.setSkin(Save.data.skin);
+  $('#tags').innerHTML = '';
+  tagEls.clear();
+  $('#race-pos').classList.add('hidden');
+  $('#count').innerHTML = '';
+  counting = false;
+  toGarage();
+}
+
+$('#title-online').addEventListener('click', () => { audio.unlock(); setPrefs(Save.data.settings); playMusic(); renderGarage(); show('garage'); goOnline(); });
+$('#garage-online').addEventListener('click', () => goOnline());
 
 // ------------------------------------------------------------------ frame
 let last = performance.now();
@@ -378,6 +532,7 @@ function frame(now) {
     b.classList.toggle('on', boosted);
     engine.set(world.v, boosted, world.state === 'play');
   }
+  if (online && screen === 'hud') onlineFrame();
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 4); post.setChroma(v < 0.02 ? 0 : v); }
   post.render(dt);
 }
@@ -387,8 +542,10 @@ window.racer = {
   state: () => ({
     screen, state: world.state, dist: world.s, score: Math.round(world.score), speed: world.v, shields: world.shields,
     zone: ZONES[world.zone].name, mult: world.mult, meter: world.meter, ...world.stats, seed: world.seed, last: lastSummary,
+    finished: world.finished, goal: world.goal,
+    online: online ? { ...online.state(), ghosts: [...world.ghosts].map(([id, g]) => ({ id, s: Math.round(g.s), seen: g.seen, visible: g.car.group.visible })) } : null,
   }),
-  race, crash: () => world.wreck(), world,
+  race, crash: () => world.wreck(), world, goOnline,
 };
 
 // ------------------------------------------------------------------ boot
@@ -404,7 +561,9 @@ async function boot() {
   setPrefs(Save.data.settings);
   if (Save.data.settings.tilt) enableTilt(true);
   document.body.classList.toggle('lefty', !!Save.data.settings.lefty);
-  if (AUTO) race(); else show('title');
+  const roomCode = params.get('room');
+  if (roomCode) { renderGarage(); show('garage'); goOnline(roomCode.toUpperCase()); }
+  else if (AUTO) race(); else show('title');
   requestAnimationFrame((t) => { last = t; frame(t); });
 }
 boot();

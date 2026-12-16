@@ -89,3 +89,18 @@ body.lefty .hud-bottom { flex-direction: row-reverse; }
 
 /* Phones held sideways: keep the title clear of the home bar. */
 @media (max-height: 500px) { .title { gap: 8px; } .title .logo { font-size: min(64px, 15vh); } .title .tag { font-size: 15px; } }
+
+/* Online race: the Race / Online row, rival name tags, your place. */
+.race-row { display: flex; gap: 10px; width: 100%; }
+.race-row #race { flex: 1.6; }
+.race-row #garage-online { flex: 1; }
+.tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tags .tag-n { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); padding: 2px 8px; border-radius: 99px;
+  background: rgba(10, 6, 30, .7); border: 1px solid var(--c, #fff); color: #fff; font: 700 12px/1.4 system-ui, sans-serif; white-space: nowrap; }
+.race-pos { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%);
+  font: 900 28px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 12px #ff3df2, 0 2px 0 #000; letter-spacing: .04em; pointer-events: none; }
+.race-pos small { font-size: 15px; opacity: .75; }
+body.online #pause { display: none; }
+@media (max-width: 600px) {
+  .race-pos { left: var(--sal, 14px); top: calc(var(--sat, 12px) + 124px); transform: none; font-size: 24px; }
+}

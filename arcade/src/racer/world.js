@@ -60,6 +60,8 @@ export class World {
     const hemi = new THREE.HemisphereLight(0x8a7cff, 0x120a24, 0.6);
     const key = new THREE.DirectionalLight(0xffffff, 1.4);
     key.position.set(-3, 8, -6);
+    this.ghosts = new Map();
+    this.goal = 0;
     this.under = new THREE.PointLight(col(this.skin.neon), 6, 7, 1.6);
     this.scene.add(hemi, key, this.under);
     this.reset(opts.seed ?? ((Math.random() * 2 ** 31) | 0));
@@ -412,6 +414,85 @@ export class World {
 
   setSkin(i) { this.buildCar(i); }
 
+  // ---------------------------------------------------------------- online: rival cars and the finish line
+  /** Rival cars in an online race, [{id, skin}]: translucent, never collide (lag must not decide a crash). */
+  setGhosts(list) {
+    for (const g of this.ghosts.values()) {
+      this.scene.remove(g.car.group);
+      g.car.group.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    }
+    this.ghosts.clear();
+    for (const { id, skin } of list) {
+      const car = makeCar(SKINS[skin] || SKINS[0], this.env);
+      car.group.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material.transparent = true; o.material.opacity = 0.6; o.material.depthWrite = false;
+      });
+      car.group.visible = false;
+      this.scene.add(car.group);
+      this.ghosts.set(id, { car, s: 0, ts: 0, x: 0, tx: 0, y: 0, ty: 0, v: 0, w: 0, f: 0, seen: false, z: 0, spin: 0 });
+    }
+  }
+
+  /** A rival's latest progress: {s, x, y, v, w (wrecked), f (finished)}. */
+  ghost(id, d) {
+    const g = this.ghosts.get(id);
+    if (!g || !d) return;
+    g.ts = +d.s || 0; g.v = +d.v || 0; g.tx = +d.x || 0; g.ty = +d.y || 0; g.w = d.w ? 1 : 0; g.f = d.f ? 1 : 0;
+    if (!g.seen) { g.s = g.ts; g.x = g.tx; g.seen = true; }
+  }
+
+  placeGhosts(dt) {
+    const T = this.time.value;
+    for (const g of this.ghosts.values()) {
+      // Between updates (about 8 a second) a rival keeps its speed; small errors ease out.
+      if (!g.w) g.ts += g.v * dt;
+      g.s += (g.ts - g.s) * (1 - Math.exp(-dt * 5));
+      g.x += (g.tx - g.x) * (1 - Math.exp(-dt * 8));
+      g.y += (g.ty - g.y) * (1 - Math.exp(-dt * 8));
+      if (g.w) g.spin += dt * 6 * Math.max(0, 1 - g.spin / 6);
+      g.z = -(g.s - this.s);
+      const grp = g.car.group;
+      grp.visible = g.seen && !this.flat && g.z < 9 && g.z > -VIEW * 0.9;
+      if (!grp.visible) continue;
+      grp.position.set(g.x, g.y + 0.36 + Math.sin(T * 7 + g.s) * 0.03, g.z);
+      if (g.w) grp.rotation.set(g.spin * 0.4, g.spin * 0.7, g.spin);
+      else grp.rotation.set(0, -(g.tx - g.x) * 0.06, -(g.tx - g.x) * 0.12);
+    }
+  }
+
+  /** Online races end at a line `m` metres down the road (0: no line, the solo run). */
+  setGoal(m) {
+    this.goal = m || 0;
+    if (!this.goalArch && this.goal) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 64;
+      const x = c.getContext('2d');
+      for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); }
+      x.fillStyle = 'rgba(10,6,30,0.85)'; x.fillRect(150, 6, 212, 52);
+      x.fillStyle = '#ffd23d'; x.font = 'bold 44px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('FINISH', 256, 34);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const w = ROAD_HALF * 2 + 2;
+      const grp = new THREE.Group();
+      const banner = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 8), bent(new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1.6, 1.6, 1.6), side: THREE.DoubleSide, fog: false }), 'goal'));
+      banner.position.y = 6.2;
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(w - 2, 1.6), bent(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.8, depthWrite: false }), 'goal'));
+      stripe.rotation.x = -Math.PI / 2; stripe.position.y = 0.04;
+      const postMat = bent(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 0.4) }), 'goal');
+      for (const sx of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 7, 0.35), postMat);
+        post.position.set(sx * w / 2, 3.5, 0);
+        grp.add(post);
+      }
+      grp.add(banner, stripe);
+      this.goalArch = grp;
+      this.scene.add(grp);
+    }
+    if (this.goalArch) this.goalArch.visible = false;
+  }
+
   // ---------------------------------------------------------------- effects
   buildFx() {
     this.parts = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 2.4 }), MAXP);
@@ -490,6 +571,8 @@ export class World {
     this.wreckT = 0; this.spin = 0;
     this.shake = 0; this.scrape = 0;
     this.zone = 0; this.targetPal = this.palette(ZONES[0]);
+    this.raceT = 0; this.finished = false; this.finishT = 0;
+    for (const g of this.ghosts.values()) { g.seen = false; g.w = 0; g.f = 0; g.spin = 0; g.car.group.visible = false; }
     for (let i = 0; i < TOWERS; i++) this.placeTower(i, (i / TOWERS) * (VIEW + 60) - 30 + Math.random() * 6);
     this.P.n = 0;
     this.hist.length = 0;
@@ -518,7 +601,12 @@ export class World {
     const playing = this.state === 'play';
     const wreck = this.state === 'wreck';
     const cruise = speedAt(this.s);
-    if (this.opts.autopilot && playing) input = this.autopilot();
+    if (playing) {
+      this.raceT += dt;
+      // Online: over the line the car drives itself (a lap of honour) and cannot crash any more.
+      if (this.goal && !this.finished && this.s >= this.goal) { this.finished = true; this.finishT = this.raceT; this.on.finish?.(this.finishT); }
+    }
+    if ((this.opts.autopilot || this.finished) && playing) input = this.autopilot();
 
     // Boost: hold/tap to spend the meter; pads give a free burst.
     if (playing) {
@@ -707,7 +795,7 @@ export class World {
     this.setChain(0);
     this.shake = 1;
     this.burst(this.s - 1.6, this.x, 0.6, new THREE.Color(2.4, 1.2, 0.4), 36, 12, { life: 0.6, size: 0.45, g: 16, up: 3 });
-    if (this.opts.preview) { this.invuln = 1.2; this.slowT = 0.6; this.on.hit?.(it, this.shields); return; }
+    if (this.opts.preview || this.finished) { this.invuln = 1.2; this.slowT = 0.6; this.on.hit?.(it, this.shields); return; }
     this.shields--;
     if (this.shields <= 0) { this.wreck(); return; }
     this.invuln = 1.6; this.slowT = 0.9;
@@ -719,7 +807,7 @@ export class World {
     const g = this.course.gaps.find((q) => this.s < q.s1 + 20) || { s1: this.s };
     this.falling = false; this.air = false; this.y = 0; this.vy = 0;
     this.s = Math.max(this.s, g.s1 + 6);
-    if (this.opts.preview) { this.invuln = 1.5; return; }
+    if (this.opts.preview || this.finished) { this.invuln = 1.5; return; }
     this.shields--;
     this.stats.hits++;
     this.setChain(0);
@@ -938,6 +1026,12 @@ export class World {
 
     this.placeCar(dt);
     this.placeFx(dt);
+    if (this.ghosts.size) this.placeGhosts(dt);
+    if (this.goalArch && this.goal) {
+      const z = -(this.goal - s);
+      this.goalArch.position.set(0, 0, z);
+      this.goalArch.visible = !this.flat && z < 12 && z > -VIEW;
+    }
   }
 
   placeCar(dt) {

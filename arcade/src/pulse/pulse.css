@@ -124,3 +124,8 @@ kbd { font: inherit; padding: 6px 12px; border-radius: 10px; background: rgba(25
 /* phones: no keyboard keys in the first-play hint; a tip for wireless headphones instead */
 .hint .bt { display: none; font-size: 14px; opacity: .85; }
 @media (pointer: coarse) { .hint .keys { display: none; } .hint .bt { display: block; } }
+
+/* Online duel: no pause, and the results card's buttons give way to the versus card. */
+body.online #pause-btn, body.online #r-retry, body.online .r-row { display: none; }
+#select .top-row #select-online { padding: 8px 14px; font-size: 14px; }
+.top-row { display: flex; gap: 8px; align-items: center; }
