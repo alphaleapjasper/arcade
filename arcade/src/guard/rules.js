@@ -174,6 +174,7 @@ export class Game {
     this.players = opts.players === 2 ? 2 : 1;
     const gold = opts.gold ?? this.map.gold;
     this.purse = this.players === 1 ? [gold] : [0, 1].map(() => Math.round(gold * COOP.share));
+    this.heir = this.purse.map((_, p) => p);   // who receives each player's share (changes when one leaves)
     this.hpMul = this.players === 1 ? 1 : COOP.hp;
     this.wave = 0;                 // waves started
     this.timer = Infinity;         // seconds until the next wave (Infinity: waiting for the player)
@@ -204,7 +205,7 @@ export class Game {
   earn(n) {
     if (this.players === 1) { this.purse[0] += n; return n; }
     const each = Math.round(n * COOP.share);
-    for (let p = 0; p < this.players; p++) this.purse[p] += each;
+    for (let p = 0; p < this.players; p++) this.purse[this.heir[p]] += each;
     return each * this.players;
   }
   owns(p, t) { return this.players === 1 || t.owner === p; }
@@ -259,6 +260,7 @@ export class Game {
     if (this.players === 1 || from === to || !(from >= 0 && from < this.players) || !(to >= 0 && to < this.players)) return;
     this.purse[to] += this.purse[from];
     this.purse[from] = 0;
+    for (let p = 0; p < this.players; p++) if (this.heir[p] === from) this.heir[p] = to;   // later income too
     for (const t of this.towers) if (t.owner === from) t.owner = to;
     this.events.push({ type: 'adopt', from, to });
   }

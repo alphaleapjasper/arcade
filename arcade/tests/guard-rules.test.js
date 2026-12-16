@@ -151,6 +151,10 @@ test('co-op: two purses share income, towers belong to who built them, a leaver 
   assert.equal(a.owner, 1);
   assert.equal(g.purse[0], 0);
   assert.ok(g.upgrade(a, 1) || g.purse[1] < g.cost('pulse', 1));
+  const kept = g.purse[1];
+  g.earn(10);
+  assert.equal(g.purse[0], 0, 'the leaver earns nothing more');
+  assert.equal(g.purse[1], kept + 2 * Math.round(10 * COOP.share), "the one who stays gets the leaver's share too");
 });
 
 test('co-op: the same actions give the same game (online lockstep relies on it)', () => {
