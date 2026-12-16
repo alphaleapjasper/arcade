@@ -130,11 +130,11 @@ const run = (k) => !only || only.includes(k);
   };
   const versusSame = async (a, b, what, getState) => {
     const [sa, sb] = [await a.evaluate(getState), await b.evaluate(getState)];
-    const ra = sa.online.rank, rb = sb.online.rank;
-    const aWins = ra[0] === 'You', bWins = rb[0] === 'You';
-    if (ra.length === 2 && rb.length === 2 && aWins !== bWins) ok(`${what}: both versus cards agree (${aWins ? 'A' : 'B'} wins)`);
-    else fail(`${what}: versus cards disagree: ${JSON.stringify([ra, rb])}`);
-    return aWins;
+    const ra = sa.online.rank, rb = sb.online.rank, oa = sa.online.outcome, ob = sb.online.outcome;
+    const agree = (oa === 'draw' && ob === 'draw') || (oa === 'win' && ob === 'lose') || (oa === 'lose' && ob === 'win');
+    if (ra.length === 2 && rb.length === 2 && agree) ok(`${what}: both versus cards agree (${oa === 'draw' ? 'a draw' : oa === 'win' ? 'A wins' : 'B wins'})`);
+    else fail(`${what}: versus cards disagree: ${JSON.stringify([ra, oa, rb, ob])}`);
+    return oa === 'win';
   };
 
   // 5. Skyline Rush race
@@ -164,6 +164,30 @@ const run = (k) => !only || only.includes(k);
     await Promise.all([a, b].map((p) => p.waitForFunction((old) => { const st = window.racer.state(); return !st.online.over && st.seed !== old; }, sa0.seed, { timeout: 20000 })))
       .then(() => ok('rematch: a new round in the same room')).catch(() => fail('rematch did not start'));
     await a.evaluate(() => document.querySelector('.fd-over [data-a="leave"]')?.click());
+    await a.context().close(); await b.context().close();
+  }
+
+  // 6. Pulse duel (simulated clock: both play themselves, 3x speed, silently)
+  if (run('pulse')) {
+    const ps = () => ({ ...window.pulse.state(), online: window.pulse.duel() });
+    const a = await player('pulse A', '&simclock=3', 'pulse'), b = await player('pulse B', '&simclock=3', 'pulse');
+    for (const p of [a, b]) await p.waitForSelector('#title:not(.hidden)', { timeout: 60000 });
+    const open = (p) => p.$eval('#title-online', (x) => x.click());
+    await quickPair(a, b, open, open, () => { const o = window.pulse.duel(); return o && o.r >= 1; })
+      .then(() => ok('pulse quick match: both in a duel')).catch(() => fail('pulse duel did not start'));
+    await Promise.all([a, b].map((p) => p.waitForFunction(() => window.pulse.screenName() === 'play', null, { timeout: 20000 })));
+    const [sa, sb] = [await a.evaluate(ps), await b.evaluate(ps)];
+    if (sa.song === sb.song && sa.diff === 'normal') ok(`same song for both (${sa.song}, normal)`); else fail(`songs differ: ${sa.song} / ${sb.song} ${sa.diff}`);
+    const rival = 1 - sa.online.seat;
+    await a.waitForFunction((s) => (window.pulse.duel().live[s]?.s || 0) > 0, rival, { timeout: 30000 })
+      .then(async () => ok(`B's score shows live on A's screen (${(await a.evaluate(ps)).online.live[rival].s})`))
+      .catch(() => fail("B's score never reached A"));
+    await a.screenshot({ path: path.join(out, 'pulse-duel.png') });
+    await Promise.all([a, b].map((p) => p.waitForFunction(() => window.pulse.duel()?.over, null, { timeout: 150000 })))
+      .then(() => ok('pulse: both reached the versus card')).catch(() => fail('pulse: no versus card'));
+    await wait(1200);
+    await b.screenshot({ path: path.join(out, 'pulse-versus.png') });
+    await versusSame(a, b, 'pulse', ps);
     await a.context().close(); await b.context().close();
   }
 

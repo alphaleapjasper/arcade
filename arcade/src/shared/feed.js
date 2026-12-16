@@ -25,6 +25,7 @@ export function feedMatch(conn, first, opts) {
   const me = conn.seat;
   const live = new Map();            // seat -> latest progress
   const done = new Map();            // seat -> result
+  let outcome = null;
   let r = 0, mine = null, lastSent = 0, pending = null, counted = false, closed = false;
   const off = [];
   const players = () => conn.players || [];
@@ -65,15 +66,21 @@ export function feedMatch(conn, first, opts) {
     wait.classList.add('hidden');
     const rows = players().map((p) => ({ seat: p.seat, res: res[p.seat] ?? done.get(p.seat) ?? null, left: p.left }));
     rows.sort((a, b) => (a.res && !b.res ? -1 : !a.res && b.res ? 1 : !a.res ? a.seat - b.seat : opts.rank(a.res, b.res) || a.seat - b.seat));
-    const place = rows.findIndex((x) => x.seat === me);
-    const won = place === 0 && rows.length > 1 && !!rows[0].res;
+    // Equal results share a place; a shared first place is a draw.
+    const places = [];
+    rows.forEach((x, i) => { places[i] = i > 0 && x.res && rows[i - 1].res && opts.rank(rows[i - 1].res, x.res) === 0 ? places[i - 1] : i; });
+    const at = rows.findIndex((x) => x.seat === me);
+    const place = places[at];
+    const draw = place === 0 && places.filter((p) => p === 0).length > 1;
+    const won = place === 0 && !draw && rows.length > 1 && !!rows[0].res;
+    outcome = won ? 'win' : draw ? 'draw' : 'lose';
     if (!counted) { counted = Profile.addOnline(opts.game, won); }
     card = document.createElement('section');
     card.className = 'screen g-screen g-scrim fd-over';
     card.innerHTML = `<div class="g-card g-panel">
-      <h2 class="result ${won ? 'win' : 'lose'}">${won ? 'YOU WIN!' : `${PLACE[place] || ''} PLACE`}</h2>
+      <h2 class="result ${won || draw ? 'win' : 'lose'}">${won ? 'YOU WIN!' : draw ? 'DRAW!' : `${PLACE[place] || ''} PLACE`}</h2>
       <p class="g-sub">+${counted.xp} XP · level ${Profile.level()}${counted.levelUp ? ' · LEVEL UP!' : ''}</p>
-      <div class="fd-rank">${rows.map((x, i) => `<div class="fd-row${x.seat === me ? ' fd-me' : ''} g-pop"><i>${PLACE[i]}</i><span class="on-dot" style="--c:${colorOf(x.seat)}"></span><span class="fd-n">${esc(nameOf(x.seat))}</span><b>${x.res ? esc(opts.label(x.res)) : x.left ? 'left' : 'no result'}</b></div>`).join('')}</div>
+      <div class="fd-rank">${rows.map((x, i) => `<div class="fd-row${x.seat === me ? ' fd-me' : ''} g-pop"><i>${PLACE[places[i]]}</i><span class="on-dot" style="--c:${colorOf(x.seat)}"></span><span class="fd-n">${esc(nameOf(x.seat))}</span><b>${x.res ? esc(opts.label(x.res)) : x.left ? 'left' : 'no result'}</b></div>`).join('')}</div>
       <button class="g-btn primary xl" data-a="again" data-icon="restart">Rematch</button>
       <button class="g-btn ghost" data-a="leave" data-icon="home">Leave</button>
     </div>`;
@@ -151,6 +158,6 @@ export function feedMatch(conn, first, opts) {
       updateWait();
     },
     leave,
-    state: () => ({ seat: me, r, live: Object.fromEntries(live), done: Object.fromEntries(done), over: !!card, rank: card ? [...card.querySelectorAll('.fd-row .fd-n')].map((e) => e.textContent) : null }),
+    state: () => ({ seat: me, r, live: Object.fromEntries(live), done: Object.fromEntries(done), over: !!card, outcome: card ? outcome : null, rank: card ? [...card.querySelectorAll('.fd-row .fd-n')].map((e) => e.textContent) : null }),
   };
 }

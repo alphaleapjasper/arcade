@@ -22,6 +22,8 @@ import { decoderLag, beatTimes } from './chart.js';
 import '../shared/pwa.js';           // offline play and updates (built site only)
 import { shareScore } from '../shared/share.js';
 
+import { openOnline } from '../shared/online.js';
+import { feedMatch } from '../shared/feed.js';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const AUTOPLAY = params.has('autoplay');
@@ -96,6 +98,8 @@ async function boot() {
   selectSong(songIndex, false);
   stage.prewarm();
   $('loader').classList.add('done');
+  const roomCode = params.get('room');
+  if (roomCode) { setScreen('title'); goOnline(roomCode.toUpperCase()); return; }
   const direct = params.get('song');
   if (direct && charts.has(direct)) {
     songIndex = songs.findIndex((s) => s.id === direct);
@@ -119,6 +123,55 @@ function unlock() {
 function play(name, opts) { if (sfx[name]) audio.play(sfx[name], opts); }
 
 $('start').onclick = () => { unlock(); play('whoosh', { volume: 0.6 }); setScreen('select'); startPreview(); };
+$('title-online').onclick = () => goOnline();
+$('select-online').onclick = () => goOnline();
+
+// ---------- online duel ----------
+// Two players, one song (picked by the round's seed) at Normal, started at the same moment.
+// Each plays their own copy; scores are relayed live and the higher one wins. A failed run ranks
+// below any finished one. The run still counts for your own best, like any other.
+let duel = null;
+const DUEL_COLORS = ['#ff3df2', '#29e7ff'];
+function goOnline(joinCode) {
+  unlock();
+  stopPreview();
+  openOnline({
+    game: 'pulse', title: 'Pulse', look: 0, joinCode, colors: DUEL_COLORS, botsLabel: 'Play solo instead',
+    onRoom: (conn, first) => startDuel(conn, first),
+    onBots: () => { setScreen('select'); startPreview(); },
+  });
+}
+function startDuel(conn, first) {
+  document.body.classList.add('online');
+  let fever = new Map();
+  duel = feedMatch(conn, first, {
+    game: 'pulse', colors: DUEL_COLORS, hud: $('hud'),
+    start: ({ seed, inMs }) => duelRound(seed, inMs),
+    value: (d) => `${(d.s || 0).toLocaleString()} · ${d.c || 0}x`,
+    rank: (a, b) => (!!a.failed - !!b.failed) || b.score - a.score || b.acc - a.acc,
+    label: (r) => `${r.score.toLocaleString()} · ${r.failed ? 'failed' : r.grade}`,
+    onRival: (seat, d) => {
+      if (d.f && !fever.get(seat)) ui.toast(`${duel?.nameOf(seat) ?? 'Rival'} hit FEVER!`);
+      fever.set(seat, !!d.f);
+    },
+    onLeave: () => {
+      duel = null; fever = new Map();
+      document.body.classList.remove('online');
+      quitToSelect();
+    },
+  });
+}
+function duelRound(seed, inMs) {
+  const goAt = performance.now() + inMs;
+  clock.stop();
+  run = null;
+  songIndex = seed % songs.length;
+  diff = 'normal';
+  selectSong(songIndex, false);
+  stopPreview();
+  ui.toast(`Duel · ${songs[songIndex].title} · Normal`);
+  startPlay(goAt);
+}
 
 // ---------- song select ----------
 function buildSelect() {
@@ -216,7 +269,8 @@ function previewTime() {
 }
 
 // ---------- play ----------
-async function startPlay() {
+async function startPlay(goAt = 0) {
+  if (duel && !goAt) return;
   const s = songs[songIndex];
   const chart = charts.get(s.id);
   stopPreview();
@@ -227,7 +281,7 @@ async function startPlay() {
     try { buf = await songBuffer(s.id); } catch (e) { alert('Could not load the song: ' + e.message); return; }
     lag = lags.get(s.id);
   }
-  if (run) run.clock.stop();
+  if (run) clock.stop();
   played('pulse', `${s.title} · ${diff[0].toUpperCase() + diff.slice(1)}`);
   const raw = chart.charts[diff].map(([t, l, len]) => [t + lag, l, len]);
   const judge = new Judge(raw, diff, {
@@ -252,7 +306,8 @@ async function startPlay() {
   $('hint').classList.toggle('hidden', !run.hintUntil);
   $('h-fever').classList.remove('on');
   setScreen('play');
-  clock.start(buf, 2.2);
+  // A duel starts the song at the shared moment (goAt, performance.now() time) for both players.
+  clock.start(buf, goAt ? Math.max(0.4, (goAt - performance.now()) / 1000) : 2.2);
 }
 
 function laneAt(clientX) {
@@ -375,7 +430,7 @@ function updateHud(force) {
 
 // ---------- pause / end ----------
 function pause() {
-  if (screen !== 'play' || !run || run.ended) return;
+  if (duel || screen !== 'play' || !run || run.ended) return;
   clock.pause();
   setScreen('paused');
 }
@@ -398,6 +453,7 @@ ui.navigation({
     if (!$('settings').classList.contains('hidden')) $('close-settings').click();
     else if (screen === 'calib' || !$('calib').classList.contains('hidden')) $('c-cancel').click();
     else if (screen === 'select') { stopPreview(); setScreen('title'); }
+    else if ((screen === 'play' || screen === 'results') && duel) ui.confirmBox('Leave the duel?', { yes: 'Leave' }).then((y) => y && duel?.leave());
     else if (screen === 'play') pause();
     else if (screen === 'paused') resume();
     else if (screen === 'results') quitToSelect();
@@ -407,6 +463,7 @@ $('resume').onclick = resume;
 $('retry').onclick = () => { clock.resume(); startPlay(); };
 $('quit').onclick = () => { clock.resume(); quitToSelect(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+// (a duel never pauses: the rival's song keeps playing)
 addEventListener('blur', () => { if (!SIM) pause(); });
 
 function quitToSelect() {
@@ -453,6 +510,7 @@ function finish() {
   $('r-combo').textContent = r.maxCombo;
   $('r-el').textContent = `${r.early} / ${r.late}`;
   setScreen('results');
+  duel?.finish({ score: r.score, acc: Math.round(r.accuracy * 10000) / 10000, grade: r.grade, failed: !!r.failed });
   if (!r.failed) { play('fanfare', { volume: 0.8 }); stage.confetti(); }
   // count the score up, then stamp the grade
   const el = $('r-score'), t0 = performance.now();
@@ -604,6 +662,7 @@ function frame(now) {
       $('h-progress').style.width = (prog * 100).toFixed(2) + '%';
       run.shownScore += (j.score - run.shownScore) * Math.min(1, dt * 12);
       $('h-score').textContent = Math.round(run.shownScore).toLocaleString();
+      if (duel && t > 0) duel.progress({ s: j.score, c: j.combo, a: Math.round(j.accuracy * 10000) / 10000, f: j.fever ? 1 : 0 });
       if (run.hintUntil && t > run.hintUntil) { $('hint').classList.add('hidden'); run.hintUntil = 0; }
       if (run.failedAt != null && t > run.failedAt + 1.6) finish();
       else if (t > run.last + 1.6 || t > run.chart.duration - 0.2) finish();
@@ -653,6 +712,7 @@ window.pulse = {
       fever: j?.fever ?? false, hp: j?.hp, result: run?.result ?? null, lag: run?.lag ?? null, quality: quality.tier,
     };
   },
+  duel: () => duel?.state() ?? null,
   start(id, d = 'normal') { songIndex = songs.findIndex((s) => s.id === id); diff = d; unlock(); return startPlay(); },
   select(i) { selectSong(i); },
   screenName: () => screen,
