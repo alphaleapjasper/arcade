@@ -1,6 +1,8 @@
 // Renders still images from the live pages for the fast-loading poster and link previews.
 // Usage (from arcade/, dev server running): node tools/capture-posters.cjs [baseUrl]
-// Writes public/gallery/poster-{wide,tall}.webp and public/og/<page>.jpg (1200x630).
+// Writes public/gallery/poster-{wide,tall}.webp and public/og/gallery.jpg (1200x630).
+// The games' link previews are drawn from their key art by tools/art/og.cjs; ONLY=og-live captures
+// them from gameplay here instead (overwriting the key-art ones).
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -46,6 +48,8 @@ const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !
   if (want('og')) {
     // Link previews keep the page's own text (title, labels), as a visitor would see it.
     await shoot('?tier=2', 1200, 630, hallReady, path.join(pub, 'og', 'gallery.jpg'), { css: '.sound { display: none !important; }' });
+  }
+  if (only?.includes('og-live')) {
     await shoot('pulse/?tier=2&song=overdrive&diff=hard&autoplay&simclock=1', 1200, 630,
       () => window.pulse && window.pulse.state().screen === 'play' && window.pulse.state().t > 20, path.join(pub, 'og', 'pulse.jpg'), { wait: 300 });
     await shoot('charge/?tier=2', 1200, 630, () => window.chargeState && window.chargeState().screen, path.join(pub, 'og', 'charge.jpg'), {
@@ -65,7 +69,7 @@ const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !
       () => window.fuse && window.fuse.round && window.fuse.round.time > 14 && window.fuse.round.flames.some((f) => f > 0.3) && window.fuse.round.bombs.length >= 2 && (window.fuse.hold = true),
       path.join(pub, 'og', 'fuse.jpg'), { wait: 400, css: '.pause-btn { display: none !important; }' });
   }
-  if (want('og') || want('guard')) {
+  if (only?.includes('og-live')) {
     // Glowguard: a late wave on Spiral Core with a full defence firing; frozen for the shot.
     await shoot('guard/?tier=2&autoplay&map=2&timescale=20', 1200, 630,
       () => window.guard && window.guard.state().wave >= 11 && window.guard.state().enemies >= 14 && (window.guard.hold = true),

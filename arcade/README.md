@@ -144,7 +144,12 @@ To add a song: put the mp3 in `public/pulse/songs/`, add an entry to `songs.json
 
 ## Add a game
 
-Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite.config.js`, then add an entry to `src/gallery/games.js` and a mini-scene to `src/gallery/portals.js`. Put the game's files under `public/<game>/` so "Save for offline" finds them, give the page the same head tags as the others (manifest, icons, link preview) and import `src/shared/pwa.js`. Then re-capture the posters.
+Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite.config.js`, then add an entry to `src/gallery/games.js` and a mini-scene to `src/gallery/portals.js`. Put the game's files under `public/<game>/` so "Save for offline" finds them, give the page the same head tags as the others (manifest, icons, link preview) and import `src/shared/pwa.js`.
+
+Then do the art and the docs:
+- make its key art (see [docs/art/ART.md](docs/art/ART.md)), cut it with `tools/art/normalize.py` and draw its link preview with `tools/art/og.cjs`;
+- write a one-page design doc in [docs/gdd/](docs/gdd/README.md);
+- re-capture the hall posters with `node tools/capture-posters.cjs`, which writes only the gallery's own images; `ONLY=og-live` would replace the key-art previews with gameplay shots.
 
 ## Hosting on GitHub Pages (one time)
 
@@ -155,6 +160,10 @@ Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite
 The site is then at **https://alphaleapjasper.github.io/arcade/**.
 
 Sources and credits for the music, sound effects and fonts are in [SOURCES.md](SOURCES.md).
+
+## Design docs
+
+[docs/gdd/](docs/gdd/README.md) has a one-page design document per game: its pillars, core loop, a feature map and the decisions behind it.
 
 ## Illustrated art
 
