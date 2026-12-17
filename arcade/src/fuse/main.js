@@ -15,6 +15,8 @@ import { quality } from '../shared/quality.js';
 import { shareScore } from '../shared/share.js';
 import '../shared/pwa.js';
 import { openOnline, mountEmotes } from '../shared/online.js';
+import { xpStrip } from '../shared/xpbar.js';
+import { coach, say, resetTips, onlineTip } from '../shared/coach.js';
 import { Profile } from '../shared/profile.js';           // offline play and updates (built site only)
 import { Round, ARENAS, STEP } from './rules.js';
 import { Bot, LEVELS } from './ai.js';
@@ -176,7 +178,13 @@ function startRound() {
     }
   };
   if (AUTO && TIMESCALE > 1) { go(3); return; }
-  setTimeout(() => countdown(go), 700);
+  const begin = () => setTimeout(() => countdown(go), 700);
+  if (net || match.rounds > 1) { begin(); return; }
+  coach('fuse', [
+    { el: ['#dpad', '#stick'], title: 'Moving', text: say('Move with this pad. Hold a direction and you turn at the next gap.', 'Move with the arrow keys or WASD (or a gamepad).') },
+    { el: '#bomb', text: say('Drop a bomb. It blasts in a cross after a few seconds: crates break, rivals in the blast are out, and so are you.', 'Drop a bomb with Space. It blasts in a cross after a few seconds: crates break, rivals in the blast are out, and so are you.') },
+    { title: 'Winning', text: 'Crates hide power-ups: more bombs, a bigger blast, speed, kick and a shield. Be the last one standing to win the round.' },
+  ]).then(begin);
 }
 
 function endRound(winner) {
@@ -202,8 +210,9 @@ function countMatch() {
   if (match.counted) return match.counted;
   const w = match.wins;
   const won = w.indexOf(Math.max(...w)) === HUMAN;
-  if (net) { const p = Profile.addOnline('fuse', won); match.counted = { won, streak: 0, xp: p.xp, levelUp: p.levelUp }; return match.counted; }
+  if (net) { const p = Profile.addOnline('fuse', won); match.counted = { won, streak: 0, xp: p.xp, levelUp: p.levelUp, award: p }; return match.counted; }
   match.counted = Save.finishMatch({ won, rounds: w[HUMAN], kos: match.kos[HUMAN], level: match.level });
+  match.counted.award = AUTO ? null : Profile.award('fuse', won ? 30 : 15, { matches: 1, wins: won ? 1 : 0, kos: match.kos[HUMAN] });
   return match.counted;
 }
 
@@ -221,7 +230,7 @@ function endMatch() {
   t.textContent = won ? 'VICTORY' : 'DEFEAT';
   t.className = 'result ' + (won ? 'win' : 'lose');
   $('#o-sub').textContent = net
-    ? (won ? `You won online, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))} · +${res.xp} XP` : `${nameOf(champ)} took the match · +${res.xp} XP`)
+    ? (won ? `You won online, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}` : `${nameOf(champ)} took the match`)
     : won
     ? `You beat three ${LEVEL_NAMES[match.level].toLowerCase()} bots, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}`
     : `${FUSELINGS[match.looks[champ]].name} took the match`;
@@ -245,6 +254,7 @@ function endMatch() {
   ui.hydrateIcons($('#over'));
   setTimeout(() => {
     show('over');
+    xpStrip($('#over .over-card'), res.award, $('#o-again'));
     ui.reward({
       pops: $('#o-podium').children,
       counts: [...$('#o-stats').querySelectorAll('b')].slice(0, 3).map((b) => [b, +b.dataset.v]),
@@ -732,6 +742,7 @@ function renderSettings() {
     { head: 'Device' },
     ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
     { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'tips', label: 'Show tips again', value: 'Reset' },
     { k: 'reset', label: 'Reset stats', danger: true },
   ]);
 }
@@ -743,6 +754,7 @@ $('#set-list').addEventListener('click', (e) => {
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
   else if (k === 'controls') s.controls = (s.controls ?? 'dpad') === 'dpad' ? 'stick' : 'dpad';
   else if (k === 'view') s.view = (s.view ?? 'close') === 'close' ? 'whole' : 'close';
+  else if (k === 'tips') { resetTips('fuse'); ui.toast('Tips will show in your next match'); }
   else if (k === 'reset') {
     ui.confirmBox('Reset your matches, wins and knock-outs?', { yes: 'Reset' }).then((ok) => { if (ok) { Save.reset(); toast('Stats reset'); renderSettings(); } });
     return;
@@ -904,3 +916,4 @@ async function boot() {
   requestAnimationFrame((t) => { last = t; frame(t); });
 }
 boot();
+onlineTip('#title-online');

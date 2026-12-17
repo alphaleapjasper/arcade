@@ -54,6 +54,7 @@
   <div class="lobby-ui" id="lobby" hidden>
     <header class="lobby-top">
       <b class="wordmark">ARCADE</b>
+      <button class="l-today g-tap" id="l-today" aria-label="Today's challenges"><span class="td-ring sm" id="l-ring"><b id="l-lv">1</b></span><span class="l-today-txt"><span class="lbl">Today </span><b id="l-count">0/3</b></span></button>
       <button class="g-icon" id="l-about" aria-label="About the Arcade" data-icon="info"></button>
     </header>
     <button class="continue g-tap" id="continue" hidden>
@@ -77,6 +78,9 @@
   <section class="g-screen g-scrim g-sheet-wrap lobby-sheet hidden" id="s-progress">
     <div class="g-sheet g-panel" role="dialog" aria-label="Progress"><h2 class="g-title">Progress</h2><div id="p-list" class="p-list"></div></div>
   </section>
+  <section class="g-screen g-scrim g-sheet-wrap lobby-sheet hidden" id="s-today">
+    <div class="g-sheet g-panel" role="dialog" aria-label="Today"><h2 class="g-title">Today</h2><div id="today-sheet" class="today"></div></div>
+  </section>
   <section class="g-screen g-scrim g-sheet-wrap lobby-sheet hidden" id="s-settings">
     <div class="g-sheet g-panel" role="dialog" aria-label="Settings"><h2 class="g-title">Settings</h2><div id="set-list"></div></div>
   </section>
@@ -90,6 +94,8 @@
       <p>Free 3D games that run in your browser. No sign-up, no ads, no downloads.</p>
       <a class="scroll-hint" href="#games" aria-label="About the games">⌄</a>
     </section>
+
+    <section id="today" class="today-page" aria-label="Today's challenges"><div class="today" id="today-page"></div></section>
 
     <section id="games" class="games">
       <h2>The games</h2>

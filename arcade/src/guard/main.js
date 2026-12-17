@@ -21,6 +21,8 @@ import { TOWER_LOOK, PALETTES } from './look.js';
 import { Save } from './save.js';
 import { sfx, tick, vibrate, playMusic, music, loadSounds, setPrefs } from './sound.js';
 import { openOnline, mountEmotes } from '../shared/online.js';
+import { xpStrip } from '../shared/xpbar.js';
+import { coach, say, resetTips, onlineTip } from '../shared/coach.js';
 import { lockstep } from '../shared/lockstep.js';
 import { Profile } from '../shared/profile.js';
 import { OWNER_COLORS } from './world.js';
@@ -148,6 +150,12 @@ function startGame(i = mapIndex) {
   const m = MAPS[i];
   banner(`${m.name}<small>${m.waves} waves · build, then start</small>`, PALETTES[m.id].edge);
   updateHud();
+  setTimeout(() => { if (phase === 'play' && !co) coach('guard', [
+    { el: '#towers', title: 'Building', text: say('Pick a tower here, then tap a free pad beside the road. Tap the pad again to build.', 'Pick a tower here (or press 1 to 5), then click a free pad beside the road.') },
+    { el: '#next', text: 'Start the first wave when you are ready. Calling the next wave early pays bonus gold.' },
+    { title: 'Your towers', text: say('Tap a tower to upgrade it, choose what it aims at, or sell it to rebuild somewhere else.', 'Click a tower (or press U) to upgrade it, choose what it aims at, or sell it to rebuild somewhere else.') },
+    { el: '#speed', text: 'Speed the game up to 2× or 3× once your defence holds.' },
+  ]); }, 900);
   // small screens: say once that the board can be zoomed
   if (!AUTO && Math.min(innerWidth, innerHeight) < 520 && matchMedia('(pointer: coarse)').matches && !localStorage.getItem('guard.pinchHint')) {
     localStorage.setItem('guard.pinchHint', '1');
@@ -161,6 +169,8 @@ function endGame(won) {
   const g = game, m = MAPS[mapIndex];
   const stars = won ? g.stars() : 0;
   const res = Save.finish(mapIndex, { won, stars, kills: g.stats.kills });
+  const cleared = won ? g.waves.length : Math.max(0, Math.min(g.wave, g.waves.length) - 1);
+  const award = AUTO ? null : Profile.award('guard', 3 * cleared + (won ? 20 : 0), { waves: cleared, wins: won ? 1 : 0, kills: g.stats.kills });
   lastResult = { won, stars, map: m.name, mapIndex, wave: g.wave, waves: g.waves.length, lives: g.lives, maxLives: g.maxLives, kills: g.stats.kills, built: g.stats.built, best: res.best };
   window.guardLast = lastResult;
   const t = $('#o-title');
@@ -184,6 +194,7 @@ function endGame(won) {
   if (res.unlockedNext) setTimeout(() => toast(`${MAPS[mapIndex + 1].name} unlocked!`), 900);
   setTimeout(() => {
     show('over');
+    xpStrip($('#over .over-card'), award, $('#o-next'));
     const k = $('#o-stats').querySelector('b');
     ui.reward({
       pops: $('#o-stars').querySelectorAll('i.on'),
@@ -629,6 +640,7 @@ function renderSettings() {
     { head: 'Device' },
     ...settingsRows().map(([k, label, on]) => ({ k, label, on })),
     { k: 'quality', label: 'Graphics', value: quality.mode[0].toUpperCase() + quality.mode.slice(1) },
+    { k: 'tips', label: 'Show tips again', value: 'Reset' },
     { k: 'reset', label: 'Reset progress', danger: true },
   ]);
 }
@@ -638,6 +650,7 @@ $('#set-list').addEventListener('click', (e) => {
   const k = b.dataset.k, s = Save.data.settings;
   if (toggleSetting(k)) { renderSettings(); return; }
   if (k === 'quality') { const o = ['auto', 'high', 'low']; quality.setMode(o[(o.indexOf(quality.mode) + 1) % 3]); }
+  else if (k === 'tips') { resetTips('guard'); toast('Tips will show on your next map'); }
   else if (k === 'reset') {
     ui.confirmBox('Reset your stars, unlocked maps and totals?', { yes: 'Reset' }).then((ok) => { if (ok) { Save.reset(); toast('Progress reset'); renderSettings(); } });
     return;
@@ -815,7 +828,7 @@ function showCoopCard() {
   t.className = 'result ' + (won ? 'win' : 'lose');
   $('#o-stars').innerHTML = won ? [0, 1, 2].map((k) => `<i class="${k < stars ? 'on g-star' : ''}">★</i>`).join('') : '';
   $('#o-stars').classList.toggle('hidden', !won);
-  $('#o-sub').textContent = `${won ? `${m.name} held together` : `The core fell on wave ${g.wave} of ${g.waves.length}`} · +${co.counted.xp} XP${co.counted.levelUp ? ' · level up!' : ''}`;
+  $('#o-sub').textContent = won ? `${m.name} held together` : `The core fell on wave ${g.wave} of ${g.waves.length}`;
   $('#o-stats').innerHTML = [
     [kills[co.me], 'your kills'], [kills[1 - co.me], `${co.names[1 - co.me]}'s kills`], [`${Math.min(g.wave, g.waves.length)}/${g.waves.length}`, 'waves'],
     [`${g.lives}/${g.maxLives}`, 'lives left'], [g.stats.built, 'towers built'], [Profile.level(), 'your level'],
@@ -825,6 +838,7 @@ function showCoopCard() {
   $('#o-retry').lastChild.textContent = 'Rematch';
   $('#o-maps').lastChild.textContent = 'Leave';
   show('over');
+  xpStrip($('#over .over-card'), co.counted, $('#o-next'));
   ui.reward({ pops: $('#o-stars').querySelectorAll('i.on'), win: won, colors: ['#3dffb8', '#29e7ff', '#ffd23d', '#ffffff'], after: [$('#o-retry'), $('#o-maps').parentElement] });
 }
 
@@ -923,3 +937,4 @@ async function boot() {
   setTimeout(() => { try { icons = world.towerIcons(); renderBar(); } catch (err) { console.warn('icons:', err); } }, 600);
 }
 boot();
+onlineTip('#title-online');

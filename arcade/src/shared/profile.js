@@ -3,8 +3,9 @@
 // localStorage['arcade.profile'] like every other save.
 import { load, save } from './store.js';
 import { randomName } from '../../server/src/names.js';
+import * as Daily from './daily.js';
 
-const fresh = { v: 1, id: '', name: '', xp: 0, online: { played: 0, wins: 0 }, games: {} };
+const fresh = { v: 1, id: '', name: '', xp: 0, online: { played: 0, wins: 0 }, games: {}, daily: Daily.fresh() };
 
 export const Profile = {
   data: load('profile', fresh),
@@ -17,19 +18,34 @@ export const Profile = {
     const n = this.level() - 1, lo = 50 * n * (n + 1), hi = 50 * (n + 1) * (n + 2);
     return (this.data.xp - lo) / (hi - lo);
   },
-  /** Count an online match. Returns {xp, levelUp}. */
-  addOnline(game, won) {
-    const before = this.level();
-    const xp = won ? 60 : 25;
+  /** Where the XP bar stood: { level, progress }. */
+  snapshot() { return { level: this.level(), progress: this.progress(), xp: this.data.xp }; },
+  /** Today's daily challenges with progress, and the streak. */
+  daily(day = Daily.dayKey()) {
+    return { list: Daily.today(this.data.daily, day), streak: Daily.streakNow(this.data.daily, day) };
+  },
+  /**
+   * Count a finished run: xp for the run itself, and stats for today's challenges (see daily.js).
+   * Returns { xp, dailyXp, completed, allDone, streak, before, after, levelUp }.
+   */
+  award(game, xp, stats = {}, day = Daily.dayKey()) {
+    const before = this.snapshot();
     const d = this.data;
-    d.xp += xp;
+    const r = Daily.report(d.daily, day, game, stats);
+    d.xp += Math.max(0, Math.round(xp)) + r.xp;
+    this.write();
+    const after = this.snapshot();
+    return { xp: Math.max(0, Math.round(xp)), dailyXp: r.xp, completed: r.completed, allDone: r.allDone, streak: r.streak, before, after, levelUp: after.level > before.level };
+  },
+  /** Count an online match. Returns {xp, levelUp} (and the rest of award()). */
+  addOnline(game, won) {
+    const d = this.data;
     d.online.played++;
     if (won) d.online.wins++;
     const g = (d.games[game] ??= { played: 0, wins: 0 });
     g.played++;
     if (won) g.wins++;
-    this.write();
-    return { xp, levelUp: this.level() > before };
+    return this.award('online', won ? 60 : 25, { matches: 1, wins: won ? 1 : 0 });
   },
 };
 if (!Profile.data.id) Profile.data.id = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');

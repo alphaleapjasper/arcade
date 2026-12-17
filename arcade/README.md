@@ -7,6 +7,10 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 - **Charge:** a two-player duel on the same board.
 - **Glowguard:** two-player co-op on one map. Each player has their own gold and towers (tinted cyan or pink); lives, waves and speed are shared, and a player who leaves hands their towers to the one who stays.
 
+**Level, XP and daily challenges.** Every finished run earns arcade XP toward one level shared by all five games (`src/shared/profile.js`), shown as a bar on each result screen (`src/shared/xpbar.js`). Online matches earn more: 60 for a win, 25 otherwise. Each day brings three challenges for three different games, the same for every player (`src/shared/daily.js`): each pays +50 XP, and finishing all three grows a day streak worth +50 XP per day, up to 250. The phone lobby's **Today** button and the desktop page show them.
+
+**First-time tips.** Each game explains itself in two to four short steps the first time you play (`src/shared/coach.js`), and the title screens point once at Play online. Settings, **Show tips again**, brings a game's tips back.
+
 | Game | What it is |
 |---|---|
 | **Pulse** (`pulse/`) | Rhythm game. Notes slide down four neon lanes; tap (or press D F J K) as they reach the line. Five original songs, three difficulties each, holds, chords, Fever, life gauge, timing calibration. |
@@ -78,7 +82,7 @@ node --test tests/*.test.js                   # online server (lobby, rooms, tic
                                               # saves (bests never go down) and end-of-run event orderings (fast-check),
                                               # and cheap wins (tests/exploits.test.js: mashing, idling, one-key play don't win)
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
-node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards and saved stars
+node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards, saved stars and XP
 node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game; phone lobby swipe, sheets, Continue
 node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no hit; title, garage, pause, crash, best, share
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
@@ -87,6 +91,7 @@ node tests/online.cjs  http://localhost:5173/  # starts a local game server: Fus
                                               # (same course, rival car, versus card, rematch), Pulse and Charge duels, Glowguard
                                               # co-op (same map, towers show on both, same result and hash, hand-over on leave);
                                               # NET=wss://... for live, ONLY=racer,pulse... to narrow, PHONE=1 for a phone screen
+node tests/tips.cjs    http://localhost:5173/  # first-time tips: shown once, step by step, Show tips again, none with autoplay
 node tests/guard.cjs   http://localhost:5173/  # an auto-played map to the results and saved stars; build, upgrade, sell, waves, pause
 node tests/perf.cjs    http://localhost:5173/  # Pixel 7 size, CPU slowed 4x: frame and CPU times, draw calls, tier
 node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 15 (portrait, sideways, notch), budget Android

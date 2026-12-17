@@ -6,8 +6,13 @@ import { GAMES } from './games.js';
 import * as pwa from '../shared/pwa.js';
 import * as ui from '../shared/ui.js';
 import { startLobby } from './lobby.js';
+import { renderToday } from './today.js';
 
 const $ = (s) => document.querySelector(s);
+
+// your level, streak and today's challenges (above the game cards on the page)
+renderToday($('#today-page'));
+addEventListener('pageshow', (e) => { if (e.persisted) renderToday($('#today-page')); });
 
 $('#cards').innerHTML = GAMES.map((g) => `
   <article class="card" style="--a:${g.colors[0]};--b:${g.colors[1]}">

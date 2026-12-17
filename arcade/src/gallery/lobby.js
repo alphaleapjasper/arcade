@@ -10,6 +10,8 @@ import { load, save } from '../shared/store.js';
 import { lastPlayed } from '../shared/resume.js';
 import { GAMES } from './games.js';
 import { progress } from './progress.js';
+import { renderToday, todayCount } from './today.js';
+import { Profile } from '../shared/profile.js';
 
 const $ = (s) => document.querySelector(s);
 const N = GAMES.length;
@@ -131,7 +133,16 @@ export function startLobby({ wireOffline, install }) {
   }
 
   // ---------------------------------------------------------------- sheets and tabs
-  const sheets = { progress: $('#s-progress'), settings: $('#s-settings'), about: $('#s-about') };
+  const sheets = { progress: $('#s-progress'), settings: $('#s-settings'), about: $('#s-about'), today: $('#s-today') };
+  // the Today button: level ring and how many of today's challenges are done
+  function paintToday() {
+    const [d, n] = todayCount();
+    $('#l-lv').textContent = Profile.level();
+    $('#l-ring').style.setProperty('--p', `${(Profile.progress() * 100).toFixed(1)}%`);
+    $('#l-count').textContent = `${d}/${n}`;
+    $('#l-today').classList.toggle('all', d === n);
+  }
+  paintToday();
   let open = null;
   function openSheet(name) {
     if (open === name) return;
@@ -147,6 +158,7 @@ export function startLobby({ wireOffline, install }) {
   $('#t-progress').addEventListener('click', () => { renderProgress(); openSheet('progress'); });
   $('#t-settings').addEventListener('click', () => { renderSettings(); openSheet('settings'); });
   $('#l-about').addEventListener('click', () => openSheet('about'));
+  $('#l-today').addEventListener('click', () => { renderToday($('#today-sheet')); openSheet('today'); });
 
   // Progress: each game's records, read from its save, and its Save for offline button.
   function renderProgress() {
@@ -193,5 +205,5 @@ export function startLobby({ wireOffline, install }) {
   $('#about-body').insertAdjacentHTML('afterbegin', '<p>Free 3D games that run in your browser. No sign-up, no ads, no downloads.</p>');
 
   // coming back to the page from a game (bfcache): close any sheet
-  addEventListener('pageshow', (e) => { if (e.persisted) close(); });
+  addEventListener('pageshow', (e) => { if (e.persisted) { close(); paintToday(); } });
 }
