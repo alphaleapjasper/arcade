@@ -43,7 +43,14 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 - `Profile.award(game, xp, stats)` (`src/shared/profile.js`) counts a finished solo run: its XP, and its `stats` toward today's challenges (`src/shared/daily.js`, stat names in `POOL`). `addOnline` goes through it as game `'online'`. Each game calls it once per run, beside its own save; autoplay and autopilot runs earn nothing, and a feed duel counts only through `feed.js`.
 - `daily.js` has no DOM and no clock (the day key is passed in): picks come from a hash of the local date, so every player gets the same three. Tests: `tests/daily.test.js`.
 - `xpStrip(card, award, before)` (`src/shared/xpbar.js`) draws the level bar on a results card.
+- Rewards: `src/shared/rewards.js` (data only) maps levels to profile pictures. `Profile.avatar()` falls back to the default when the saved pick is missing or locked, and `award()` returns `unlocks`. Tests: `tests/rewards.test.js`.
 - First-time tips: `coach(game, steps)` (`src/shared/coach.js`) shows once per game; seen ones live in `arcade.coach`. They skip themselves when `navigator.webdriver` is set, so browser tests never meet them unless the page has `?tips=on` (`tests/tips.cjs`).
+
+## Illustrated art
+
+- AI-generated 2D art (key art, portraits, cards, icons, covers, profile pictures) follows `docs/art/ART.md`. Record every new image in `docs/art/manifest.json` (prompt, generation id, files). Cut it with `tools/art/normalize.py`, which reads the gitignored `tools/art/.raw/`. Share images come from `tools/art/og.cjs`.
+- No text inside images: titles stay in HTML. Never prompt for an existing game, brand or living artist.
+- `public/charge/art/` is tracked even though the rest of `public/charge/` is generated (see `.gitignore`).
 
 ## Rules for changes
 

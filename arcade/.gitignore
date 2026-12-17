@@ -1,9 +1,11 @@
 node_modules/
 dist/
-public/charge/
+public/charge/*
+!public/charge/art/
 public/fonts/
 tests/shots/
 tools/assets/.cache/
 
 # wrangler dev local state
 server/.wrangler/
+tools/art/.raw/
