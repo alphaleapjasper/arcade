@@ -56,9 +56,14 @@
     <div class="song-area">
       <button class="arrow icon-btn" id="prev" aria-label="Previous song" data-icon="back"></button>
       <div class="song-card g-panel" id="card">
-        <p class="genre" id="s-genre"></p>
-        <h2 id="s-title"></h2>
-        <p class="meta" id="s-meta"></p>
+        <div class="s-head">
+          <div class="cover" aria-hidden="true"><i class="disc"></i><img id="s-cover" alt="" width="256" height="256"></div>
+          <div class="s-info">
+            <p class="genre" id="s-genre"></p>
+            <h2 id="s-title"></h2>
+            <p class="meta" id="s-meta"></p>
+          </div>
+        </div>
         <div class="diffs" id="diffs" role="radiogroup" aria-label="Difficulty"></div>
         <p class="best" id="s-best"></p>
         <button class="btn go big" id="play" data-icon="play">Play</button>
@@ -100,7 +105,7 @@
   <!-- Results -->
   <section class="screen g-screen results hidden" id="results">
     <div class="panel wide g-card">
-      <p class="genre" id="r-song"></p>
+      <p class="genre r-song"><img id="r-cover" alt="" width="44" height="44"><span id="r-song"></span></p>
       <div class="grade-row">
         <div class="grade" id="r-grade">S</div>
         <div>
