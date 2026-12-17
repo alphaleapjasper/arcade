@@ -204,6 +204,7 @@ function selectSong(i, sound = true) {
   stage.setTheme(s.theme);
   stage.setEmblem(s.id);
   stage.emblem.userData.pop = 1;
+  $('s-cover').src = `art/${s.id}.webp`;
   $('s-genre').textContent = s.genre;
   $('s-title').textContent = s.title;
   $('s-meta').textContent = `${Math.round(s.bpm)} BPM · ${Math.floor(s.duration / 60)}:${String(Math.round(s.duration % 60)).padStart(2, '0')}`;
@@ -514,6 +515,7 @@ function finish() {
   const { r, isNew, award } = commit();
   run.result = r;
   xpStrip($('results').querySelector('.panel'), award, $('r-retry'));
+  $('r-cover').src = `art/${run.song.id}.webp`;
   $('r-song').textContent = `${run.song.title} · ${diff.toUpperCase()} Lv ${run.song.levels[diff]}`;
   const g = $('r-grade');
   g.textContent = r.grade; g.className = 'grade' + (r.grade === 'F' ? ' F' : '');
