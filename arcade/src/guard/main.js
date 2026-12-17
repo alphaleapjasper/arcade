@@ -14,7 +14,7 @@ import { makeRenderer, makeComposer } from '../shared/post.js';
 import { quality } from '../shared/quality.js';
 import { shareScore } from '../shared/share.js';
 import '../shared/pwa.js';           // offline play and updates (built site only)
-import { Game, MAPS, TOWERS, TOWER_IDS, TARGETING, STEP, W, H, pathCells } from './rules.js';
+import { Game, MAPS, TOWERS, TOWER_IDS, TARGETING, STEP, W, H, pathCells, ENEMIES } from './rules.js';
 import { Planner } from './ai.js';
 import { World } from './world.js';
 import { TOWER_LOOK, PALETTES } from './look.js';
@@ -347,6 +347,7 @@ function onEvents(evs) {
       case 'wave':
         if (!live) break;
         sfx('wave', { volume: e.boss ? 0.9 : 0.5 });
+        meetWave(game.waves[e.wave - 1]);
         if (e.boss) banner(`Wave ${e.wave}<small>A Titan is coming</small>`, '#c44dff');
         else if (e.wave === game.waves.length) banner(`Final wave<small>Hold the line</small>`, '#ff6d8a');
         else banner(`Wave ${e.wave}`, PALETTES[game.map.id].edge);
@@ -384,6 +385,7 @@ function updateHud() {
   const next = g.waves[g.wave];
   const sub = g.wave === 0 ? 'Build towers, then start' : next ? (next.boss ? 'Next: a Titan!' : `${g.enemies.length + g.spawning.reduce((s, x) => s + x.left, 0)} enemies on the board`) : `${g.enemies.length + g.spawning.reduce((s, x) => s + x.left, 0)} left`;
   if (set('#wave-sub', sub)) $('#wave-sub').classList.toggle('boss', !!(next && next.boss && g.wave > 0));
+  renderPreview(g);
   const btn = $('#next');
   let head, line, cls;
   if (g.wave === 0) { head = 'Start'; line = 'wave 1'; cls = 'first'; }
@@ -398,6 +400,56 @@ function updateHud() {
     btn.className = 'next-btn ' + cls;
     btn.disabled = cls === 'idle';
   }
+}
+
+// ------------------------------------------------------------------ the Gloom: next-wave preview and intro cards
+const GLOOM = {
+  crawler: 'A steady ground walker. Any tower stops it.',
+  runner: 'Fast and fragile. Frost slows it down.',
+  swarm: 'Comes in big swarms. Arc and Mortar hit many at once.',
+  brute: 'Slow, armoured and tough. Costs 2 lives if it gets through.',
+  warden: 'Heavy armour shrugs off small hits. Lance cuts right through.',
+  wisp: 'Flies over the path, so Mortar shells miss it.',
+  titan: 'The boss: huge health and armour. Costs 5 lives.',
+};
+const gloomArt = (t) => `art/enemy-${t}.webp`;
+/** Enemy types in a wave and how many of each, biggest threat last. */
+function waveMix(def) {
+  const m = new Map();
+  for (const grp of def.groups) m.set(grp.type, (m.get(grp.type) || 0) + grp.n);
+  return [...m].sort((a, b) => ENEMIES[a[0]].hp - ENEMIES[b[0]].hp);
+}
+const seen = new Set(Save.data.seen || []);
+function renderPreview(g) {
+  const def = g.waves[g.wave];
+  const key = def ? `${g.wave}` : '';
+  if (shown.preview === key) return;
+  shown.preview = key;
+  $('#wv-next').innerHTML = def ? `<span class="lbl">Next</span>` + waveMix(def).map(([t, n]) =>
+    `<span class="wv-e${seen.has(t) ? '' : ' new'}${t === 'titan' ? ' boss' : ''}" title="${ENEMIES[t].name}"><img src="${gloomArt(t)}" alt="${ENEMIES[t].name}" width="28" height="28"><b>${n}</b></span>`).join('') : '';
+}
+/** When a wave brings an enemy type for the first time, introduce it with a card (once per player). */
+const introQueue = [];
+let introTimer = 0;
+function meetWave(def) {
+  for (const [t] of waveMix(def)) {
+    if (seen.has(t)) continue;
+    seen.add(t);
+    if (!AUTO) introQueue.push(t);
+  }
+  Save.data.seen = [...seen];
+  Save.write();
+  shown.preview = null;
+  if (!introTimer) nextIntro();
+}
+function nextIntro() {
+  const el = $('#intro');
+  const t = introQueue.shift();
+  if (!t) { el.classList.remove('show'); introTimer = 0; return; }
+  const e = ENEMIES[t];
+  el.innerHTML = `<img src="${gloomArt(t)}" alt="" width="96" height="96"><div><small>New enemy</small><b>${e.name}${e.flying ? ' <i>flies</i>' : ''}</b><p>${GLOOM[t]}</p></div>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  introTimer = setTimeout(nextIntro, 4200);
 }
 
 let icons = {};                    // tower portraits rendered from the 3D models

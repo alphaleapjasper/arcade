@@ -6,6 +6,7 @@ const fresh = {
   stars: {},             // map id -> best stars (1-3)
   played: 0, won: 0, kills: 0,
   speed: 1,
+  seen: [],              // enemy types the player has met (each gets an intro card once)
   settings: { sound: true, music: true, vibrate: true },
 };
 

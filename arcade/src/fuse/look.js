@@ -15,11 +15,14 @@ export const PALETTES = {
 };
 
 export const FUSELINGS = [
-  { name: 'Blip', color: '#29e7ff', glow: '#bff9ff' },
-  { name: 'Ember', color: '#ff7a2f', glow: '#ffd2a8' },
-  { name: 'Moss', color: '#4dff8a', glow: '#c8ffd9' },
-  { name: 'Pip', color: '#ff4fd8', glow: '#ffc4f3' },
+  { id: 'blip', name: 'Blip', trait: 'Eager', color: '#29e7ff', glow: '#bff9ff' },
+  { id: 'ember', name: 'Ember', trait: 'Hot-headed', color: '#ff7a2f', glow: '#ffd2a8' },
+  { id: 'moss', name: 'Moss', trait: 'Calm', color: '#4dff8a', glow: '#c8ffd9' },
+  { id: 'pip', name: 'Pip', trait: 'Sneaky', color: '#ff4fd8', glow: '#ffc4f3' },
 ];
+
+/** A Fuseling's portrait (public/fuse/art/), 'win' or 'lose' face. */
+export const portrait = (f, face = 'win') => `art/${f.id}-${face}.webp`;
 
 /** World position of a grid cell's centre. */
 export const gx = (x) => x - (W - 1) / 2;
