@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Page-to-page transition opt-in. Inline, not in base.css: Chromium reads it at the new page's first style
+       update, which can come before a stylesheet (or Vite dev's injected CSS) arrives, and then skips the animation. -->
+  <style>@view-transition { navigation: auto; }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#14012e">
   <meta name="description" content="Skyline Rush: fly a hover car down an endless neon highway. Dodge, jump, boost. Free, in your browser.">

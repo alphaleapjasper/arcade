@@ -144,7 +144,7 @@ To add a song: put the mp3 in `public/pulse/songs/`, add an entry to `songs.json
 
 ## Add a game
 
-Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite.config.js`, then add an entry to `src/gallery/games.js` and a mini-scene to `src/gallery/portals.js`. Put the game's files under `public/<game>/` so "Save for offline" finds them, give the page the same head tags as the others (manifest, icons, link preview) and import `src/shared/pwa.js`.
+Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite.config.js`, then add an entry to `src/gallery/games.js` and a mini-scene to `src/gallery/portals.js`. Put the game's files under `public/<game>/` so "Save for offline" finds them, give the page the same head tags as the others (the inline `@view-transition` style, manifest, icons, link preview) and import `src/shared/pwa.js`.
 
 Then do the art and the docs:
 - make its key art (see [docs/art/ART.md](docs/art/ART.md)), cut it with `tools/art/normalize.py` and draw its link preview with `tools/art/og.cjs`;

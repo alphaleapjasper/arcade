@@ -43,8 +43,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset:
 .back-link:hover { background: rgba(30, 16, 70, .75); }
 
 /* Moving between the Arcade and a game: no white flash, the next page fades and zooms in like an app
-   screen (Chrome on Android, Safari 18.2+; other browsers just load the page). */
-@view-transition { navigation: auto; }
+   screen (Chrome on Android, Safari 18.2+; other browsers just load the page). The opt-in,
+   `@view-transition { navigation: auto; }`, is inline in each page's <head>, not here (see the comment there). */
 ::view-transition-old(root) { animation: arcade-out .22s ease-in both; }
 ::view-transition-new(root) { animation: arcade-in .34s cubic-bezier(.16, 1, .3, 1) both; }
 @keyframes arcade-out { to { opacity: 0; transform: scale(.97); } }
