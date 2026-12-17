@@ -216,6 +216,13 @@ body.lobby .sound { top: var(--sat); right: var(--sar); width: 48px; height: 48p
   background: linear-gradient(180deg, rgba(74, 38, 148, .92), rgba(36, 16, 84, .92)); box-shadow: inset 0 2px 0 rgba(255,255,255,.2), 0 4px 0 var(--edge-dark); }
 .l-today-txt b { color: #ffd23d; }
 .l-today.all .l-today-txt b { color: #7dff6a; }
+.lobby-top .wordmark { min-width: 0; }
+@media (max-width: 380px) {
+  .lobby-top { gap: 6px; }
+  .lobby-top .wordmark { font-size: 22px; letter-spacing: .16em; }
+  .l-today { gap: 6px; padding-right: 10px; }
+  .l-today-txt .lbl { display: none; }
+}
 
 /* desktop page: above the game cards */
 .today-page { position: relative; padding: 70px 20px 10px; background: linear-gradient(rgba(7,4,26,0), rgba(7,4,26,.92) 70px); }

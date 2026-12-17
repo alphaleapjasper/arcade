@@ -37,17 +37,25 @@ export function coach(game, steps, { force = false } = {}) {
     root.innerHTML = '<div class="g-coach-hole"></div><div class="g-coach-tip g-panel" role="dialog" aria-live="polite"><p class="g-coach-k"></p><p class="g-coach-t"></p><div class="g-coach-b"><button class="g-btn ghost sm" data-a="skip">Skip tips</button><button class="g-btn primary sm" data-a="next">Got it</button></div></div>';
     document.body.appendChild(root);
     const hole = root.querySelector('.g-coach-hole'), tip = root.querySelector('.g-coach-tip');
-    let i = 0;
+    let i = 0, raf = 0;
+    // el: an element, a selector, or a list of them (the first one on screen is used)
+    const target = () => [].concat(steps[i].el ?? []).map((x) => (typeof x === 'string' ? document.querySelector(x) : x))
+      .find((x) => x && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+    const fit = (r, p) => Object.assign(hole.style, { left: `${r.left - p}px`, top: `${r.top - p}px`, width: `${r.width + 2 * p}px`, height: `${r.height + 2 * p}px` });
+    // the spotlight follows its target while menus slide in or the page settles
+    const follow = () => {
+      const el = steps[i] && target();
+      if (el) fit(el.getBoundingClientRect(), steps[i].pad ?? 8);
+      raf = requestAnimationFrame(follow);
+    };
     const place = () => {
       const s = steps[i];
-      // el: an element, a selector, or a list of them (the first one on screen is used)
-      const el = [].concat(s.el ?? []).map((x) => (typeof x === 'string' ? document.querySelector(x) : x))
-        .find((x) => x && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+      const el = target();
       const r = el ? el.getBoundingClientRect() : null;
       root.classList.toggle('free', !r);
       if (r) {
         const p = s.pad ?? 8;
-        Object.assign(hole.style, { left: `${r.left - p}px`, top: `${r.top - p}px`, width: `${r.width + 2 * p}px`, height: `${r.height + 2 * p}px` });
+        fit(r, p);
         // the tip goes on whichever side has more room
         const below = r.top + r.height / 2 < innerHeight / 2;
         tip.style.top = below ? `${Math.min(innerHeight - 20, r.bottom + p + 14)}px` : '';
@@ -69,6 +77,7 @@ export function coach(game, steps, { force = false } = {}) {
     };
     const end = () => {
       removeEventListener('resize', place);
+      cancelAnimationFrame(raf);
       root.remove();
       active = null;
       markSeen(game);
@@ -93,6 +102,7 @@ export function coach(game, steps, { force = false } = {}) {
     addEventListener('resize', place);
     active = { game, root };
     show();
+    follow();
     root.querySelector('[data-a="next"]').focus({ preventScroll: true });
   });
 }
@@ -100,7 +110,14 @@ export function coach(game, steps, { force = false } = {}) {
 /** Once across the whole Arcade: point at a game's Play online button once it has been on screen a moment. */
 export function onlineTip(sel, delay = 1500) {
   if (AUTO || seen('online')) return;
-  const on = () => { const el = document.querySelector(sel); return el && el.getClientRects().length ? el : null; };
+  // on screen and on top: not under a menu or sliding away behind another screen
+  const on = () => {
+    const el = document.querySelector(sel);
+    if (!el || !el.getClientRects().length) return null;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit && el.contains(hit) ? el : null;
+  };
   let since = 0, tries = 0;
   const timer = setInterval(() => {
     tries++;
