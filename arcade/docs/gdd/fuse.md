@@ -50,3 +50,4 @@ pick Fuseling and bots → round: bomb, collect, trap → last one standing → 
 
 ## Change log
 - 2026-12-17: character select portraits, result portraits, turn buffer for keys and gamepad.
+- 2026-12-17: setup screen redesign for phones: square portraits on cards in each bot's colour, even option grids, full-width Play online, one-line hint.
