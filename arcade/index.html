@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Page-to-page transition opt-in. Inline, not in base.css: Chromium reads it at the new page's first style
+       update, which can come before a stylesheet (or Vite dev's injected CSS) arrives, and then skips the animation. -->
+  <style>@view-transition { navigation: auto; }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07041a">
   <title>Arcade: free 3D games in your browser</title>
