@@ -215,8 +215,9 @@ function sculptures(tier) {
   const out = [];
   const ir = (v) => (tier >= 2 ? v : 0);
   const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35, 0), new THREE.MeshPhysicalMaterial({
-    color: '#b04ad8', metalness: 0.65, roughness: 0.12, clearcoat: 1, iridescence: ir(1), iridescenceIOR: 1.7,
-    emissive: '#ff3df2', emissiveIntensity: 0.08, flatShading: true, envMapIntensity: 3.2,
+    // lit from inside: as a mirror-like metal, facets that turned toward the dark sky blinked black
+    color: '#c45ae8', metalness: 0.25, roughness: 0.2, clearcoat: 1, iridescence: ir(1), iridescenceIOR: 1.7,
+    emissive: '#ff3df2', emissiveIntensity: 0.32, flatShading: true, envMapIntensity: 2.2,
   }));
   out.push({ mesh: gem, pos: [-11.4, 7.2, -6.5], spin: [0.12, 0.18] });
 

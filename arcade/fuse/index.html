@@ -33,7 +33,7 @@
 <body class="fuse">
   <canvas class="stage" id="stage" aria-label="Fuse game view"></canvas>
 
-  <div class="loader" id="loader">
+  <div class="loader art" id="loader" style="background-image:linear-gradient(rgba(5,3,15,.1),rgba(5,3,15,0) 30%,rgba(5,3,15,.25) 55%,rgba(5,3,15,.92) 82%),url(art/key.webp)">
     <b class="logo small">FUSE</b>
     <div class="bar"><i id="loadbar"></i></div>
     <p>Loading…</p>
@@ -101,6 +101,7 @@
 
   <section class="screen g-screen g-scrim over hidden" id="over">
     <div class="g-card g-panel over-card">
+      <div class="o-hero" id="o-hero" aria-hidden="true"></div>
       <h2 class="result" id="o-title">VICTORY</h2>
       <p class="sub" id="o-sub"></p>
       <span class="g-best hidden" id="o-best"></span>

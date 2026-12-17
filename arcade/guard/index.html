@@ -33,7 +33,7 @@
 <body class="guard g-kit">
   <canvas class="stage" id="stage" aria-label="Glowguard game view"></canvas>
 
-  <div class="loader" id="loader">
+  <div class="loader art" id="loader" style="background-image:linear-gradient(rgba(5,3,15,.1),rgba(5,3,15,0) 30%,rgba(5,3,15,.25) 55%,rgba(5,3,15,.92) 82%),url(art/key.webp)">
     <b class="logo small">GLOWGUARD</b>
     <div class="bar"><i id="loadbar"></i></div>
     <p>Loading…</p>
@@ -64,12 +64,13 @@
   <section class="hud hidden" id="hud">
     <div class="hud-top">
       <div class="res"><span class="lives" title="Core lives">♥ <b id="lives">20</b></span><span class="gold" title="Gold">◆ <b id="gold">0</b></span><span class="mate hidden" id="mate" title="Your partner's gold"><i></i>◆ <b id="mate-gold">0</b></span></div>
-      <div class="wave"><b id="wave">Wave 0/15</b><span id="wave-sub"></span></div>
+      <div class="wave"><b id="wave">Wave 0/15</b><span id="wave-sub"></span><div class="wv-next" id="wv-next"></div></div>
       <div class="ctl"><button class="g-icon speed" id="speed" aria-label="Game speed">1×</button><button class="g-icon" id="pause" aria-label="Pause" data-icon="pause"></button></div>
     </div>
     <div class="floats" id="floats"></div>
     <div class="pops" id="pops"></div>
     <div class="banner" id="banner"></div>
+    <div class="intro" id="intro" aria-live="polite"></div>
     <div class="dock">
       <button class="next-btn" id="next"><b>Start</b><span>wave 1</span></button>
       <div class="bar-towers" id="towers"></div>

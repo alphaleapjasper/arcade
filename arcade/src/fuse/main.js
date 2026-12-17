@@ -21,7 +21,7 @@ import { Profile } from '../shared/profile.js';           // offline play and up
 import { Round, ARENAS, STEP } from './rules.js';
 import { Bot, LEVELS } from './ai.js';
 import { World } from './world.js';
-import { FUSELINGS, ITEM_LOOK } from './look.js';
+import { FUSELINGS, ITEM_LOOK, portrait } from './look.js';
 import { Save } from './save.js';
 import { sfx, vibrate, playMusic, music, countdown, alarm, blip, loadSounds, setPrefs } from './sound.js';
 
@@ -234,6 +234,10 @@ function endMatch() {
     : won
     ? `You beat three ${LEVEL_NAMES[match.level].toLowerCase()} bots, ${w[HUMAN]}–${Math.max(...w.filter((_, i) => i !== HUMAN))}`
     : `${FUSELINGS[match.looks[champ]].name} took the match`;
+  // the champion's victory face, and yours if you lost
+  const you = FUSELINGS[match.looks[HUMAN]], top1 = FUSELINGS[match.looks[champ]];
+  $('#o-hero').innerHTML = `<img class="o-champ" src="${portrait(top1, 'win')}" alt="${top1.name} celebrates" style="--c:${top1.color}">`
+    + (won ? '' : `<img class="o-you" src="${portrait(you, 'lose')}" alt="${you.name}, defeated" style="--c:${you.color}">`);
   const best = $('#o-best');
   best.textContent = res.streak > 1 && won ? `${res.streak} WINS IN A ROW` : 'MATCH WON';
   const order = [0, 1, 2, 3].sort((a, b) => w[b] - w[a] || match.kos[b] - match.kos[a]);
@@ -649,7 +653,8 @@ function readPad() {
 }
 
 /** Pick the move: the main direction, or the other one if the main way is shut and the other is open. */
-let lastDir = null;
+let lastDir = null, pendTurn = null;
+const TURN_MS = 120;
 function humanInput() {
   const p = round.players[HUMAN];
   let main = null, alt = null;
@@ -669,13 +674,21 @@ function humanInput() {
     if (Math.abs(dx) >= Math.abs(dy)) { main = [Math.sign(dx), 0]; if (Math.abs(dy) > 0.35) alt = [0, Math.sign(dy)]; }
     else { main = [0, Math.sign(dy)]; if (Math.abs(dx) > 0.35) alt = [Math.sign(dx), 0]; }
   }
+  // a turn tapped a moment before the gap still counts: a released turn is kept for TURN_MS
+  const now = performance.now();
+  const across = (a, b) => a && b && (a[0] === 0) !== (b[0] === 0);
+  let buffered = false;
+  if (main) pendTurn = across(main, lastDir) ? { d: main, t: now } : null;
+  else if (pendTurn && now - pendTurn.t < TURN_MS && across(pendTurn.d, lastDir)) { main = pendTurn.d; buffered = true; }
+  else pendTurn = null;
   let dir = main || [0, 0];
   const cx = Math.round(p.x), cy = Math.round(p.y);
   const shut = (d) => round.blocked(cx + d[0], cy + d[1], p);
   if (main && alt && shut(main) && !shut(alt)) dir = alt;
-  // turn buffer (touch): asked to turn where there is no gap yet, keep going the way we were and
+  // turn buffer: asked to turn where there is no gap yet, keep going the way we were and
   // take the turn at the next opening
-  else if (steer && main && shut(main) && lastDir && (lastDir[0] === 0) !== (main[0] === 0) && !shut(lastDir)) dir = lastDir;
+  else if ((steer || buffered || held.length) && main && shut(main) && lastDir && across(main, lastDir) && !shut(lastDir)) dir = lastDir;
+  if (buffered && dir === main) pendTurn = null;
   if (dir[0] || dir[1]) lastDir = dir; else if (!main) lastDir = null;
   const bomb = bombQueued;
   bombQueued = false;
@@ -708,7 +721,7 @@ function chips(el, items, cur, attr) {
 }
 function renderSetup() {
   const d = Save.data;
-  chips('#looks', FUSELINGS.map((f, i) => ({ v: i, c: f.color, html: `<span class="dot" style="--c:${f.color}"></span>${f.name}` })), d.look, 'look');
+  chips('#looks', FUSELINGS.map((f, i) => ({ v: i, c: f.color, html: `<img src="${portrait(f, 'win')}" alt="" width="128" height="128" decoding="async"><b>${f.name}</b><small>${f.trait}</small>` })), d.look, 'look');
   chips('#levels', Object.keys(LEVELS).map((k) => ({ v: k, html: `${LEVEL_NAMES[k]}${d.beat[k] ? `<small>${d.beat[k]} won</small>` : ''}` })), d.level, 'level');
   chips('#arenas', [{ v: -1, html: 'Mixed' }, ...ARENAS.map((a, i) => ({ v: i, html: a.name }))], d.arena, 'arena');
   chips('#targets', [1, 3, 5].map((n) => ({ v: n, html: n === 1 ? 'Quick · 1 win' : `First to ${n}` })), d.target, 'target');

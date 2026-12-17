@@ -55,9 +55,10 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: Math.min(msaa, quality.samples()) });
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
-  // N8AO is large, so it is loaded only by the games that ask for it, after the first frames
-  let ao = null;
-  const aoReady = opts.ao ? import('n8ao').then(({ N8AOPostPass }) => {
+  // N8AO is large (about 100 kB gzipped), so it is loaded only by the games that ask for it, and only
+  // once the quality tier can use it: tier 0 (budget phones) never downloads it
+  let ao = null, aoLoad = null;
+  const loadAo = () => (aoLoad ??= import('n8ao').then(({ N8AOPostPass }) => {
     ao = new N8AOPostPass(scene, camera, 1, 1);
     Object.assign(ao.configuration, {
       aoRadius: opts.ao.radius ?? 1.2, distanceFalloff: opts.ao.falloff ?? 0.6, intensity: opts.ao.intensity ?? 2.5,
@@ -66,7 +67,8 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
     composer.addPass(ao, 1);
     api.ao = ao;
     api.applyTier(quality.tier);
-  }).catch((err) => console.warn('ao:', err)) : Promise.resolve();
+  }).catch((err) => console.warn('ao:', err)));
+  const aoReady = opts.ao && quality.tier >= 1 ? loadAo() : Promise.resolve();
   const b = opts.bloom || {};
   const bloom = new BloomEffect({
     intensity: b.intensity ?? 1.4,
@@ -139,7 +141,7 @@ export function makeComposer(renderer, scene, camera, opts = {}) {
   };
   api.setChroma(0);
   api.applyTier(quality.tier);
-  quality.onChange((t) => { api.applyTier(t); });
+  quality.onChange((t) => { if (opts.ao && t >= 1) loadAo(); api.applyTier(t); });
   return api;
 }
 

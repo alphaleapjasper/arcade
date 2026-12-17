@@ -8,6 +8,7 @@ import './online.css';
 import * as ui from './ui.js';
 import { available, quickMatch, createRoom, RoomConn, stats } from './net.js';
 import { Profile } from './profile.js';
+import { avatarSrc } from './rewards.js';
 import { EMOTES, CODE_CHARS, CODE_LEN, isCode } from '../../server/src/games.js';
 
 const BOTS_AFTER = 20;               // seconds of searching before we offer bots instead
@@ -53,7 +54,7 @@ export function openOnline(opts) {
     if (!available()) { message('Online play is coming soon. For now, battle the bots!', { retry: false }); return; }
     if (!navigator.onLine) { message('Online play needs an internet connection.'); return; }
     view(`<h2 class="g-title">Play online</h2>
-      <div class="on-me"><span class="on-av" style="--c:var(--accent)">${Profile.level()}</span>
+      <div class="on-me"><span class="on-av" style="--c:var(--accent)"><img src="${avatarSrc(Profile.avatar(), '../')}" alt="" width="40" height="40"><b>${Profile.level()}</b></span>
         <span class="on-name"><b id="on-name">${esc(Profile.name)}</b><small>Level ${Profile.level()} · ${Profile.data.online.wins} online wins</small></span>
         <button class="g-icon" data-a="reroll" aria-label="New name" title="New name" data-icon="restart"></button></div>
       <p class="on-live" id="on-live">&nbsp;</p>
