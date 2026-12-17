@@ -724,8 +724,8 @@ function renderSetup() {
   chips('#looks', FUSELINGS.map((f, i) => ({ v: i, c: f.color, html: `<img src="${portrait(f, 'win')}" alt="" width="128" height="128" decoding="async"><b>${f.name}</b><small>${f.trait}</small>` })), d.look, 'look');
   chips('#levels', Object.keys(LEVELS).map((k) => ({ v: k, html: `${LEVEL_NAMES[k]}${d.beat[k] ? `<small>${d.beat[k]} won</small>` : ''}` })), d.level, 'level');
   chips('#arenas', [{ v: -1, html: 'Mixed' }, ...ARENAS.map((a, i) => ({ v: i, html: a.name }))], d.arena, 'arena');
-  chips('#targets', [1, 3, 5].map((n) => ({ v: n, html: n === 1 ? 'Quick · 1 win' : `First to ${n}` })), d.target, 'target');
-  $('#record').innerHTML = d.matches ? `Matches won <b>${d.wins}</b> of ${d.matches} · KOs <b>${d.kos}</b>` : 'Outlast three bots to win the round';
+  chips('#targets', [1, 3, 5].map((n) => ({ v: n, html: n === 1 ? '1 win' : `First to ${n}` })), d.target, 'target');
+  $('#record').innerHTML = d.matches ? `Matches won <b>${d.wins}</b> of ${d.matches} · KOs <b>${d.kos}</b>` : 'Outlast 3 bots to win';
 }
 $('#setup .panel').addEventListener('click', (e) => {
   const b = e.target.closest('.chip');
