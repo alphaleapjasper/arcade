@@ -1,0 +1,227 @@
+{
+  "about": "Every image here was AI-generated with ElevenLabs (flow \"Arcade art\") from the prompts below, then cut and compressed by tools/art/normalize.py (share images: tools/art/og.cjs). The raw sheets live in tools/art/.raw/ (gitignored). See ART.md.",
+  "flow": "aXb4hS5GB7xovaeSN2tB",
+  "model": "gpt-image-2.5-sunburst",
+  "ai_generated": true,
+  "assets": [
+    {
+      "id": "fuse-cast",
+      "game": "fuse",
+      "use": "Reference: the four Fuselings (pinned as the reference for every later Fuse image)",
+      "raw": "tools/art/.raw/fuse-cast.png",
+      "generation_id": "K6t2TrPBLUaz0A0bdPYe",
+      "kind": "generate",
+      "references": [],
+      "files": [],
+      "status": "approved",
+      "prompt": "Character lineup sheet for an original mobile party game called Fuse. Four small round robot characters called Fuselings stand side by side, full body, front three-quarter view, evenly spaced on a plain dark indigo background (#140a30) with a soft floor shadow under each.\n\nShared design for all four: a chunky toy-like body shaped like a rounded capsule or gumdrop, glossy painted plastic shell, a dark glass face visor with two big bright glowing oval eyes (simple shapes, no mouth printed, expression comes from the eye shapes), two small floating mitten hands with no arms, short stubby feet, one small antenna or stud on top. Clean readable silhouette, Saturday-morning cartoon proportions, about 2 heads tall.\n\nLeft to right:\n1. Blip, cyan (#29e7ff) shell, eager and bouncy, leaning forward, one hand waving high, eyes wide and happy.\n2. Ember, orange (#ff7a2f) shell with a small flame-shaped antenna, hot-headed, fists clenched, eyes narrowed in a determined frown.\n3. Moss, green (#4dff8a) shell with a little leaf-shaped antenna, calm and steady, hands folded, eyes half-closed and relaxed.\n4. Pip, pink-magenta (#ff4fd8) shell with a short spring antenna, mischievous, holding a tiny round cartoon bomb with a lit fuse behind its back, one eye winking.\n\nRendering: polished stylised 3D toy render, soft studio key light from the upper left, colored neon rim light matching each character's color, subtle subsurface glow in the eyes. No text, no logos, no letters anywhere."
+    },
+    {
+      "id": "guard-gloom",
+      "game": "guard",
+      "use": "Reference: the seven Gloom creatures (pinned)",
+      "raw": "tools/art/.raw/guard-gloom.png",
+      "generation_id": "fS0YavKbg964IbetLdxY",
+      "kind": "generate",
+      "references": [],
+      "files": [],
+      "status": "approved",
+      "prompt": "Creature lineup sheet for an original storybook tower-defense game called Glowguard. Seven enemy creatures called the Gloom stand in a row on a plain soft moss-green paper background (#2f4a2a) with a gentle floor shadow under each, ordered from smallest to largest. They are mischievous shadow critters made of dark violet-black smoky fur and shell, each with glowing eyes in a sickly lilac-magenta colour (#d77bff), cute-creepy rather than scary, suitable for all ages.\n\nLeft to right:\n1. Mote: a tiny round fuzzball with two glowing eyes and little stubby legs, comes in swarms.\n2. Dart: a lean, fast, lizard-like runner leaning forward mid-sprint, long tail, streak of speed.\n3. Crawler: a beetle-like six-legged critter with a rounded dark shell.\n4. Wisp: a floating ghostly moth with soft glowing wings and no legs, hovering above the ground.\n5. Warden: a stocky armoured critter carrying a rough stone shield plate on its back, heavy plating.\n6. Brute: a big hunched gorilla-like beast with huge fists and a mossy stone back.\n7. Titan: a towering ancient boss golem of dark stone and roots with a glowing magenta crack-heart in its chest, twice the height of the Brute.\n\nEvery creature has a strong unique silhouette readable when very small. Rendering: hand-painted storybook diorama style, soft warm daylight from the upper left, painterly textures, gentle magenta glow on eyes. No text, no labels, no letters anywhere."
+    },
+    {
+      "id": "key-pulse",
+      "game": "pulse",
+      "use": "Key art",
+      "raw": "tools/art/.raw/key-pulse.png",
+      "generation_id": "7we1JWOn5dyHSes20DUH",
+      "kind": "generate",
+      "references": [],
+      "files": [
+        "public/pulse/art/key.webp",
+        "public/gallery/key/pulse.webp",
+        "public/og/pulse.jpg"
+      ],
+      "status": "approved",
+      "prompt": "Vertical key art for an original mobile rhythm game called Pulse, used behind the game's title on a phone. Scene: a neon synthwave highway of five glowing lanes rushing toward a huge striped retro sun on the horizon, low camera just above the road. Glowing ring-shaped note gems in pink, yellow and cyan fly toward the viewer along the lanes, with streaks of light; one bright pink torus ring floats above the road in the middle distance. A skyline of neon speaker-towers and equalizer bars lines both sides. Palette: deep purple-black sky (#0a0420), hot magenta (#ff3df2), electric cyan (#29e7ff), sunset gold (#ffcf4d). Composition: the action and the sun sit in the upper 60 percent; the bottom 35 percent is calmer dark road for title and buttons; keep the top 8 percent quiet. Rendering: polished stylised 3D render, crisp neon glow, subtle film grain, 80s album-cover energy. No text, no letters, no logos."
+    },
+    {
+      "id": "key-racer",
+      "game": "racer",
+      "use": "Key art",
+      "raw": "tools/art/.raw/key-racer.png",
+      "generation_id": "lS2YohJHKtqCkxaiqAUn",
+      "kind": "generate",
+      "references": [],
+      "files": [
+        "public/racer/art/key.webp",
+        "public/gallery/key/racer.webp",
+        "public/og/racer.jpg"
+      ],
+      "status": "approved",
+      "prompt": "Vertical key art for an original mobile endless racer called Skyline Rush, used behind the title on a phone. Scene: a sleek low hover sports car with a magenta and violet body, cyan underglow and twin hot-pink tail lights, banking hard through a curve on an elevated neon highway at dusk, seen from a low chase camera behind and slightly to the side. The highway glows with cyan lane lines and floats above a retro-futurist city of tall dark towers with glowing billboards (billboards show only abstract shapes and stripes). A giant striped orange-pink sun sits low on the horizon, purple haze, speed lines and light trails. Palette: violet night (#1a0638), magenta (#ff3df2), cyan (#29e7ff), sunset orange (#ff8a3d). Composition: the car and sun in the upper 60 percent; the bottom 35 percent is calmer dark road for title and buttons. Rendering: airbrushed 80s racing poster look combined with a polished 3D render, glossy chrome reflections, motion blur. No text, no letters, no logos, no real car brand."
+    },
+    {
+      "id": "key-charge",
+      "game": "charge",
+      "use": "Key art",
+      "raw": "tools/art/.raw/key-charge.png",
+      "generation_id": "HhW9jvSvydmnQRluS7F6",
+      "kind": "generate",
+      "references": [],
+      "files": [
+        "public/charge/art/key.webp",
+        "public/gallery/key/charge.webp",
+        "public/og/charge.jpg"
+      ],
+      "status": "approved",
+      "prompt": "Vertical key art for an original mobile puzzle game called Charge, used behind the title on a phone. Scene: a floating glass game board tilted toward the viewer holding glossy faceted jewels: ruby hearts, sapphire drops, emerald leaves, amethyst stars and topaz triangles. In the centre one jewel is bursting with energy, and a chain reaction of light arcs jumps from jewel to jewel, each charged jewel glowing brighter, sparks and small glowing dots orbiting them. Behind, a painted dusk sky in deep indigo fading to violet and a warm orange horizon band (#140c38 to #6b2a6e, band #ff8a5c), soft clouds and a few stars. Composition: the board and burst in the upper 60 percent; the bottom 35 percent is calm sky gradient for title and buttons. Rendering: polished stylised 3D render, candy-glossy gem materials with strong caustics and rim light. No text, no letters, no logos."
+    },
+    {
+      "id": "key-guard",
+      "game": "guard",
+      "use": "Key art (also the style reference for the tower icons)",
+      "raw": "tools/art/.raw/key-guard.png",
+      "generation_id": "JSQ1Dgb5vyHLe2kjEDIM",
+      "kind": "generate",
+      "references": [],
+      "files": [
+        "public/guard/art/key.webp",
+        "public/gallery/key/guard.webp",
+        "public/og/guard.jpg"
+      ],
+      "status": "approved",
+      "prompt": "Vertical key art for an original storybook tower-defense game called Glowguard, used behind the title on a phone. Scene: a miniature garden diorama seen from a high three-quarter angle at golden hour. A winding cobblestone path snakes through lush grass, flowers and mossy rocks toward a glowing crystal core in a little stone shrine at the bottom of the path. Along the path stand five small lantern-guardian towers on stone pedestals, each a carved stone and brass lantern with a glowing heart: one fires a bright cyan bolt, one throws a crackling arc of lightning, one breathes a frosty blue mist, one lobs a glowing mortar shell, one shoots a long golden beam. Coming up the path is a line of small mischievous shadow creatures made of dark violet smoky fur with glowing magenta eyes, led by a big hunched stone-backed brute. Fireflies and warm light shafts. Composition: the diorama fills the upper 62 percent; the bottom 33 percent fades into soft dark green foliage for title and buttons. Rendering: hand-painted storybook diorama, soft painterly textures, warm and inviting, suitable for all ages. No text, no letters, no logos."
+    },
+    {
+      "id": "key-fuse",
+      "game": "fuse",
+      "use": "Key art, edited from the Fuse cast",
+      "raw": "tools/art/.raw/key-fuse.png",
+      "generation_id": "cxta7xebhKTGiEz6GCRM",
+      "kind": "edit",
+      "references": [
+        "fuse-cast"
+      ],
+      "files": [
+        "public/fuse/art/key.webp",
+        "public/gallery/key/fuse.webp",
+        "public/og/fuse.jpg"
+      ],
+      "status": "approved",
+      "prompt": "Use the provided character lineup as the exact design reference for the four Fuseling robots (Blip cyan, Ember orange with flame antenna, Moss green with leaf antenna, Pip pink with spring antenna). Keep their shapes, colours, visors, glowing eye styles, floating mitten hands and stubby feet exactly as in the reference.\n\nCreate a vertical key art poster for the original mobile party game Fuse, used behind the title on a phone. Scene: a glowing neon arena floor seen from a dynamic low three-quarter angle, a grid of tiles with cyan seams, purple stone pillars capped with magenta light, and wooden-and-metal crates. In the middle a round black cartoon bomb with a sparking fuse is about to blow, and the four Fuselings react: Blip leaping away happily, Ember charging in with fists up, Moss calmly stepping aside, Pip grinning while dropping another bomb behind it. Colourful explosion of cross-shaped fire light starting behind them, sparks and glowing power-up tiles (a flame, a lightning bolt, a bomb icon as simple glowing shapes). Palette: deep indigo night (#140a30), cyan (#29e7ff), magenta (#ff3df2), warm orange fire. Composition: characters and blast in the upper 62 percent; the bottom 33 percent is calmer dark arena floor for title and buttons. Rendering: polished stylised 3D toy render with neon rim light. No text, no letters, no logos."
+    },
+    {
+      "id": "fuse-faces",
+      "game": "fuse",
+      "use": "Win and lose portraits, 2x4",
+      "raw": "tools/art/.raw/fuse-faces.png",
+      "generation_id": "QSPMOezzcSLkoQLxPss1",
+      "kind": "edit",
+      "references": [
+        "fuse-cast"
+      ],
+      "files": [
+        "public/fuse/art/blip-win.webp",
+        "public/fuse/art/ember-win.webp",
+        "public/fuse/art/moss-win.webp",
+        "public/fuse/art/pip-win.webp",
+        "public/fuse/art/blip-lose.webp",
+        "public/fuse/art/ember-lose.webp",
+        "public/fuse/art/moss-lose.webp",
+        "public/fuse/art/pip-lose.webp"
+      ],
+      "status": "approved",
+      "prompt": "Use the provided lineup as the exact design reference for the four Fuseling robots. Preserve each character's shell shape, colour, antenna, dark visor, glowing eye style, floating mitten hands and stubby feet exactly.\n\nMake an expression sheet: a grid of 8 equal square portrait cells, 2 rows by 4 columns, separated by thin even gaps of the same plain dark indigo background (#140a30). Columns left to right: Blip (cyan), Ember (orange, flame antenna), Moss (green, leaf antenna), Pip (pink, spring antenna). Each cell is a head-and-shoulders portrait, the character centred and filling about 80 percent of the cell, facing the viewer slightly turned, soft neon rim light in its own colour.\nTop row, WIN: each one celebrating in character. Blip cheering with both hands up and happy arc eyes; Ember pumping a fist with fierce proud eyes and its flame antenna blazing bigger; Moss giving a calm thumbs-up with content closed-arc eyes; Pip laughing with star-shaped eyes and a tiny bomb in hand.\nBottom row, LOSE: each one defeated in character, slightly sooty with a small puff of smoke. Blip with teary wobbly eyes; Ember fuming with angry squiggle eyes and a small smoke puff from the antenna; Moss shrugging with sleepy half eyes; Pip dizzy with spiral eyes and a bent spring antenna.\nRendering: polished stylised 3D toy render matching the reference exactly. No text, no labels, no letters, no borders other than the gaps."
+    },
+    {
+      "id": "guard-cards",
+      "game": "guard",
+      "use": "Enemy cards, 2x4",
+      "raw": "tools/art/.raw/guard-cards.png",
+      "generation_id": "hWoffcwnrdehxVI2Fulh",
+      "kind": "edit",
+      "references": [
+        "guard-gloom"
+      ],
+      "files": [
+        "public/guard/art/enemy-swarm.webp",
+        "public/guard/art/enemy-runner.webp",
+        "public/guard/art/enemy-crawler.webp",
+        "public/guard/art/enemy-wisp.webp",
+        "public/guard/art/enemy-warden.webp",
+        "public/guard/art/enemy-brute.webp",
+        "public/guard/art/enemy-titan.webp",
+        "public/guard/art/enemy-unknown.webp"
+      ],
+      "status": "approved",
+      "prompt": "Use the provided creature lineup as the exact design reference for the seven Gloom creatures. Preserve each creature's shape, materials, colours and glowing lilac-magenta eyes exactly.\n\nMake a card sheet: a grid of 8 equal square cells, 2 rows by 4 columns, separated by thin even gaps. Each cell is a portrait card of ONE creature, centred and filling about 75 percent of the cell, shown at the same size regardless of its real size, three-quarter view, on its own soft painted background vignette of moss green and warm golden light (#2f4a2a to #6b8a3a), like a storybook bestiary illustration.\nOrder, top row left to right: Mote (tiny fuzzball), Dart (lean fast lizard runner), Crawler (six-legged beetle), Wisp (floating ghost moth with glowing wings).\nBottom row left to right: Warden (stocky armoured rock-shelled critter), Brute (big hunched mossy stone gorilla), Titan (towering stone-and-root golem with a glowing magenta heart, shown from the chest up), and in the last cell a dark silhouette of a mystery creature with a glowing question-mark-shaped wisp of light, for unknown enemies.\nRendering: hand-painted storybook style matching the reference, soft painterly textures, readable silhouettes. No text, no labels, no letters."
+    },
+    {
+      "id": "guard-towers",
+      "game": "guard",
+      "use": "Tower icons, 2x3",
+      "raw": "tools/art/.raw/guard-towers.png",
+      "generation_id": "ieGalO8UlD2HbwIbOmuB",
+      "kind": "edit",
+      "references": [
+        "key-guard"
+      ],
+      "files": [
+        "public/guard/art/tower-pulse.webp",
+        "public/guard/art/tower-arc.webp",
+        "public/guard/art/tower-frost.webp",
+        "public/guard/art/tower-mortar.webp",
+        "public/guard/art/tower-lance.webp",
+        "public/guard/art/tower-pad.webp"
+      ],
+      "status": "approved",
+      "prompt": "Use the provided key art as the style reference for the lantern-guardian towers of Glowguard: carved stone and brass lanterns on stone pedestals, hand-painted storybook diorama style.\n\nMake a tower icon sheet: 6 equal square cells in a single row of 5 plus nothing else... Instead: a grid of 6 equal square cells, 2 rows by 3 columns, separated by thin even gaps. Each cell shows ONE tower, centred, full tower visible, three-quarter view from slightly above, on a soft round dark green vignette background (#1d3320), each tower lit by its own glow:\nTop row: 1. Pulse tower: a slim lantern with a cyan crystal that fires quick cyan bolts. 2. Arc tower: a lantern with a copper coil crown and crackling violet-white lightning. 3. Frost tower: a lantern of pale blue ice crystal breathing cold mist.\nBottom row: 4. Mortar tower: a squat stone lantern with a short brass mortar barrel on top and a glowing orange shell. 5. Lance tower: a tall narrow lantern with a golden prism lens emitting a thin golden beam. 6. A plain empty stone build pad with a soft glowing ring, for an empty slot.\nEach tower must have a strongly different silhouette. Rendering: hand-painted storybook game icon, crisp edges, readable at 64 pixels. No text, no labels, no letters."
+    },
+    {
+      "id": "pulse-covers",
+      "game": "pulse",
+      "use": "Song covers, 1x5",
+      "raw": "tools/art/.raw/pulse-covers.png",
+      "generation_id": "lT9KpKj5GrbNIZYcgpxk",
+      "kind": "generate",
+      "references": [],
+      "files": [
+        "public/pulse/art/neon_drive.webp",
+        "public/pulse/art/starlight_run.webp",
+        "public/pulse/art/overdrive.webp",
+        "public/pulse/art/bloom.webp",
+        "public/pulse/art/circuit_breaker.webp"
+      ],
+      "status": "approved",
+      "prompt": "A sheet of five square album covers for original songs in a neon rhythm game, laid out in a single row of 5 equal square cells with thin even dark gaps (#0a0420). Each cover is its own artwork, a matching series: 80s synthwave and modern electronic album art, polished, bold central motif, no text.\n1. \"Neon Drive\" (synthwave, 100 BPM): a chrome-edged retro car silhouette driving into a striped magenta and gold sunset on a grid road.\n2. \"Starlight Run\" (electro-pop, 124 BPM): a glowing running figure made of starlight sprinting across a deep blue starfield with cyan constellation lines.\n3. \"Overdrive\" (electro house, 128 BPM): a huge glowing speedometer needle pinned in the red, hot orange and magenta light bursts, speaker cones vibrating.\n4. \"Bloom\" (future bass, 150 BPM): a giant neon flower opening with petals made of soft pastel pink, lilac and mint light waves, sparkles.\n5. \"Circuit Breaker\" (drum and bass, 174 BPM): a cracked glowing circuit board with electric green and cyan lightning breaking through, sharp angular shapes.\nShared style: deep purple-black base, neon glow, subtle film grain and print texture, centred symbol readable at thumbnail size. No text, no letters, no logos on any cover."
+    },
+    {
+      "id": "avatars",
+      "game": "shared",
+      "use": "Profile pictures for the reward track, 4x3",
+      "raw": "tools/art/.raw/avatars.png",
+      "generation_id": "Si0G3jhpC6cQevW6iaat",
+      "kind": "edit",
+      "references": [
+        "fuse-cast",
+        "guard-gloom"
+      ],
+      "files": [
+        "public/gallery/avatar/blip.webp",
+        "public/gallery/avatar/ember.webp",
+        "public/gallery/avatar/moss.webp",
+        "public/gallery/avatar/pip.webp",
+        "public/gallery/avatar/mote.webp",
+        "public/gallery/avatar/wisp.webp",
+        "public/gallery/avatar/warden.webp",
+        "public/gallery/avatar/hovercar.webp",
+        "public/gallery/avatar/ruby.webp",
+        "public/gallery/avatar/note.webp",
+        "public/gallery/avatar/bomb.webp",
+        "public/gallery/avatar/crown.webp"
+      ],
+      "status": "approved",
+      "prompt": "The first reference shows the four Fuseling robots (Blip cyan, Ember orange, Moss green, Pip pink); the second shows the Gloom creatures. Keep those designs exactly where they appear.\n\nMake a sheet of 12 round profile-picture avatars for a game arcade, a grid of 4 columns by 3 rows of equal square cells with thin even gaps on a plain near-black background (#0b0620). Each avatar is a circular badge filling its cell: a bold head-and-shoulders portrait centred on a simple coloured circular backdrop with a soft glossy rim, readable at 48 pixels.\nRow 1: Blip grinning on a cyan backdrop; Ember smirking on an orange backdrop; Moss serene on a green backdrop; Pip winking on a pink backdrop.\nRow 2: a cute Mote fuzzball with big glowing eyes on a lilac backdrop; the Wisp moth on a twilight-blue backdrop; a small lantern-guardian with a warm golden glow and a tiny face on a moss-green backdrop; a sleek magenta hover car seen from the front with cyan headlights on a sunset-striped backdrop.\nRow 3: a glossy faceted ruby heart jewel with a sparkle on a violet backdrop; a neon pink ring-shaped rhythm note glowing on a deep purple backdrop; a round black cartoon bomb with a lit sparking fuse on an orange-red backdrop; a golden crown with a glowing star on a royal blue backdrop (the top reward).\nShared style: polished stylised 3D render, consistent lighting from the upper left, each badge equally bold and simple. No text, no letters, no numbers."
+    }
+  ]
+}

@@ -245,7 +245,14 @@ body.g-kit .icon-btn { font-size: 0; }
 .g-xp-daily li.on { opacity: 1; transform: none; }
 .g-xp-daily li.all { color: var(--accent-2); }
 .g-xp-daily b { white-space: nowrap; }
-@media (prefers-reduced-motion: reduce) { .g-xp-daily li { opacity: 1; transform: none; } }
+.g-xp-unlock { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,207,77,.45); text-align: left;
+  opacity: 0; transform: scale(.9); transition: opacity .3s, transform .45s var(--spring); }
+.g-xp-unlock.on { opacity: 1; transform: none; }
+.g-xp-unlock img { width: 40px; height: 40px; flex: none; border-radius: 50%; }
+.g-xp-unlock img + img { margin-left: -18px; }
+.g-xp-unlock b { display: block; color: #ffcf4d; }
+.g-xp-unlock small { display: block; color: var(--ink-2, #c9c0e6); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .g-xp-daily li, .g-xp-unlock { opacity: 1; transform: none; } }
 
 /* ------------------------------------------------------------------ first-time tips (coach.js) */
 .g-coach { position: fixed; inset: 0; z-index: 60; }
@@ -263,3 +270,11 @@ body.g-kit .icon-btn { font-size: 0; }
 .g-coach-b { display: flex; justify-content: flex-end; gap: 8px; }
 .g-coach-b [hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .g-coach-hole { animation: none; transition: none; } .g-coach-tip.in { animation: none; } }
+
+/* boot screen with the game's key art (a poster that shows before any code runs) */
+.loader.art { background-color: #05030f; background-size: cover; background-position: center top; place-content: end center; padding-bottom: max(10vh, calc(env(safe-area-inset-bottom) + 48px)); }
+.loader.art .logo { filter: drop-shadow(0 4px 18px rgba(0,0,0,.7)); }
+@media (min-aspect-ratio: 4/5) {
+  /* wide screens: the portrait poster sits in the middle, the sides stay dark */
+  .loader.art { background-size: auto 100%; background-repeat: no-repeat; }
+}

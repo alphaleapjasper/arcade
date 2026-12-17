@@ -16,6 +16,7 @@ addEventListener('pageshow', (e) => { if (e.persisted) renderToday($('#today-pag
 
 $('#cards').innerHTML = GAMES.map((g) => `
   <article class="card" style="--a:${g.colors[0]};--b:${g.colors[1]}">
+    <a class="card-art" href="${g.href}" tabindex="-1" aria-hidden="true"><img src="gallery/key/${g.id}.webp" alt="" loading="lazy" decoding="async" width="360" height="640"></a>
     <span class="kind">${g.kind}</span>
     <h3>${g.title}</h3>
     <p>${g.about}</p>

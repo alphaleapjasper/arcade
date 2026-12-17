@@ -9,6 +9,8 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 
 **Level, XP and daily challenges.** Every finished run earns arcade XP toward one level shared by all five games (`src/shared/profile.js`), shown as a bar on each result screen (`src/shared/xpbar.js`). Online matches earn more: 60 for a win, 25 otherwise. Each day brings three challenges for three different games, the same for every player (`src/shared/daily.js`): each pays +50 XP, and finishing all three grows a day streak worth +50 XP per day, up to 250. The phone lobby's **Today** button and the desktop page show them.
 
+**Rewards.** Levels unlock profile pictures (`src/shared/rewards.js`: 12 pictures from level 1 to 25). The results strip says when one unlocks; you pick one in Today, and it shows there and on your online card. It is saved as `avatar` in the profile.
+
 **First-time tips.** Each game explains itself in two to four short steps the first time you play (`src/shared/coach.js`), and the title screens point once at Play online. Settings, **Show tips again**, brings a game's tips back.
 
 | Game | What it is |
@@ -154,9 +156,18 @@ The site is then at **https://alphaleapjasper.github.io/arcade/**.
 
 Sources and credits for the music, sound effects and fonts are in [SOURCES.md](SOURCES.md).
 
+## Illustrated art
+
+The 2D art is the key art on each game's loading screen, the gallery cards, link previews, Fuse portraits, Glowguard enemy cards and tower icons, Pulse song covers and profile pictures. It is AI-generated, and [docs/art/ART.md](docs/art/ART.md) is the art bible: style per game, prompt rules and sizes. [docs/art/manifest.json](docs/art/manifest.json) lists every image with its prompt and generation id.
+
+- `tools/art/normalize.py` cuts the raw sheets in `tools/art/.raw/` (gitignored) into webp.
+- `tools/art/og.cjs` draws the 1200×630 share images.
+
+The key art for each game lives in `public/<game>/art/`, so it is saved offline with its game. The card art lives in `public/gallery/key/`, part of the app shell.
+
 ## Art made in code
 
-Nothing visual is downloaded: every game builds its look at load time from the kit in `src/shared/proc/`.
+The 3D worlds are not downloaded: every game builds its look at load time from the kit in `src/shared/proc/`.
 
 - `textures.js` bakes tileable noise recipes (grass, cobble, stone, bark, planks, metal, asphalt, ice and more) on the GPU into colour, normal and roughness maps sized by quality tier.
 - `sky.js` draws a sky dome and turns it into image-based lighting with PMREM.
