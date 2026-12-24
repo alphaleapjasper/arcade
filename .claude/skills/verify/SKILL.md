@@ -1,16 +1,15 @@
 ---
 name: verify
-description: Boot the Arcade, play the games touched by a change in headless Chromium, run the matching tests and print evidence (test results, game state, screenshots). Use before committing or calling any change under arcade/ (or Charge's files in game/) done.
+description: Boot the Arcade, play the games touched by a change in headless Chromium, run the matching tests and print evidence (test results, game state, screenshots). Use before committing or calling any change to the Arcade or Charge's files (charge-ios/, charge-core/) done.
 ---
 
 # Verify an Arcade change
 
-Work from `arcade/`. Print the evidence in your reply or report: the test summary lines, the state JSON and the screenshot paths. A check that judges your change must not be edited by the same change.
+Work from the repo root. Print the evidence in your reply or report: the test summary lines, the state JSON and the screenshot paths. A check that judges your change must not be edited by the same change.
 
 ## 1. Set up (once per machine)
 
 ```sh
-cd arcade
 [ -d node_modules ] || npm ci
 command -v ffmpeg >/dev/null || echo "ffmpeg missing: npm run dev/build need it for Charge's audio"
 node -e "require('playwright').chromium.launch().then(b => b.close())" || npx playwright install chromium
@@ -40,7 +39,7 @@ Stop it when done: `pkill -f "vite.*5173"`.
 `look.cjs` opens one page, waits, prints the game's `state()` JSON, console errors and frame numbers, and saves a screenshot. It exits 1 on a page error.
 
 ```sh
-L=../.claude/skills/verify/look.cjs
+L=.claude/skills/verify/look.cjs
 node $L "racer/?autopilot&seed=7&timescale=4" 15            # Skyline Rush driving itself
 node $L "fuse/?autoplay&seed=3&target=1&timescale=8" 20      # Fuse, bots only, one round win
 node $L "guard/?autoplay&map=2&timescale=20" 20              # Glowguard auto-player on map 3
@@ -59,7 +58,7 @@ Open the screenshot with the Read tool and check it looks right, not just that t
 | You changed | Run |
 |---|---|
 | `src/pulse/`, `public/pulse/` | `node tests/pulse.cjs http://localhost:5173/` (`SONGS=neon_drive` for a quick pass) |
-| `src/charge/`, `game/charge/`, `game/cores/` | `node tests/charge.cjs http://localhost:5173/` |
+| `src/charge/`, `charge-ios/`, `charge-core/` | `node tests/charge.cjs http://localhost:5173/`; for `charge-core/` also `node --test charge-core/test/*.test.js` |
 | `src/racer/` | `node tests/racer.cjs http://localhost:5173/` (`SEEDS=7`) |
 | `src/fuse/` | `node tests/fuse.cjs http://localhost:5173/` |
 | `src/guard/` | `node tests/guard.cjs http://localhost:5173/` |

@@ -1,10 +1,10 @@
 // Opens one Arcade page in headless Chromium, waits, then prints the game's state as JSON,
 // any console errors, and the frame numbers, and saves a screenshot. Evidence for a change.
-// Usage (from arcade/, with the dev server or preview running):
-//   node ../.claude/skills/verify/look.cjs "<page>/?<flags>" [seconds=8] [out.png] [base=http://localhost:5173/]
+// Usage (from the repo root, with the dev server or preview running):
+//   node .claude/skills/verify/look.cjs "<page>/?<flags>" [seconds=8] [out.png] [base=http://localhost:5173/]
 // Examples:
-//   node ../.claude/skills/verify/look.cjs "racer/?autopilot&seed=7&timescale=4" 15
-//   node ../.claude/skills/verify/look.cjs "guard/?autoplay&map=2&timescale=20" 20 /tmp/guard.png
+//   node .claude/skills/verify/look.cjs "racer/?autopilot&seed=7&timescale=4" 15
+//   node .claude/skills/verify/look.cjs "guard/?autoplay&map=2&timescale=20" 20 /tmp/guard.png
 // Set W/H for the viewport (default 390x844, a phone). Exit code 1 on a page error or a missing state.
 'use strict';
 const { chromium } = require('playwright');
@@ -14,7 +14,7 @@ const base = baseArg || process.env.BASE || 'http://localhost:5173/';
 const width = +(process.env.W || 390), height = +(process.env.H || 844);
 const out = outArg || `/tmp/arcade-look-${(target.split('/')[0] || 'gallery')}.png`;
 
-// Each page exposes its state on window for tests (see arcade/CLAUDE.md).
+// Each page exposes its state on window for tests (see CLAUDE.md).
 const STATE = `(() => {
   const s = (f) => { try { return f(); } catch (e) { return { error: String(e) }; } };
   if (window.pulse) return s(() => window.pulse.state());
