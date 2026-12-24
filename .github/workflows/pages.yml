@@ -1,19 +1,15 @@
-# Builds the game gallery (arcade/) and publishes it to GitHub Pages.
+# Builds the game gallery and publishes it to GitHub Pages.
 # One-time setup: make the repository public (or use a plan with private Pages), then
 # Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
 name: Deploy arcade to GitHub Pages
 
 on:
   push:
-    paths:
-      - 'arcade/**'
-      - 'game/cores/src/charge-core.js'
-      - 'game/charge/data/**'
-      - 'game/charge/models/**'
-      - 'game/charge/art/**'
-      - 'game/charge/audio/**'
-      - 'game/charge/fonts/**'
-      - '.github/workflows/pages.yml'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
+      - 'skills-lock.json'
   workflow_dispatch:
 
 permissions:
@@ -37,18 +33,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: arcade/package-lock.json
+          cache-dependency-path: package-lock.json
       - name: Install ffmpeg
         run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Build
-        working-directory: arcade
         run: |
           npm ci
           npm run build
       - uses: actions/upload-pages-artifact@v3
         if: github.ref_name == github.event.repository.default_branch
         with:
-          path: arcade/dist
+          path: dist
 
   deploy:
     if: github.ref_name == github.event.repository.default_branch
