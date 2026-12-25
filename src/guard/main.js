@@ -601,11 +601,13 @@ function tap(cell, isTouch) {
   }
 }
 
-let hintAt = 0;
+// A quick repeat of the same hint (a double tap) does not restart its toast.
+let hintAt = 0, hintMsg = '';
 function hint(msg) {
   const now = performance.now();
-  if (now - hintAt < 600 && $('#toast').textContent === msg) return;
+  if (now - hintAt < 600 && msg === hintMsg) return;
   hintAt = now;
+  hintMsg = msg;
   toast(msg);
 }
 
