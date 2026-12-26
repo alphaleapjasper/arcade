@@ -1,7 +1,5 @@
 node_modules/
 dist/
-public/charge/*
-!public/charge/art/
 public/fonts/
 tests/shots/
 tools/assets/.cache/
@@ -9,3 +7,6 @@ tools/assets/.cache/
 # wrangler dev local state
 server/.wrangler/
 tools/art/.raw/
+
+# raw scans, meshes and motion for the forge (fetched by tools/forge/fetch.mjs)
+tools/forge/.raw/

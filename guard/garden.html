@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>@view-transition { navigation: auto; }</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1a1e12">
+  <meta name="description" content="Glowguard: raise lantern towers in a garden at golden hour and hold back the Gloom, sword in hand. Free, in your browser.">
+  <title>Glowguard · Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1e12'/%3E%3Cpath d='M32 8l14 20-14 28-14-28z' fill='%23ffd98a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../src/glow/glow.css">
+</head>
+<body data-screen="loading">
+  <canvas id="stage" aria-label="Glowguard game view"></canvas>
+  <div id="loader"><h1>Glowguard</h1><div class="bar"><i id="loadbar"></i></div><p>Growing the garden</p></div>
+  <div id="veil"><p>Growing the garden</p></div>
+
+  <main id="title">
+    <a class="back" href="../">Arcade</a>
+    <h1>Glowguard</h1>
+    <p>Something is coming through the garden gate. Light the lanterns, and keep your sword close.</p>
+    <button id="start" class="main" type="button">Play</button><button id="choose" type="button">Choose a garden</button>
+  </main>
+
+  <section id="maps"><header><button id="m-back" type="button">Back</button><h2>Choose a garden</h2></header><div id="m-list"></div></section>
+
+  <div id="hud">
+    <div id="top"><span class="purse"><i class="heart"></i><b id="lives"></b></span><span class="purse"><i class="coin"></i><b id="gold"></b></span><span id="map-name"></span></div>
+    <div id="mid"><span id="wave"></span></div>
+    <div id="right"><button id="view" type="button"><span class="a">To the road</span><span class="b">To the garden</span><kbd>E</kbd></button><button id="speed" type="button">1×</button><button id="pause" type="button" aria-label="Pause"><i></i><i></i></button></div>
+    <div id="next"><ul id="n-list"></ul><button id="n-go" type="button"></button><span id="n-gift"></span></div>
+    <div id="vitals"><div class="line hp"><i id="hp"></i></div><div class="line st"><i id="st"></i></div><div class="line fl"><i id="fl"></i></div></div>
+    <div id="dock" role="toolbar" aria-label="Lanterns"></div>
+    <aside id="card"><h2 id="c-name"></h2><p id="c-blurb"></p><dl id="c-stats"></dl><div id="c-tools"><button id="c-up" class="main" type="button"></button><button id="c-aim" type="button"></button><button id="c-sell" type="button"></button></div></aside>
+    <aside id="meet"><img id="meet-art" alt=""><div><b id="meet-name"></b><p id="meet-text"></p></div></aside>
+    <p id="ahead"></p><p id="hint" aria-live="polite"></p><div id="bars"></div><div id="mark"></div>
+    <div id="pads"><button type="button" data-press="light" class="big">Strike</button><button type="button" data-press="dodge">Roll</button><button type="button" id="t-guard">Guard</button><button type="button" data-press="heavy">Heavy</button><button type="button" data-press="cast">Blaze</button><button type="button" data-press="lock">Lock</button></div>
+  </div>
+  <div id="says" aria-live="polite"><span id="says-small"></span><b id="says-big"></b></div>
+
+  <section id="paused" class="sheet"><h2>Paused</h2><button id="p-resume" class="main" type="button">Continue</button><button id="p-again" type="button">Start over</button><button id="p-quit" type="button">Leave</button>
+    <label><span>Sound</span><input id="s-sound" type="checkbox"></label><label><span>Steady camera</span><input id="s-calm" type="checkbox"></label><label><span>Look speed</span><input id="s-sense" type="range" min="0.4" max="2.2" step="0.1"></label>
+    <dl class="keys"><div><dt>Move, run</dt><dd>W A S D, Shift</dd></div><div><dt>Strike, heavy</dt><dd>Left click, K</dd></div><div><dt>Guard, parry</dt><dd>Right click</dd></div><div><dt>Roll</dt><dd>Space</dd></div><div><dt>Blaze</dt><dd>F</dd></div><div><dt>Lock on</dt><dd>Q</dd></div><div><dt>Change view</dt><dd>E</dd></div><div><dt>Lanterns</dt><dd>1 to 5</dd></div><div><dt>Upgrade</dt><dd>U</dd></div><div><dt>Next wave</dt><dd>N</dd></div></dl></section>
+  <section id="over" class="sheet"><div id="o-stars" class="stars"></div><h2 id="o-title"></h2><p id="o-sub"></p><dl><div><dt>Gloom stopped</dt><dd id="o-kills"></dd></div><div><dt>Parries</dt><dd id="o-parry"></dd></div><div><dt>Shattered</dt><dd id="o-shatter"></dd></div><div><dt>Times you fell</dt><dd id="o-falls"></dd></div></dl><p id="o-best"></p><button id="o-next" class="main" type="button">Next garden</button><button id="again" class="main" type="button">Play again</button><button id="o-maps" type="button">Choose a garden</button></section>
+  <script type="module" src="../src/glow/main.js"></script>
+</body>
+</html>

@@ -17,22 +17,13 @@ export function progress(id) {
       rows: [['Songs cleared', `${list.length} of 15`], ['Best score', top ? n(top.score) : '–'], ['Full combos', String(list.filter((r) => r.fc).length)]],
     };
   }
-  if (id === 'charge') {
-    const s = load('charge.save', { stars: [] }).stars || [];
-    const cleared = s.filter((x) => x | 0).length;
-    const stars = s.reduce((t, x) => t + (x | 0), 0);
-    return {
-      best: cleared ? `Level ${Math.min(100, cleared + 1)} next` : '',
-      stars: [stars, 300],
-      rows: [['Levels cleared', `${cleared} of 100`], ['Three-star levels', String(s.filter((x) => (x | 0) >= 3).length)]],
-    };
-  }
   if (id === 'racer') {
-    const d = load('racer', { best: 0, bestDist: 0, runs: 0, totalDist: 0 });
+    const d = load('racer.gt', { best: {}, races: 0, wins: 0, podiums: 0 }), laps = Object.values(d.best || {}).map((b) => b?.t).filter(Boolean), t = Math.min(...laps);
+    const lap = laps.length ? `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}` : '';
     return {
-      best: d.best ? `Best ${n(d.best)}` : '',
+      best: lap ? `Best lap ${lap}` : '',
       stars: null,
-      rows: [['Best score', d.best ? n(d.best) : '–'], ['Longest run', d.bestDist ? `${n(d.bestDist)} m` : '–'], ['Runs', n(d.runs)]],
+      rows: [['Best lap', lap || '–'], ['Races won', `${n(d.wins)} of ${n(d.races)}`], ['Podiums', n(d.podiums)]],
     };
   }
   if (id === 'fuse') {

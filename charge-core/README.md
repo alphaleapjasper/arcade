@@ -1,6 +1,6 @@
 # Charge: rules and level tools
 
-The master copy of Charge's rules, used by the web game (`src/charge/`) and ported line by line to the Godot iPhone build (`charge-ios/`).
+The master copy of Charge's rules, ported line by line to the Godot iPhone build (`charge-ios/`).
 
 | Path | What it is |
 |---|---|

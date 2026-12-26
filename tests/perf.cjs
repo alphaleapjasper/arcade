@@ -21,20 +21,6 @@ const scenarios = {
     url: 'pulse/?song=overdrive&diff=hard&autoplay&simclock=1',
     ready: () => window.pulse && window.pulse.state().screen === 'play' && window.pulse.state().t > 2,
   },
-  charge: {
-    url: 'charge/',
-    ready: () => window.chargeState && window.chargeState().screen,
-    async start(page) {
-      await page.evaluate(() => window.chargeStart(45));
-      await page.waitForFunction(() => window.chargeState().screen === 'game', null, { timeout: 30000 });
-      await page.evaluate(() => {   // keep the board busy: tap the best move whenever it settles
-        setInterval(() => {
-          const { board } = window.chargeDebug();
-          if (board && !board.busy()) { const i = board.bestMove(); if (i >= 0) window.chargeTap(i); }
-        }, 700);
-      });
-    },
-  },
   racer: {
     url: 'racer/?autopilot&seed=7',
     ready: () => window.racer && window.racer.state().state === 'play' && window.racer.state().dist > 50,

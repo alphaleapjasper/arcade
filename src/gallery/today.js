@@ -27,12 +27,12 @@ export function renderToday(el) {
     <div class="td-me">
       <span class="td-ring td-av" style="--p:${(pr * 100).toFixed(1)}%"><img src="${avatarSrc(Profile.avatar())}" alt="" width="40" height="40"><b>${lv}</b></span>
       <span class="td-name"><b>${esc(Profile.name)}</b><small>Level ${lv} · ${Math.round(pr * 100)}% to level ${lv + 1}</small></span>
-      <span class="td-streak${streak ? ' on' : ''}" title="Days in a row with all three challenges done">🔥 <b>${streak}</b></span>
+      <span class="td-streak${streak ? ' on' : ''}" title="Days in a row with all three challenges done">${streak === 1 ? '1 day' : `${streak} days`} in a row</span>
     </div>
     <p class="td-head"><b>Today's challenges</b><span>${done}/${list.length} · new ones in ${untilMidnight()}</span></p>
     <ul class="td-list">${list.map((c) => {
       const g = GAMES.find((x) => x.id === c.game);
-      const href = g ? g.href : '#games';
+      const href = g ? g.href : GAMES.find((x) => x.id === 'fuse').online;      // an online match: Fuse's earlier version has them
       const colors = g ? g.colors : ['#29e7ff', '#ff3df2'];
       return `<li class="${c.done ? 'done' : ''}" style="--a:${colors[0]};--b:${colors[1]}">
         <a href="${href}"><span class="td-txt">${c.done ? '✓ ' : ''}${esc(c.text)}</span>

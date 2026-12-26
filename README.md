@@ -4,24 +4,24 @@ A free gallery of 3D browser games, made to be served as static files from GitHu
 - **Fuse:** a live battle for up to 4, with bots in empty seats.
 - **Skyline Rush:** a race to 3,000 m for up to 4, where you see your rivals as see-through cars.
 - **Pulse:** a two-player duel on the same song.
-- **Charge:** a two-player duel on the same board.
 - **Glowguard:** two-player co-op on one map. Each player has their own gold and towers (tinted cyan or pink); lives, waves and speed are shared, and a player who leaves hands their towers to the one who stays.
 
-**Level, XP and daily challenges.** Every finished run earns arcade XP toward one level shared by all five games (`src/shared/profile.js`), shown as a bar on each result screen (`src/shared/xpbar.js`). Online matches earn more: 60 for a win, 25 otherwise. Each day brings three challenges for three different games, the same for every player (`src/shared/daily.js`): each pays +50 XP, and finishing all three grows a day streak worth +50 XP per day, up to 250. The phone lobby's **Today** button and the desktop page show them.
+**Level, XP and daily challenges.** Every finished run earns arcade XP toward one level shared by all four games (`src/shared/profile.js`), shown as a bar on each result screen (`src/shared/xpbar.js`). Online matches earn more: 60 for a win, 25 otherwise. Each day brings three challenges for three different games, the same for every player (`src/shared/daily.js`): each pays +50 XP, and finishing all three grows a day streak worth +50 XP per day, up to 250. The phone lobby's **Today** button and the desktop page show them.
 
 **Rewards.** Levels unlock profile pictures (`src/shared/rewards.js`: 12 pictures from level 1 to 25). The results strip says when one unlocks; you pick one in Today, and it shows there and on your online card. It is saved as `avatar` in the profile.
 
 **First-time tips.** Each game explains itself in two to four short steps the first time you play (`src/shared/coach.js`), and the title screens point once at Play online. Settings, **Show tips again**, brings a game's tips back.
 
-| Game | What it is |
-|---|---|
-| **Pulse** (`pulse/`) | Rhythm game. Notes slide down four neon lanes; tap (or press D F J K) as they reach the line. Five original songs, three difficulties each, holds, chords, Fever, life gauge, timing calibration. |
-| **Charge** (`charge/`) | The chain-reaction puzzle from `charge-ios/`, rebuilt in Three.js: same rules file, same 100 levels, five zones, boosters, daily gift. |
-| **Skyline Rush** (`racer/`) | Neon hover-car racer down an endless elevated highway: barriers, traffic pods, ramps over gaps, energy cells and boost, near-miss combos, five city zones, missions that unlock six car skins. Steer by drag, arrows/A D or phone tilt. |
-| **Fuse** (`fuse/`) | Bomb-arena battle against three bots. Drop bombs to blast crates and trap rivals; power-ups add bombs, blast range, speed, kick and a shield; blasts set off chain reactions; after a minute the walls close in. Four arenas, three bot levels, matches of 1, 3 or 5 round wins. Move with a touch stick, arrows/WASD or a gamepad; bomb with the button, Space or A. |
-| **Glowguard** (`guard/`) | Tower defence. Creatures march along a cobbled road across a floating island to your core; build five kinds of tower on the grass beside it (Pulse, Arc, Frost, Mortar, Lance), each with three levels, choose what each one targets, and sell to rebuild. Call a wave early for gold, play at 1×, 2× or 3×. Four maps of 15 to 25 waves with Titan bosses; up to three stars per map, and each win unlocks the next map. Pick a tower, then click a free tile (on a phone, tap it twice); keys 1–5, Space for the next wave, U to upgrade. |
+The hall opens the rebuilt games. Their earlier versions are still in each folder's own page, because online play only exists there so far (the hall links to them as **Play online**).
 
-The gallery (`index.html`) is a 3D hall with a live mini-scene of each game in a portal. It paints a still poster and the game cards at once and loads the 3D hall after.
+| Game | What it is | Earlier version |
+|---|---|---|
+| **Skyline Rush** (`racer/circuit.html`) | A circuit-racing sim: twelve GT cars on one 3.3 km circuit, tyre and suspension physics at 400 steps a second, evening, day and rain. | `racer/`: an endless hover-car runner |
+| **Glowguard** (`guard/garden.html`) | Build five kinds of stone lantern along a forest road and fight among them yourself. Four groves, up to three stars each. | `guard/`: tower defence from above |
+| **Fuse** (`fuse/arena.html`) | Vinyl toys and bombs on four real tabletops, against three bots. Throw bombs, set off chains, use your toy's own move. | `fuse/`: the same battle in a neon arena |
+| **Pulse** (`pulse/live.html`) | A rhythm game on a stadium stage: five original songs, three levels each, with the Drop. | `pulse/`: the same charts on a neon highway |
+
+The hall (`index.html`) is a concrete gallery with an exhibit for each game, built and path traced in Blender (`tools/forge/museum.py`) and relit live in the browser. A still paints at once and the live hall (about 1 MB for the first view) fades in over it. Click an exhibit or a card to walk up to it, then Play.
 
 Every page can be installed (web manifest, service worker) and played offline: each game card has **Save for offline**, and every result screen has **Share**, which makes a score card image from the game view (the system share sheet on phones; otherwise the image is downloaded and the link copied).
 
@@ -31,11 +31,11 @@ Built with [three.js](https://threejs.org), [postprocessing](https://github.com/
 
 | Path | What it holds |
 |---|---|
-| `index.html`, `pulse/`, `charge/`, `racer/`, `fuse/`, `guard/` | The gallery page and one page per game |
+| `index.html`, `pulse/`, `racer/`, `fuse/`, `guard/` | The hall, and a folder of pages per game |
 | `src/`, `public/` | Game code and assets |
 | `server/` | The online-play server (Cloudflare Worker) |
-| `charge-ios/` | Charge for iPhone, built in Godot; also the source of the web game's art, sounds and levels |
-| `charge-core/` | Charge's rules and level tools, shared by the web and iPhone builds |
+| `charge-ios/` | Charge for iPhone, built in Godot (no longer in the web Arcade); also holds the Arcade's Fredoka font |
+| `charge-core/` | Charge's rules and level tools, for the iPhone build |
 | `tests/`, `tools/`, `docs/` | Tests, build and asset scripts, design docs |
 
 Play it at https://alphaleapjasper.github.io/arcade/.
@@ -49,7 +49,7 @@ npm run build      # writes dist/
 npm run preview    # serves dist/ on http://localhost:4173/
 ```
 
-`npm run dev` and `npm run build` first run `tools/prepare-assets.mjs`, which copies Charge's art, models, sounds and fonts from `charge-ios/` into `public/` (and makes `.mp3` copies of the `.ogg` audio for browsers that can't decode Ogg; this needs ffmpeg).
+`npm run dev` and `npm run build` first run `tools/prepare-assets.mjs`, which copies the Fredoka font from `charge-ios/fonts/` into `public/fonts/`.
 
 Useful URL flags:
 
@@ -96,13 +96,12 @@ node --test tests/*.test.js                   # online server (lobby, rooms, tic
                                               # saves (bests never go down) and end-of-run event orderings (fast-check),
                                               # and cheap wins (tests/exploits.test.js: mashing, idling, one-key play don't win)
 node tests/pulse.cjs   http://localhost:5173/  # every chart on autoplay must score 1,000,000; plus a real-audio run
-node tests/charge.cjs  http://localhost:5173/  # plays levels, checks win/lose/so-close cards, saved stars and XP
-node tests/gallery.cjs http://localhost:5173/  # portals render, each Play link opens its game; phone lobby swipe, sheets, Continue
+node tests/hall.cjs    http://localhost:5173/  # the hall: pointing, walking, keys, wheel, swipe, every Play, sheets, Continue, no WebGL 2
 node tests/racer.cjs   http://localhost:5173/  # autopilot reaches 3 km with no hit; title, garage, pause, crash, best, share
 node tests/fuse.cjs    http://localhost:5173/  # a bots-only match to the results; keys, touch stick, bomb, pause, saved setup
 node tests/online.cjs  http://localhost:5173/  # starts a local game server: Fuse quick match in two browsers (moves show,
                                               # no desync), a leaver becomes a bot, invite link + host start; Skyline Rush race
-                                              # (same course, rival car, versus card, rematch), Pulse and Charge duels, Glowguard
+                                              # (same course, rival car, versus card, rematch), Pulse duel, Glowguard
                                               # co-op (same map, towers show on both, same result and hash, hand-over on leave);
                                               # NET=wss://... for live, ONLY=racer,pulse... to narrow, PHONE=1 for a phone screen
 node tests/tips.cjs    http://localhost:5173/  # first-time tips: shown once, step by step, Show tips again, none with autoplay
@@ -114,11 +113,11 @@ node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 
 Against the built site (`npm run build && npm run preview`):
 
 ```sh
-node tests/offline.cjs http://localhost:4173/  # worker installs, "Save for offline", then plays with the network cut
+node tests/offline.cjs http://localhost:4173/  # worker installs, "Save for offline" (src/pwa/needs.js), then races with the network cut
 node tests/load.cjs    http://localhost:4173/  # first visit on Fast 3G and CPU x4: first paint, ready time, bytes
 ```
 
-They use Playwright with Chromium, at phone and desktop sizes, and write screenshots to `tests/shots/`. `SONGS=neon_drive,bloom` limits the Pulse run; `SIZES='[["phone",390,844]]'` limits the Charge run; `SEEDS=7,21` sets the racer courses; `PAGES=racer,gallery` limits the perf and load runs. The container runs WebGL in software, so perf numbers are for comparing changes (draw calls, CPU ms), not real frame rates.
+They use Playwright with Chromium, at phone and desktop sizes, and write screenshots to `tests/shots/`. `SONGS=neon_drive,bloom` limits the Pulse run; `SEEDS=7,21` sets the racer courses; `PAGES=racer,gallery` limits the perf and load runs. The container runs WebGL in software, so perf numbers are for comparing changes (draw calls, CPU ms), not real frame rates.
 
 Tools: `node tools/capture-posters.cjs` re-captures the gallery posters and the link-preview images (`public/og/`) from the dev server; `node tools/make-icons.cjs` redraws the app icons.
 
@@ -156,7 +155,7 @@ To add a song: put the mp3 in `public/pulse/songs/`, add an entry to `songs.json
 
 ## Add a game
 
-Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite.config.js`, then add an entry to `src/gallery/games.js` and a mini-scene to `src/gallery/portals.js`. Put the game's files under `public/<game>/` so "Save for offline" finds them, give the page the same head tags as the others (the inline `@view-transition` style, manifest, icons, link preview) and import `src/shared/pwa.js`.
+Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite.config.js`, then add an entry to `src/gallery/games.js`, a card and a screen picture in `public/gallery/`, and an exhibit to the hall (`tools/forge/museum.py`, a camera in `museum_shoot.py`, then `museum.sh` and `museum_pack.py`). List the files it loads in `src/pwa/needs.js` so "Save for offline" finds them, give the page the same head tags as the others (the inline `@view-transition` style, manifest, icons, link preview) and import `src/shared/pwa.js`.
 
 Then do the art and the docs:
 - make its key art (see [docs/art/ART.md](docs/art/ART.md)), cut it with `tools/art/normalize.py` and draw its link preview with `tools/art/og.cjs`;
@@ -184,7 +183,7 @@ The 2D art is the key art on each game's loading screen, the gallery cards, link
 - `tools/art/normalize.py` cuts the raw sheets in `tools/art/.raw/` (gitignored) into webp.
 - `tools/art/og.cjs` draws the 1200×630 share images.
 
-The key art for each game lives in `public/<game>/art/`, so it is saved offline with its game. The card art lives in `public/gallery/key/`, part of the app shell.
+The key art for each game lives in `public/<game>/art/`, so it is saved offline with its game. The hall's cards and big-screen pictures (`public/gallery/cards/`, `screen/`) are shots from the rebuilt games.
 
 ## Art made in code
 
@@ -195,8 +194,6 @@ The 3D worlds are not downloaded: every game builds its look at load time from t
 - `shapes.js` makes bevelled parts, lathes, rocks, trees and instanced grass with wind.
 - `fx.js` provides particles, ribbon trails, shockwaves, fireballs, scorch decals and pooled flash lights.
 
-Charge adds its own: `src/charge/meshes.js` cuts each colour's gem (heart, triangle, leaf, drop, star) from an outline, with table, crown and pavilion facets, and builds the stones, ice, smog, tiles and rail; `src/charge/backdrop.js` paints the five zone scenes live in one shader; the goal pictures are rendered from the gems at load.
-
-The gallery hall (`src/gallery/room.js`) builds a night sky with a distant skyline, a fluted colonnade, lit plinths and four turning sculptures. Its stone floor traces each reflected view ray into the portals, so it mirrors every game's live picture without rendering the hall twice.
+The hall is photographs, not a 3D scene. `tools/forge/museum.sh` renders each view in Cycles as two layers (the exhibit, and what is behind it) with every lamp on its own; `museum_pack.py` packs them as light, not as finished pictures. `src/gallery/photo.js` (plain WebGL 2, no library) mixes the lamps live, moves the camera by how near each point is, and adds the big screen, beams, smoke, dust and sparks in the same space; `src/gallery/hall.js` decides what is lit and where you stand; `src/gallery/lobby.js` is the interface, and works without either.
 
 Sharpness comes from `src/shared/post.js` and `quality.js`: MSAA ×4/×2 plus SMAA, pixel density up to 2, and dynamic resolution that lowers render scale before it ever drops a quality tier.

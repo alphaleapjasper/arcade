@@ -82,11 +82,10 @@ def round_badge(cell, frac=0.47):
 
 
 def main():
-    # key art: one per game, 720x1280 (title screens) and 360x640 (lobby and hall cards)
-    for g in ['pulse', 'racer', 'charge', 'guard', 'fuse']:
+    # key art: one per game, 720x1280 (title screens)
+    for g in ['pulse', 'racer', 'guard', 'fuse']:
         im = Image.open(os.path.join(RAW, f'key-{g}.png')).convert('RGB')
         save(im, f'{g}/art/key.webp', (720, 1280), q=74)        # the game's loading screen (saved offline with it)
-        save(im, f'gallery/key/{g}.webp', (360, 640), q=74)     # the gallery's cards (in the app shell)
 
     # Fuse: win row then lose row, Blip, Ember, Moss, Pip
     cells = grid(Image.open(os.path.join(RAW, 'fuse-faces.png')).convert('RGB'), 4, 2)

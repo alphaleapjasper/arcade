@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>@view-transition { navigation: auto; }</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#120e0a">
+  <meta name="description" content="Fuse: four toy robots, one arena, and more bombs than anyone needs. Free, in your browser.">
+  <title>Fuse · Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d0624'/%3E%3Ccircle cx='29' cy='38' r='18' fill='%23ff7a2f'/%3E%3Cpath d='M38 22c3-9 9-10 14-8' stroke='%23ffd23d' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../src/boom/boom.css">
+</head>
+<body data-screen="loading">
+  <canvas id="stage" aria-label="Fuse game view"></canvas>
+  <div id="loader"><h1>Fuse</h1><div class="bar"><i id="loadbar"></i></div><p>Winding up the robots</p></div>
+
+  <main id="title">
+    <a class="back" href="../">Arcade</a>
+    <h1>Fuse</h1>
+    <p>Four Fuselings walk into an arena. One walks out.</p>
+    <button id="start" class="main" type="button">Play</button>
+  </main>
+
+  <section id="setup">
+    <button id="s-back" type="button">Back</button>
+    <div class="panel">
+      <div id="f-list" role="radiogroup" aria-label="Your Fuseling"></div>
+      <div class="who"><h2 id="f-name"></h2><p id="f-line"></p></div><p class="what"><b id="f-move"></b> <span id="f-text"></span></p>
+      <div class="opt"><span id="n1">Bots</span><div id="o-level" role="radiogroup" aria-labelledby="n1"></div></div>
+      <div class="opt"><span id="n2">Arena</span><div id="o-arena" role="radiogroup" aria-labelledby="n2"></div></div>
+      <div class="opt"><span id="n3">Rounds to win</span><div id="o-target" role="radiogroup" aria-labelledby="n3"></div></div>
+      <button id="s-play" class="main" type="button">Play</button>
+    </div>
+  </section>
+
+  <div id="hud">
+    <div id="chips"></div><b id="clock"></b><button id="pause" type="button" aria-label="Pause"><i></i><i></i></button>
+    <div id="notes" aria-live="polite"></div>
+    <div id="kit"><span class="s bomb">Bombs <b id="st-bomb"></b></span><span class="s fire">Blast <b id="st-fire"></b></span><span class="s speed">Speed <b id="st-speed"></b></span><span class="s flag" id="st-kick">Kick</span><span class="s flag" id="st-shield">Shield</span></div>
+    <div id="move"><i></i><b id="move-name"></b><kbd>Shift</kbd></div>
+    <div id="says" aria-live="polite"><b id="says-big"></b><span id="says-small"></span></div><b id="count"></b>
+    <p id="how"><span class="k">Move with the arrows or W A S D. Space drops a bomb; Space again throws it. Shift uses your move once it is charged.</span><span class="t">Slide your left thumb to move. Tap Bomb to drop one, and again to throw it.</span></p>
+    <button id="skip" type="button">Speed up the rest</button>
+    <div id="pad" aria-hidden="true"></div><button id="b-move" class="pad" type="button"><span id="b-move-name"></span></button><button id="b-bomb" class="pad" type="button">Bomb</button>
+  </div>
+
+  <section id="paused" class="sheet"><h2>Paused</h2><button id="p-resume" class="main" type="button">Continue</button><div class="row"><button id="p-again" type="button">New match</button><button id="p-quit" type="button">Change setup</button></div>
+    <label><span>Sound effects</span><input id="i-sound" type="checkbox"></label><label><span>Music</span><input id="i-music" type="checkbox"></label><label id="l-vibrate"><span>Vibration</span><input id="i-vibrate" type="checkbox"></label><label><span>Steady camera</span><input id="i-calm" type="checkbox"></label></section>
+  <section id="over" class="sheet"><div class="top"><img id="o-face" alt=""><div><h2 id="o-title"></h2><p id="o-sub"></p></div></div><ul id="o-list"></ul><div class="row"><button id="o-again" class="main" type="button">Rematch</button><button id="o-setup" type="button">Change setup</button></div></section>
+  <script type="module" src="../src/boom/main.js"></script>
+</body>
+</html>

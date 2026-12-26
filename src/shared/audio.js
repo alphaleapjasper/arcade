@@ -109,7 +109,7 @@ export class AudioEngine {
 }
 
 /**
- * Looping background music with crossfades and ducking (used by Charge and the gallery).
+ * Looping background music with crossfades and ducking (used by the gallery).
  * loopEnd is the loop's true length, so mp3 padding at the end doesn't leave a gap.
  */
 export class MusicPlayer {

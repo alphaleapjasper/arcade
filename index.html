@@ -6,7 +6,7 @@
        update, which can come before a stylesheet (or Vite dev's injected CSS) arrives, and then skips the animation. -->
   <style>@view-transition { navigation: auto; }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07041a">
+  <meta name="theme-color" content="#0c0a09">
   <title>Arcade: free 3D games in your browser</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -26,56 +26,63 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Arcade">
   <meta property="og:title" content="Arcade: free 3D games in your browser">
-  <meta property="og:description" content="Five free 3D games that run right in your browser: Pulse, a neon rhythm game; Charge, a chain-reaction puzzle; Skyline Rush, a hover-car racer; Fuse, a bomb-arena battle; and Glowguard, a tower-defence game. No sign-up, no ads.">
+  <meta property="og:description" content="Four free 3D games that run right in your browser: Skyline Rush, a circuit-racing sim; Glowguard, where you fight beside stone lanterns; Fuse, a tabletop bomb battle; and Pulse, a rhythm game on a stadium stage. No sign-up, no ads.">
   <meta property="og:url" content="https://alphaleapjasper.github.io/arcade/">
   <meta property="og:image" content="https://alphaleapjasper.github.io/arcade/og/gallery.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Arcade: free 3D games in your browser">
-  <meta name="twitter:description" content="Five free 3D games that run right in your browser: Pulse, a neon rhythm game; Charge, a chain-reaction puzzle; Skyline Rush, a hover-car racer; Fuse, a bomb-arena battle; and Glowguard, a tower-defence game. No sign-up, no ads.">
+  <meta name="twitter:description" content="Four free 3D games that run right in your browser: Skyline Rush, a circuit-racing sim; Glowguard, where you fight beside stone lanterns; Fuse, a tabletop bomb battle; and Pulse, a rhythm game on a stadium stage. No sign-up, no ads.">
   <meta name="twitter:image" content="https://alphaleapjasper.github.io/arcade/og/gallery.jpg">
-  <meta name="description" content="Free, high-quality 3D games that run right in your browser. No sign-up, no ads. Pulse, a rhythm game; Charge, a chain-reaction puzzle; Skyline Rush, a neon hover-car racer; Fuse, a bomb-arena battle; Glowguard, a tower-defence game. Install it and play offline.">
+  <meta name="description" content="Free, high-quality 3D games that run right in your browser. No sign-up, no ads. Skyline Rush, a circuit-racing sim; Glowguard, where you fight beside stone lanterns; Fuse, a tabletop bomb battle; Pulse, a rhythm game on a stadium stage. Install it and play offline.">
   <link rel="icon" href="icons/favicon-64.png">
+  <link rel="preload" href="realm/hall/hall.json" as="fetch" crossorigin>
 </head>
 <body class="gallery">
   <canvas id="stage" class="stage" aria-hidden="true"></canvas>
   <div class="poster" aria-hidden="true"></div>
-  <div id="labels" class="labels"></div>
-  <button id="sound" class="sound" aria-label="Sound on" title="Hover a game to hear it">
-    <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
-  </button>
+  <div class="h-shade" aria-hidden="true"></div>
+  <div id="h-tag" class="h-tag" aria-hidden="true"></div>
 
-  <div class="install" id="install" hidden>
+  <div class="h-ui" id="lobby">
+    <header class="h-top">
+      <button type="button" class="wordmark" id="h-home" aria-label="Arcade: back to the hall">Arcade</button>
+      <button type="button" class="continue" id="continue" hidden><span class="c-play" data-icon="play"></span><span class="c-text"><small>Continue</small><b id="c-title"></b><span id="c-label"></span></span></button>
+      <span class="h-gap"></span>
+      <button type="button" class="l-today" id="l-today" aria-label="Today's challenges"><span class="td-ring sm" id="l-ring"><b id="l-lv">1</b></span><span class="l-today-txt"><span class="lbl">Today </span><b id="l-count">0/3</b></span></button>
+      <div class="install" id="install" hidden>
     <button type="button" id="install-btn" aria-expanded="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/></svg><span>Install</span>
     </button>
     <p id="install-ios" hidden>On iPhone or iPad: tap <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M6 11H5v9h14v-9h-1"/></svg> then <b>Add to Home Screen</b>.</p>
   </div>
-
-  <!-- Phones: the Arcade as a game lobby (swipe the portals, Play, tabs). Shown by main.js on touch screens. -->
-  <div class="lobby-ui" id="lobby" hidden>
-    <header class="lobby-top">
-      <b class="wordmark">ARCADE</b>
-      <button class="l-today g-tap" id="l-today" aria-label="Today's challenges"><span class="td-ring sm" id="l-ring"><b id="l-lv">1</b></span><span class="l-today-txt"><span class="lbl">Today </span><b id="l-count">0/3</b></span></button>
-      <button class="g-icon" id="l-about" aria-label="About the Arcade" data-icon="info"></button>
+      <button type="button" class="h-icon" id="l-about" aria-label="About the Arcade" data-icon="info"></button>
+      <button id="sound" class="h-icon sound" aria-label="Sound on" title="Sound">
+    <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+  </button>
     </header>
-    <button class="continue g-tap" id="continue" hidden>
-      <span class="c-play" data-icon="play"></span>
-      <span class="c-text"><small>Continue</small><b id="c-title"></b><span id="c-label"></span></span>
-    </button>
-    <div class="lobby-card" id="l-card" aria-live="polite">
-      <span class="kind" id="l-kind"></span>
-      <h2 id="l-title"></h2>
-      <p id="l-tag"></p>
-      <p class="l-best" id="l-best"></p>
-      <a class="g-btn primary xl" id="l-play" href="pulse/" data-icon="play">Play</a>
-      <div class="dots" id="l-dots" role="tablist" aria-label="Games"></div>
-    </div>
+
+    <main class="h-low">
+      <h1 class="h-hello">Four games, one hall. <span>Pick one and walk up to it.</span></h1>
+      <section class="h-card" id="l-card" aria-live="polite">
+        <p class="kind" id="l-kind"></p>
+        <h2 id="l-title"></h2>
+        <p class="tag" id="l-tag"></p>
+        <p class="best" id="l-best"></p>
+        <div class="h-act">
+          <a class="h-play" id="l-play" href="racer/circuit.html" data-icon="play">Play</a>
+          <a class="h-online" id="l-online" href="racer/">Play online <small>earlier version</small></a>
+        </div>
+        <p class="keys" id="l-keys"></p>
+      </section>
+      <div class="h-cards" id="l-dots" role="tablist" aria-label="Games"></div>
+    </main>
+
     <nav class="tabbar" aria-label="Arcade">
-      <button class="tab on" id="t-games" data-icon="games">Games</button>
-      <button class="tab" id="t-progress" data-icon="chart">Progress</button>
-      <button class="tab" id="t-settings" data-icon="settings">Settings</button>
+      <button type="button" class="tab on" id="t-games" data-icon="games">Games</button>
+      <button type="button" class="tab" id="t-progress" data-icon="chart">Progress</button>
+      <button type="button" class="tab" id="t-settings" data-icon="settings">Settings</button>
     </nav>
   </div>
   <section class="g-screen g-scrim g-sheet-wrap lobby-sheet hidden" id="s-progress">
@@ -91,25 +98,11 @@
     <div class="g-sheet g-panel" role="dialog" aria-label="About the Arcade"><h2 class="g-title">About</h2><div id="about-body" class="about-body"></div></div>
   </section>
 
-  <main>
-    <section class="hero">
-      <h1>Arcade</h1>
-      <p>Free 3D games that run in your browser. No sign-up, no ads, no downloads.</p>
-      <a class="scroll-hint" href="#games" aria-label="About the games">⌄</a>
-    </section>
-
-    <section id="today" class="today-page" aria-label="Today's challenges"><div class="today" id="today-page"></div></section>
-
-    <section id="games" class="games">
-      <h2>The games</h2>
-      <div id="cards" class="cards"></div>
-    </section>
-
-    <footer class="credits">
+  <footer class="credits" hidden>
       <p><b>Free, and runs on your device.</b> Everything happens in your browser: the 3D, the effects and the sound. No account needed, and progress is kept on this device. Install the Arcade to your home screen and save a game for offline to play it with no connection.</p>
-      <p>Built with <a href="https://threejs.org" rel="noopener">three.js</a> and <a href="https://github.com/pmndrs/postprocessing" rel="noopener">postprocessing</a>. Music and sound effects made with ElevenLabs. Font: Fredoka (SIL Open Font License).</p>
-    </footer>
-  </main>
+      <p>The hall and its exhibits were built and photographed in Blender; the cards are pictures from the games. Built with <a href="https://threejs.org" rel="noopener">three.js</a>. Scanned materials, plants and rooms from <a href="https://polyhaven.com" rel="noopener">Poly Haven</a> (CC0). Music and sound effects made with ElevenLabs. Typefaces: Marcellus, Barlow, Lilita One, Tilt Neon and Saira (SIL Open Font License).</p>
+  </footer>
+  <noscript><p>The Arcade needs JavaScript. The games: <a href="racer/circuit.html">Skyline Rush</a>, <a href="guard/garden.html">Glowguard</a>, <a href="fuse/arena.html">Fuse</a>, <a href="pulse/live.html">Pulse</a>.</p></noscript>
   <div class="fade" aria-hidden="true"></div>
 
   <script type="module" src="./src/gallery/main.js"></script>

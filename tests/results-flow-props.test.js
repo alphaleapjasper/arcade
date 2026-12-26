@@ -20,7 +20,6 @@ globalThis.localStorage = {
   clear: () => mem.clear(),
 };
 const { Save: Fuse } = await import('../src/fuse/save.js');
-const { Save: Charge } = await import('../src/charge/save.js');
 const { Save: Racer } = await import('../src/racer/save.js');
 const { mergeBest } = await import('../src/pulse/best.js');
 
@@ -97,61 +96,6 @@ test('Fuse: before this change, pausing during the match-winning round\'s banner
 });
 test('Fuse: a decided match always counts, once, whatever happens during its banner', () => {
   const r = fuseCheck(true);
-  assert.ok(!r.failed, r.errorInstance?.message);
-});
-
-// ------------------------------------------------------------------ Charge (charge/main.js)
-// The winning tap sets state 'win' at once; the chain plays out (busy) for up to a few seconds, then
-// frame() waits 450 ms more and calls onFinished(win), which saved the stars. #leave, Back and Escape
-// call askLeave(), which went straight to the map once the state wasn't 'play'. Hiding the tab only
-// mutes the sound (and the frame loop stops).
-function chargeFlow(fixed, cascade = 2.5) {
-  Charge.reset();
-  const c = {
-    screen: 'game', board: { state: 'win', busy: cascade, id: 1 }, ended: false, timer: null, winResult: null, hidden: false, unloaded: false,
-    commitWin() {
-      if (this.winResult || !this.board || this.board.state !== 'win') return;
-      this.winResult = Charge.recordWin(1, 5, 20);
-    },
-    onFinished() { if (fixed) this.commitWin(); else Charge.recordWin(1, 5, 20); this.screen = 'card'; },
-    tick(dt) {
-      if (this.hidden || !this.board) return;       // no frames while hidden
-      if (fixed && this.board.state === 'win') this.commitWin();
-      this.board.busy = Math.max(0, this.board.busy - dt);
-      if (!this.ended && this.board.state !== 'play' && this.board.busy === 0) {
-        this.ended = true;
-        const b = this.board;
-        this.timer = { t: 0.45, run: () => { if (fixed ? this.board === b : this.board) this.onFinished(); } };
-      }
-      if (this.timer && (this.timer.t -= dt) <= 0) { const run = this.timer.run; this.timer = null; run(); }
-    },
-    askLeave() {
-      if (fixed && this.board && this.board.state === 'win') this.commitWin();
-      if (!this.board || this.board.state !== 'play') { this.board = null; this.screen = 'map'; }
-    },
-    quit() { if (this.screen === 'game') this.askLeave(); },
-    back() { this.quit(); },
-    escape() { this.quit(); },
-    restart() { if (this.screen === 'map') { this.board = { state: 'play', busy: 0, id: 2 }; this.screen = 'game'; this.ended = false; this.winResult = null; } },
-    hide() { this.hidden = true; },
-    show() { this.hidden = false; },
-    unload() { this.unloaded = true; },
-  };
-  // the first frame after the winning tap (frames run every ~16 ms)
-  c.tick(0.016);
-  return c;
-}
-const chargeCheck = check('Charge', chargeFlow, () => Charge.data.streak);   // each recorded win adds one
-
-test('Charge: before this change, leaving while the winning chain played out lost the level\'s stars', () => {
-  const r = chargeCheck(false);
-  assert.ok(r.failed, 'expected the old flow to lose a win');
-  console.log('  old Charge flow, smallest failing order:', JSON.stringify(r.counterexample[0]));
-  assert.equal(chargeCheck.once(false, ["quit"]), 0, 'old flow: ["quit"] loses it');
-  assert.equal(chargeCheck.once(true, ["quit"]), 1, 'new flow: ["quit"] counts it');
-});
-test('Charge: a won level always counts, once, however you leave during the chain', () => {
-  const r = chargeCheck(true);
   assert.ok(!r.failed, r.errorInstance?.message);
 });
 
