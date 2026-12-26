@@ -65,7 +65,7 @@ Effects: `public/fuse/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D3
 | `win.mp3` | `EoeXlvImm6O9VBBGmhbH` | Video game round victory jingle: short triumphant funky synth brass fanfare with a sparkle at the end, about three seconds |
 | `crate.mp3` | `6Y32xvHAAQWUMQcJtIIA` | Wooden crate smashed apart in a video game: quick crunchy splintering crack with a light rattle, very short |
 
-The countdown, alarm, kick and shield blips are synthesised in the browser with Web Audio. Everything you see in Fuse (the Fuselings, arenas, bombs, power-up icons, effects) is drawn by code; there are no image or model files. Fuse is an original game in the bomb-arena genre; its names, characters and look are its own.
+The countdown, alarm, kick and shield blips are synthesised in the browser with Web Audio. In the original Fuse (`fuse/index.html`), everything you see (the Fuselings, arenas, bombs, power-up icons, effects) is drawn by code; there are no image or model files. Fuse is an original game in the bomb-arena genre; its names, characters and look are its own.
 
 ## Glowguard music and sound effects
 
@@ -90,13 +90,9 @@ Effects: `public/guard/sfx/`, ElevenLabs Sound Effects (flow `a3jWEMMf8VoLngka5D
 
 The menu ticks are synthesised in the browser with Web Audio. The towers, creatures, gate, core, trees, effects and map thumbnails in Glowguard are modelled or drawn in code, and so are the textures, skies and props (see "Art made in code" below). Glowguard is an original game in the tower-defence genre; its names, creatures, maps and look are its own.
 
-## Charge
-
-The web version's gems, board, stones, ice, smog and zone backdrops are built in code (`src/charge/meshes.js`, `src/charge/backdrop.js`). The UI icons (`art/icons`), sounds and music, levels and rules come from this repository's Godot game in `charge-ios/` and the rules in `charge-core/`; `tools/prepare-assets.mjs` copies them in at build time. See `charge-ios/README.md` for where those came from.
-
 ## Icons and previews
 
-The app icons (`public/icons/`) are drawn from an SVG in `tools/make-icons.cjs`. The gallery posters and link-preview images are screenshots of the games, taken by `tools/capture-posters.cjs`.
+The app icons (`public/icons/`) are drawn from an SVG in `tools/make-icons.cjs`. The hall's stills and its link preview are taken from the page by `tools/capture-posters.cjs`; its cards and big-screen pictures are shots from the rebuilt games.
 
 ## Fonts and libraries
 
@@ -111,3 +107,29 @@ Every game's 3D look is built in code at load time; no models or textures are do
 - surfaces (grass, soil, sand, cobble, paving, stone, rock, bark, planks, painted and bare metal, asphalt, concrete, ice, leaves) are noise shaders baked on the GPU into colour, normal and roughness maps (`src/shared/proc/textures.js`);
 - skies and the image-based lighting that metal and glass reflect come from a sky shader run through PMREM (`src/shared/proc/sky.js`);
 - rocks, trees, grass and bevelled parts come from `src/shared/proc/shapes.js`; particles, trails, shockwaves, fireballs and scorch marks from `src/shared/proc/fx.js`.
+
+## The rebuild (`public/realm/`)
+
+Everything here is CC0 (public domain) or OFL, except the race car's starting shape, which is CC BY 4.0. The exact list is in `tools/forge/sources.json`; `tools/forge/` turns the originals into the files the games load.
+
+| What | Source | Licence |
+|---|---|---|
+| Scanned materials, rocks, plants, trees, cliffs and the dusk sky | [Poly Haven](https://polyhaven.com) | CC0 |
+| The human body under the characters | [Blender human base meshes](https://www.blender.org/download/demo-files/) v1.4.1 | CC0 |
+| Character movement | Quaternius, [Universal Animation Library](https://opengameart.org/content/universal-animation-library) and [2](https://opengameart.org/content/universal-animation-library-2) | CC0 |
+| The shell the race car was cut from | Car Concept by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, from the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept). Rebuilt as a GT racer: rescaled, cut open, logos removed, with new aero, lights, wheels, cockpit, driver and paint (`tools/forge/gt.py`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Skies, trees, tarmac, gravel and leaf litter at the circuit | [Poly Haven](https://polyhaven.com) | CC0 |
+| Pulse's crowd: body meshes | [Blender Studio human base meshes](https://download.blender.org/demo/asset-bundles/human-base-meshes/) | CC0 |
+| Pulse's crowd: skeleton | Quaternius Universal Animation Library, via [OpenGameArt](https://opengameart.org) | CC0 |
+| Fuse's four rooms: their photographs and light, table tops, tiles, rug, tools, kitchen things, toys and garden things | [Poly Haven](https://polyhaven.com) | CC0 |
+| The hall: concrete, oak, soil, tiles, corten, asphalt, rocks, ferns, roots and the old tree (`island_tree_02`) | [Poly Haven](https://polyhaven.com) | CC0 |
+| The hall's visitors: body meshes and skeleton as in Pulse's crowd | see above | CC0 |
+| Barlow typeface | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/barlow) | SIL OFL 1.1 (`src/realm/Barlow-OFL.txt`) |
+| Barlow Condensed and Saira Extra Condensed typefaces | [Google Fonts](https://github.com/google/fonts) | SIL OFL 1.1 (`src/realm/BarlowCondensed-OFL.txt`, `SairaExtraCondensed-OFL.txt`) |
+| Lettering on the liveries and boards: Racing Sans One, Archivo Black, Audiowide, Krona One, Russo One | [Google Fonts](https://github.com/google/fonts) | SIL OFL 1.1, used in pictures only |
+| Marcellus typeface | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/marcellus) | SIL OFL 1.1 (`src/realm/Marcellus-OFL.txt`) |
+| Chakra Petch typeface | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/chakrapetch) | SIL OFL 1.1 (`src/realm/ChakraPetch-OFL.txt`) |
+| Tilt Neon typeface | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/tiltneon) | SIL OFL 1.1 (`src/realm/TiltNeon-OFL.txt`) |
+| Lilita One typeface | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/lilitaone) | SIL OFL 1.1 (`src/realm/LilitaOne-OFL.txt`) |
+
+The temple, bronzes, armour, weapons and creatures are our own, modelled in code (`tools/forge/arch.py`, `chars.py`, `garden.py`, `gloom.py`, `elder.py`, `beacon.py`, `gt.py`, `gt_cabin.py`, `circuit.py`, `ringside.py`, `club.py`, `toys.py`). Every racing team and sponsor is invented. The sound is made in the browser (`src/glowguard/sound.js`, `src/circuit/engine.js`).

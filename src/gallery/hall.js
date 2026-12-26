@@ -1,446 +1,167 @@
-// The 3D hall: a dark room with a glowing portal for each game. Each portal shows its game
-// playing live; hover to hear it, click to fly in. Loaded by main.js after the page has painted.
-import * as THREE from 'three';
+// The Arcade's hall, live: which exhibit you stand at, its lights, the walk between them, and what the pointer touches.
+// photo.js draws; lobby.js is the interface and works before this has loaded (window.lobby holds where you are).
 import { audio } from '../shared/audio.js';
-import { makeRenderer, makeComposer } from '../shared/post.js';
-import { quality, coarse } from '../shared/quality.js';
 import { load, save } from '../shared/store.js';
+import { coarse, quality } from '../shared/quality.js';
 import { GAMES } from './games.js';
-import { SCENES } from './portals.js';
-import { buildRoom } from './room.js';
+import { Camera, Photo, ROOT } from './photo.js';
+import { SONG, Tunes } from './tunes.js';
 
-const $ = (s) => document.querySelector(s);
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const prefs = load('gallery', { sound: true });
-
-// ------------------------------------------------------------------ renderer + hall
-const canvas = $('#stage');
-const renderer = makeRenderer(canvas);
-renderer.shadowMap.enabled = quality.tier >= 1;
-const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x07041a, 18, 46);
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-const post = makeComposer(renderer, scene, camera, { bloom: { intensity: 1.25, threshold: 0.72, radius: 0.75 }, vignette: 0.6, noise: 0.045 });
-const TIME = { value: 0 };
-
-const dust = (() => {
-  const N = 220, p = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) p.set([(Math.random() - 0.5) * 24, Math.random() * 9, (Math.random() - 0.5) * 14], i * 3);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { uTime: TIME, px: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uTime, px; varying float vA;
-      void main(){
-        vec3 q = position; q.y = mod(q.y + uTime * (0.12 + fract(q.x * 3.7) * 0.2), 9.0); q.x += sin(uTime * 0.3 + q.z) * 0.3;
-        vA = smoothstep(0.0, 1.5, q.y) * (1.0 - smoothstep(6.0, 9.0, q.y));
-        vec4 mv = modelViewMatrix * vec4(q, 1.0);
-        gl_Position = projectionMatrix * mv; gl_PointSize = px * 40.0 / -mv.z;
-      }`,
-    fragmentShader: 'varying float vA; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(1.0, 0.75, 1.0) * exp(-d * d * 4.0) * vA * 0.5, 1.0); }',
-  }));
-  scene.add(m);
-  return m;
-})();
-
-// ------------------------------------------------------------------ portals
-function roundedRect(w, h, r) {
-  const s = new THREE.Shape();
-  s.moveTo(-w / 2 + r, -h / 2);
-  s.lineTo(w / 2 - r, -h / 2); s.absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0);
-  s.lineTo(w / 2, h / 2 - r); s.absarc(w / 2 - r, h / 2 - r, r, 0, Math.PI / 2);
-  s.lineTo(-w / 2 + r, h / 2); s.absarc(-w / 2 + r, h / 2 - r, r, Math.PI / 2, Math.PI);
-  s.lineTo(-w / 2, -h / 2 + r); s.absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5);
-  return s;
-}
-
-const screenShader = {
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D map; uniform float uHover, uReady, uTime, uLoad; uniform vec3 uA, uB; uniform vec2 uSize; varying vec2 vUv;
-    float box(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-    void main(){
-      vec2 p = (vUv - 0.5) * uSize;
-      float d = box(p, uSize * 0.5, 0.22);
-      if (d > 0.0) discard;
-      vec3 c = texture2D(map, vUv).rgb * uReady;
-      // while loading: a soft moving shimmer in the game's colours
-      vec3 wait = mix(uA, uB, vUv.y + 0.2 * sin(uTime * 1.5 + vUv.x * 4.0)) * 0.08 * (0.6 + 0.4 * sin(uTime * 3.0 - vUv.y * 8.0));
-      c = mix(wait, c, uReady);
-      c *= 0.78 + 0.32 * uHover;
-      c *= 1.0 - smoothstep(0.42, 0.0, vUv.y) * 0.55;               // darker at the foot, for the label
-      float edge = exp(d * 9.0);
-      c += mix(uA, uB, vUv.y) * edge * (0.55 + 0.6 * uHover);
-      float streak = smoothstep(0.035, 0.0, abs(vUv.x + vUv.y * 0.55 - fract(uTime * 0.07) * 2.4 + 0.6)) * 0.07;
-      gl_FragColor = vec4(c + streak, 1.0);
-    }`,
+const $ = (s) => document.querySelector(s), canvas = $('#stage'), lobby = window.lobby, reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * k * (k * (k * 6 - 15) + 10), light = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+const FIRE = [1.815, 0.835, 0.236], SPARK = [1.61, 0.887, 0.32], EDGE = [0.30, 0.75, 1], SUN = [1.1, 1, 0.88], GAIN = 1.45, BLACK = [0, 0, 0], tint = (c, k) => c.map((v) => v * k);
+/** Lamps, as shares of how bright they were photographed: at the door, and at each exhibit. */
+const LIGHTS = {
+  wide: { hall: 0.30, race: 0.72, sun: 1.0, key: 0.62, fire: 2.2, spark: 1.6, edge: 1.0, beam: 0.55, led: 0.95, haze: 0.17 },
+  race: { hall: 0.52, race: 1.75, beam: 0.35, led: 0.60, haze: 0.16 },
+  guard: { hall: 0.26, sun: 0.82, fire: 2.1, beam: 0.30, led: 0.55, haze: 0.30 },
+  fuse: { hall: 0.27, key: 0.80, spark: 2.0, edge: 0.9, beam: 0.35, led: 0.60, haze: 0.15 },
+  pulse: { hall: 0.05, edge: 1.8, beam: 1.0, led: 1.0, haze: 0.60 },
 };
+const DIMS = { racer: ['race'], guard: ['sun', 'fire'], fuse: ['key', 'spark'], pulse: ['led', 'edge', 'beam'] };             // whose lamps are whose, for the wide view
+const FOCUS = { wide: [0.5, 0.58], race: [0.62, 0.5], guard: [0.57, 0.46], fuse: [0.6, 0.46], pulse: [0.5, 0.46], wide_tall: [0.5, 0.42], race_tall: [0.5, 0.42], guard_tall: [0.5, 0.42], fuse_tall: [0.5, 0.42], pulse_tall: [0.5, 0.42] };
+const SWAY = { wide: [0.42, 0.16], race: [0.16, 0.06], guard: [0.24, 0.09], fuse: [0.28, 0.10], pulse: [0.30, 0.10] };          // metres the camera leans with the pointer
+/** Each exhibit's box in the hall: corner to corner, in metres. */
+const BOXES = { racer: [[3.4, 6.4, 0], [8.8, 12, 1.9]], fuse: [[3.6, 23, 0], [12, 30, 7]], guard: [[-13, 12, 0], [-3.4, 19, 9]], pulse: [[-9, 45, 0], [9, 53, 9.6]] };
+const FUSE_TIP = [4.33, 24.61, 2.72];
+const TOPS = [-8.8, -6.6, -4.4, -2.2, 2.2, 4.4, 6.6, 8.8], LOWS = [-7.25, -4.35, -1.45, 1.45, 4.35, 7.25];
 
-const portals = GAMES.map((game, k) => {
-  const group = new THREE.Group();
-  scene.add(group);
-  const A = new THREE.Color(game.colors[0]), B = new THREE.Color(game.colors[1]);
-  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality.tier >= 2 ? 4 : 0 });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    uniforms: { map: { value: rt.texture }, uHover: { value: 0 }, uReady: { value: 0 }, uTime: TIME, uLoad: { value: 0 }, uA: { value: A }, uB: { value: B }, uSize: { value: new THREE.Vector2(1, 1) } },
-    vertexShader: screenShader.vertexShader, fragmentShader: screenShader.fragmentShader,
-  }));
-  screen.userData.id = game.id;
-  group.add(screen);
-  const frameMat = new THREE.MeshPhysicalMaterial({ color: '#2a2040', metalness: 0.9, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.6, iridescence: quality.tier >= 2 ? 0.25 : 0 });
-  const neonMat = new THREE.ShaderMaterial({
-    uniforms: { uA: { value: A }, uB: { value: B }, uTime: TIME, uHover: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uA, uB; uniform float uTime, uHover; varying vec2 vUv;
-      void main(){ float k = 0.5 + 0.5 * sin(vUv.x * 6.2831853 * 2.0 + uTime * 1.2);
-        float run = pow(0.5 + 0.5 * sin(vUv.x * 6.2831853 * 3.0 - uTime * (2.0 + uHover * 4.0)), 8.0);
-        gl_FragColor = vec4(mix(uA, uB, k) * (2.2 + uHover * 2.5 + run * 2.5), 1.0); }`,
-  });
-  const light = new THREE.PointLight(A.clone().lerp(B, 0.5), 6, 9, 1.6);
-  group.add(light);
-  return { game, group, rt, screen, frameMat, neonMat, A, B, light, hover: 0, mini: null, w: 3, h: 4, frame: null, neon: null, index: k };
-});
+const photo = new Photo(canvas), tunes = new Tunes(), prefs = load('gallery', { sound: true }), book = await fetch(`${ROOT}hall.json`).then((r) => r.json());
+const theme = SONG.theme.map(light), bars = new Float32Array(16), averages = Object.fromEntries(GAMES.map((g) => [g.id, [0, 1, 2].map(() => [0.2, 0.2, 0.2])]));
+let tall = false, here = null, coming = null, time = 0, last = 0, hovered = null, cardHover = null, leaving = null, wall = { from: 'racer', to: 'racer', k: 1 }, gestured = false, pointerType = 'mouse', started = 0;
+const views = new Map(), loading = new Map(), look = { x: 0, y: 0, tx: 0, ty: 0 }, aim = { index: lobby.index };
 
-const room = buildRoom({ renderer, scene, TIME, portals, tier: quality.tier });
-const floorU = room.floorU;
-
-function buildFrame(p) {
-  if (p.frame) { p.group.remove(p.frame, p.neon); p.frame.geometry.dispose(); p.neon.geometry.dispose(); }
-  const { w, h } = p;
-  const outer = roundedRect(w + 0.34, h + 0.34, 0.42);
-  outer.holes.push(roundedRect(w - 0.02, h - 0.02, 0.22));
-  const fg = new THREE.ExtrudeGeometry(outer, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 5, curveSegments: 20 });
-  fg.translate(0, 0, -0.26);
-  p.frame = new THREE.Mesh(fg, p.frameMat);
-  const pts = roundedRect(w + 0.17, h + 0.17, 0.33).getPoints(24).map((v) => new THREE.Vector3(v.x, v.y, 0.1));
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.1);
-  p.neon = new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.035, 8, true), p.neonMat);
-  p.group.add(p.frame, p.neon);
-  p.screen.scale.set(w, h, 1);
-  p.screen.material.uniforms.uSize.value.set(w, h);
-  p.light.position.set(0, -h / 2 + 0.3, 1.4);
+// ------------------------------------------------------------------ pictures
+const nameOf = (i) => (i < 0 ? 'wide' : GAMES[i].view) + (tall ? '_tall' : ''), shrink = () => [0.5, 0.75, 1][quality.tier] * (coarse && quality.tier < 2 ? 0.9 : 1), keepViews = () => (coarse ? 2 : quality.tier >= 2 ? 4 : 3);
+function view(name) {
+  const had = views.get(name); if (had) { views.delete(name); views.set(name, had); return Promise.resolve(had); }
+  if (!loading.has(name)) loading.set(name, photo.load(name, book[name], shrink()).then((v) => { views.set(name, v); loading.delete(name); const pinned = new Set([here?.view.name, coming?.view?.name, name, tall ? '' : 'wide']); for (const [k, q] of views) { if (views.size <= keepViews()) break; if (!pinned.has(k)) { photo.free(q); views.delete(k); } } return v; }, (err) => { loading.delete(name); throw err; }));
+  return loading.get(name);
 }
-
-// ------------------------------------------------------------------ layout
-// The safe-area insets (notch, rounded corners) in CSS pixels, read through a probe element.
-const probe = document.createElement('div');
-probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
-document.body.appendChild(probe);
-function safeInsets() {
-  const s = getComputedStyle(probe);
-  return { top: parseFloat(s.paddingTop) || 0, right: parseFloat(s.paddingRight) || 0, bottom: parseFloat(s.paddingBottom) || 0, left: parseFloat(s.paddingLeft) || 0 };
-}
-let view = { portrait: false };
-const camBase = new THREE.Vector3(), lookBase = new THREE.Vector3();
-
-// Phones (the lobby, see lobby.js): the portals stand in a row and the camera frames one at a time,
-// between the header and the game's card, sliding along as you swipe.
-const lobby = window.lobby?.on ? window.lobby : null;
-let step = 0;
-function layoutLobby(W, H, portrait) {
-  const n = portals.length;
-  const pw = portrait ? 3.3 : 4.0, ph = portrait ? 3.9 : 2.8, gap = portrait ? 0.9 : 1.1;
-  step = pw + gap;
-  portals.forEach((p, k) => {
-    p.w = pw; p.h = ph;
-    p.group.position.set((k - (n - 1) / 2) * step, 0.45 + ph / 2, 0);
-    buildFrame(p);
-  });
-  room.layout({ portrait: false });
-  // the free band: below the header (and the Continue card), above the game's card
-  const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
-  const cont = r('#continue'), headB = Math.max(r('.lobby-top')?.bottom || 0, cont && cont.height ? cont.bottom : 0);
-  const cardT = r('#l-kind')?.top ?? H * 0.62;
-  const top = Math.min(0.4, (headB + 10) / H), bottom = Math.min(0.55, Math.max(0.08, (H - cardT + 4) / H));
-  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const fy = Math.max(0.2, 1 - top - bottom);
-  const d = Math.max((ph / 2 + 0.3) / (tv * fy), (pw / 2 + 0.35) / (tv * camera.aspect));
-  // the camera looks straight ahead, so the portal's centre lands exactly in the middle of the band
-  const cy = 0.45 + ph / 2 - 0.12, centreNdc = 1 - 2 * (top + fy / 2);
-  camBase.set(0, cy - centreNdc * d * tv, d);
-  lookBase.set(0, camBase.y, 0);
-  return d;
-}
-
-function layout() {
-  const W = window.innerWidth, H = window.innerHeight;
-  post.setSize(W, H);
-  const aspect = W / H;
-  const portrait = aspect < 0.95;
-  view.portrait = portrait;
-  camera.aspect = aspect;
-  camera.fov = portrait ? 50 : 40;
-  camera.updateProjectionMatrix();
-  if (lobby) { sizeTargets(H, layoutLobby(W, H, portrait)); return; }
-  const n = portals.length;
-  // in portrait the portals stack, so with more of them each one gets shorter (and so wider on screen)
-  const pw = portrait ? 3.3 : 3.1, ph = portrait ? (n > 4 ? 1.88 : n > 3 ? 2.3 : n > 2 ? 2.7 : 3.35) : 4.3, gap = portrait ? (n > 4 ? 0.46 : n > 3 ? 0.42 : n > 2 ? 0.5 : 0.75) : 0.9;
-  portals.forEach((p, k) => {
-    p.w = pw; p.h = ph;
-    if (portrait) p.group.position.set(0, 0.45 + ph / 2 + (n - 1 - k) * (ph + gap), 0);
-    else p.group.position.set((k - (n - 1) / 2) * (pw + gap), 0.45 + ph / 2, 0);
-    buildFrame(p);
-  });
-  room.layout(view);
-  refit = true;
-  // Frame every portal, leaving the top of the screen for the title.
-  const bw = portrait ? pw + 0.6 : n * pw + (n - 1) * gap + 0.8;
-  const bh = portrait ? n * ph + (n - 1) * gap + 0.6 : ph + 0.6;
-  const cy = portrait ? 0.45 + (n * ph + (n - 1) * gap) / 2 : 0.45 + ph / 2;
-  let top = portrait ? (n > 4 ? 0.25 : 0.235) : 0.33, bottom = 0.035;                   // screen fractions kept free
-  // short landscape (a phone on its side): keep just the header's real height free
-  const tag = document.querySelector('.hero p');
-  if (!portrait && H < 500 && tag) top = Math.max(0.16, Math.min(0.4, (tag.getBoundingClientRect().bottom + window.scrollY + 8) / H));
-  // the notch and rounded corners: fit the portals between the side safe areas
-  const inset = safeInsets();
-  const aspectFit = aspect * Math.max(0.5, (W - inset.left - inset.right - (inset.left + inset.right ? 24 : 0)) / W);
-  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  // portrait: the camera looks slightly down, so the top of the stack lands higher than the band says;
-  // measure where it lands and push it below the subtitle (which wraps to more lines on narrow phones)
-  const tagBottom = portrait && tag ? (tag.getBoundingClientRect().bottom + window.scrollY + 8) / H : 0;
-  const v = new THREE.Vector3(), stackTop = cy + bh / 2 - 0.3;
-  let d = 1;
-  for (let i = 0; i < 4; i++) {
-    const fy = 1 - top - bottom;
-    d = Math.max(bh / 2 / (tv * fy), bw / 2 / (tv * aspectFit * 0.94));
-    const centreNdc = 1 - 2 * (top + fy / 2);                          // centre of the kept band, in NDC
-    camBase.set(0, cy - centreNdc * d * tv, d);
-    lookBase.set(0, camBase.y - 0.08 * d, 0);
-    if (!tagBottom) break;
-    camera.position.copy(camBase); camera.lookAt(lookBase); camera.updateMatrixWorld();
-    const y = (1 - v.set(0, stackTop, 0).project(camera).y) / 2;      // screen fraction from the top
-    if (y >= tagBottom - 0.003 || top > 0.4) break;
-    top += tagBottom - y;
+const picture = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error(src)); im.src = src; });
+/** The big screen's pictures, and what colour of light each third of them gives. */
+async function screens() {
+  for (const g of GAMES) {
+    const im = await picture(`gallery/screen/${g.id}.webp`).catch(() => null); if (!im) continue; photo.wall(g.id, im);
+    const c = Object.assign(document.createElement('canvas'), { width: 3, height: 1 }).getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high'; const step = Object.assign(document.createElement('canvas'), { width: 48, height: 16 }), s = step.getContext('2d'); s.drawImage(im, 0, 0, 48, 16); c.drawImage(step, 0, 0, 3, 1);
+    const d = c.getImageData(0, 0, 3, 1).data; averages[g.id] = [0, 1, 2].map((i) => { const v = [0, 1, 2].map((k) => (d[i * 4 + k] / 255) ** 2), m = Math.max(...v, 0.001), up = Math.min(1.9, 0.42 / m); return v.map((x) => (m * (x / m) ** 1.5) * up); });
   }
-  sizeTargets(H, d);
 }
-// portal render targets: the screen's size in pixels (capped)
-function sizeTargets(H, d) {
-  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const pxPerUnit = H / (2 * d * tv) * Math.min(window.devicePixelRatio || 1, quality.tier >= 2 ? 1.5 : 1);
-  for (const p of portals) {
-    const rw = Math.max(64, Math.min(900, Math.round(p.w * pxPerUnit))), rh = Math.max(64, Math.min(1100, Math.round(p.h * pxPerUnit)));
-    p.rt.setSize(rw, rh);
-    if (p.mini) p.mini.resize(rw, rh);
+
+// ------------------------------------------------------------------ where you stand
+/** One unbroken shot from the wide picture to the close one: how far each camera travels, and how the exhibit crosses the screen. */
+function matched(wide, close, id) {
+  const a = wide.view.camera.place(mid(id)), b = close.view.camera.place(mid(id)), f = close.view.camera.F[0] / wide.view.camera.F[0], still = (p, q) => { const c = p.view.camera.crop(photo.size[0] / photo.size[1], FOCUS[p.view.name]); return [(q[0] - c[0]) / c[2], (q[1] - c[1]) / c[3]]; }, pa = still(wide, a), pb = still(close, b);
+  return (e) => { const at = [0, 1].map((i) => mix(pa[i], pb[i], e)); return { wide: [0, (a[2] - b[2] / f) * e, a, at.map((v, i) => v - pa[i])], close: [0, -(a[2] * f - b[2]) * (1 - e), b, at.map((v, i) => v - pb[i])], at }; };
+}
+const place = (v) => ({ view: v, lamps: { ...LIGHTS[v.kind], ...Object.fromEntries(Object.keys(LIGHTS[v.kind]).map((k) => [k, 0])) }, on: 0 });
+const mid = (id) => { const [a, b] = BOXES[id]; return a.map((v, i) => (v + b[i]) / 2); };
+/** Walks to an exhibit, or back to the door (-1). */
+async function show(i, fast = false) {
+  aim.index = i; const name = nameOf(i); document.body.classList.toggle('waiting', !views.has(name)); let v; try { v = await view(name); } catch (err) { console.warn('hall:', err); return; } finally { if (aim.index === i) document.body.classList.remove('waiting'); }
+  if (aim.index !== i || here?.view === v) return; if (!here || fast || reduced) { here = place(v); here.index = i; coming = null; return; }
+  if (coming) { here = coming.to; } const to = place(v); to.index = i; const into = here.index < 0 && i >= 0, out = here.index >= 0 && i < 0, side = Math.sign(i - here.index);
+  coming = { to, view: v, t: 0, into, out, side, match: into ? matched(here, to, GAMES[i].id) : out ? matched(to, here, GAMES[here.index].id) : null }; sound('walk');
+}
+function go(id) { if (leaving) return; const g = GAMES.find((x) => x.id === id); if (!g) return; if (reduced || !here) { location.href = g.href; return; } leaving = { g, t: 0 }; document.body.classList.add('leaving'); sound('go'); }
+addEventListener('pageshow', (e) => { if (!e.persisted) return; leaving = null; document.body.classList.remove('leaving'); });
+
+// ------------------------------------------------------------------ light
+const wave = (t, i) => 0.42 + 0.72 * Math.max(0, Math.cos(t * 0.75 - i * 1.15)) ** 3, flicker = (t) => 0.86 + 0.10 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.09 * Math.sin(t * 17.3 + 2 * Math.sin(t * 3.1));
+function wallLight(id, beat) { if (id !== 'pulse') return averages[id]; const [a, b] = theme, k = 0.20 + 0.26 * beat; return [a.map((v, i) => mix(v, b[i], 0.15) * k), a.map((v, i) => (mix(v, [1, 0.55, 0.2][i], 0.45)) * k * 1.2), a.map((v, i) => mix(v, b[i], 0.85) * k)]; }
+function lamps(p, dt) {
+  const base = LIGHTS[p.view.kind], hot = p.view.kind === 'wide' ? hovered || cardHover : null; p.on = Math.min(1, p.on + dt / 1.5);
+  for (const k of Object.keys(base)) {
+    let want = base[k]; if (hot) { const mine = DIMS[hot].includes(k); want *= mine ? 1.35 : k === 'hall' ? 0.55 : k === 'haze' ? 1 : 0.30; }
+    const order = { hall: 0, haze: 0, led: 0.12, edge: 0.2, beam: 0.25, race: 0.30, key: 0.30, sun: 0.34, fire: 0.42, spark: 0.5 }[k] ?? 0; if (p.on < order) want *= k === 'hall' ? 0.6 : 0; p.lamps[k] += (want - p.lamps[k]) * Math.min(1, dt * (p.on < 1 ? 6 : 4.5));
   }
-  const pr = renderer.getPixelRatio();
-  scene.traverse((o) => { if (o.isPoints && o.material.uniforms?.px) o.material.uniforms.px.value = pr; });
 }
-window.addEventListener('resize', layout);
-quality.onChange(layout);
-
-// ------------------------------------------------------------------ labels (HTML over each portal)
-const labelsEl = $('#labels');
-const labels = portals.map((p) => {
-  const el = document.createElement('div');
-  el.className = 'portal-label';
-  el.style.setProperty('--a', p.game.colors[0]);
-  el.style.setProperty('--b', p.game.colors[1]);
-  el.innerHTML = `<span class="kind">${p.game.kind}</span><h2>${p.game.title}</h2><p>${p.game.tagline}</p><a class="play" href="${p.game.href}">Play ${p.game.title}</a>`;
-  const a = el.querySelector('a');
-  a.addEventListener('click', (e) => { e.preventDefault(); go(p); });
-  a.addEventListener('focus', () => { focused = p; });
-  a.addEventListener('blur', () => { if (focused === p) focused = null; });
-  el.addEventListener('pointerenter', () => { labelHover = p; });
-  el.addEventListener('pointerleave', () => { if (labelHover === p) labelHover = null; });
-  $('#labels').appendChild(el);
-  return el;
-});
-
-// measuring the labels forces a page layout, so only do it after the hall's layout changes
-// (not every frame: on desktop the camera drifts with the mouse)
-let refit = true;
-function placeLabels() {
-  const W = window.innerWidth, H = window.innerHeight, v = new THREE.Vector3();
-  portals.forEach((p, k) => {
-    p.group.updateMatrixWorld();
-    const toPx = (x, y) => { v.set(x, y, 0).applyMatrix4(p.group.matrixWorld).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
-    const [lx, by] = toPx(-p.w / 2, -p.h / 2), [rx] = toPx(p.w / 2, -p.h / 2), [, ty] = toPx(-p.w / 2, p.h / 2);
-    const el = labels[k];
-    const w = rx - lx, h = by - ty;
-    el.style.transform = `translate(${lx}px, ${by}px) translateY(-100%)`;
-    el.style.width = `${w}px`;
-    // fit the label in the portal: by width, and by height when the portals are short (stacked)
-    // very short portals (five stacked on a phone) keep just the name and the Play button
-    // (and narrow ones, such as a row of five on a phone held sideways)
-    const compact = h < 150 || w < 190;
-    el.classList.toggle('compact', compact);
-    el.style.fontSize = `${Math.max(12, Math.min(17, w / 20, compact ? h / 7 : h / 12))}px`;
-    // a long name in a narrow portal: shrink the title until it fits inside the frame
-    const t = el.querySelector('h2');
-    if (t && refit) {
-      t.style.fontSize = '';
-      el.classList.remove('bare');
-      if (t.scrollWidth > w * 0.94) t.style.fontSize = `${parseFloat(getComputedStyle(t).fontSize) * w * 0.94 / t.scrollWidth}px`;
-      // still taller than the portal: the Play button already names the game, so drop the title
-      if (view.portrait && el.offsetHeight > h * 0.95) el.classList.add('bare');
-    }
-  });
-  refit = false;
+function beams(p, beat, count) {
+  const k = p.lamps.beam * (0.40 + 0.85 * beat), t = time, busy = p.view.kind === 'pulse' ? 1 : 0.55, list = [], n = [6, 10, 14][quality.tier]; if (k < 0.004) return list; const swap = count >> 2 & 1;
+  TOPS.forEach((x, i) => { const to = [x * 0.8 + Math.sin(t * 0.55 * busy + i * 0.9) * 6, 34 - 5 * Math.sin(t * 0.43 * busy + i * 0.6), 0], d = to.map((v, j) => v - [x, 47.2, 9.5][j]), l = Math.hypot(...d); list.push({ at: [x, 47.2, 9.5], dir: d.map((v) => v / l), spread: 0.030, power: k * 0.75, colour: theme[(i + swap) & 1].map((v) => v * 0.9 + 0.05) }); });
+  LOWS.forEach((x, i) => { const d = [Math.sin(t * 0.7 * busy + i * 1.05) * 0.75, -0.45 - 0.2 * Math.cos(t * 0.5 + i), 1], l = Math.hypot(...d); list.push({ at: [x, 52.6, 2.15], dir: d.map((v) => v / l), spread: 0.026, power: k * 0.9, colour: theme[(i + 1 + swap) & 1].map((v) => v * 0.9 + 0.05) }); });
+  return list.sort((a, b) => Math.abs(a.at[0]) - Math.abs(b.at[0])).slice(0, n);
+}
+/** Turns the lamps into what each photograph is multiplied by. */
+function mixes(p, beat) {
+  const L = p.lamps, f = flicker(time), a = wallLight(wall.from, beat), b = wallLight(wall.to, beat), led = [0, 1, 2].map((i) => [0, 1, 2].map((c) => mix(a[i][c], b[i][c], wall.k) * (GAIN / 2.6) * L.led)), white = (k) => [k, k, k];
+  const edge = tint(EDGE, (L.edge ?? 1) * (0.75 + 0.5 * beat)), beam = tint(theme[0].map((v, i) => mix(v, theme[1][i], 0.5) + 0.1), L.beam * (0.4 + beat) * 2.2), m = { led };
+  if (p.view.kind === 'wide') Object.assign(m, { hall: tint([1, 0.96, 0.90], L.hall), race: white(L.race), sun: tint(SUN, L.sun), key: white(L.key), fire: [tint(FIRE, L.fire * f), tint(SPARK, L.spark * f), tint(EDGE, L.edge)] });
+  if (p.view.kind === 'race') Object.assign(m, { rest: white(L.hall) }, Object.fromEntries([0, 1, 2].map((i) => [`bar${i}`, white(L.race * wave(time, i))])));
+  if (p.view.kind === 'guard') Object.assign(m, { rest: white(L.hall), sun: tint(SUN, L.sun), fire: white(L.fire * f) });
+  if (p.view.kind === 'fuse') Object.assign(m, { rest: white(L.hall), key: white(L.key), fire: [tint(SPARK, L.spark * (0.55 + 0.6 * Math.random())), beam, edge] });
+  if (p.view.kind === 'pulse') Object.assign(m, { rest: white(L.hall), fire: [edge, beam, tint(SUN, L.hall)] });
+  const h = L.haze, air = [[tint(SUN, (L.sun ?? 0.3) * h * 1.6), tint(FIRE, ((L.fire ?? 0.8) * f + (L.spark ?? 0) * 0.3) * h), white(((L.race ?? 0.2) * 0.5 + (L.key ?? 0.2) * 0.4) * h)], led.map((c) => tint(c, h * 2.4))];
+  return { mix: m, air };
 }
 
-// ------------------------------------------------------------------ interaction
-let hovered = null, labelHover = null, focused = null, flying = null;
-const pointer = new THREE.Vector2(), target = new THREE.Vector2();
-const ray = new THREE.Raycaster();
-let pointerType = 'mouse';
-
-function pick(x, y) {
-  pointer.set(x / window.innerWidth * 2 - 1, 1 - y / window.innerHeight * 2);
-  ray.setFromCamera(pointer, camera);
-  const hit = ray.intersectObjects(portals.map((p) => p.screen))[0];
-  return hit ? portals.find((p) => p.screen === hit.object) : null;
+// ------------------------------------------------------------------ one frame
+function camera(p, extra) {
+  const c = p.view.camera, sway = SWAY[p.view.kind], drift = reduced ? 0 : 1, shape = photo.size[0] / photo.size[1];
+  const move = [look.x * sway[0] + drift * sway[0] * 0.28 * Math.sin(time * 0.21) + extra[0], look.y * sway[1] + drift * sway[1] * 0.35 * Math.sin(time * 0.17 + 1), extra[1] + drift * 0.05 * Math.sin(time * 0.13)];
+  const crop = c.crop(shape, FOCUS[p.view.name]); if (extra[3]) { crop[0] -= extra[3][0] * crop[2]; crop[1] -= extra[3][1] * crop[3]; }
+  return { crop, move, centre: (extra[2] || FOCUS[p.view.name]).slice(0, 2), frame: extra[3] ? 1 : 0, goal: extra[3] ? 1.12 / extra[2][2] : 9 };
 }
-
-canvas.addEventListener('pointermove', (e) => {
-  pointerType = e.pointerType;
-  target.set(e.clientX / window.innerWidth * 2 - 1, e.clientY / window.innerHeight * 2 - 1);
-  if (e.pointerType === 'mouse') {
-    hovered = pick(e.clientX, e.clientY);
-    canvas.style.cursor = hovered ? 'pointer' : '';
-  }
-});
-canvas.addEventListener('pointerleave', () => { hovered = null; target.set(0, 0); });
-canvas.addEventListener('click', (e) => {
-  if (lobby?.dragged) return;
-  const p = pick(e.clientX, e.clientY);
-  if (!p) return;
-  if (lobby && p.index !== lobby.index) lobby.select(p.index);   // a side portal: bring it to the middle
-  else go(p);
-});
-window.addEventListener('deviceorientation', (e) => {
-  if (e.gamma == null || pointerType === 'mouse') return;
-  target.set(Math.max(-1, Math.min(1, e.gamma / 30)), Math.max(-1, Math.min(1, (e.beta - 45) / 40)));
-});
-
-// Sound: hover a portal to hear its game (after the first click or tap, as browsers require).
-const soundBtn = $('#sound');
-function paintSound() { soundBtn.classList.toggle('off', !prefs.sound); soundBtn.setAttribute('aria-label', prefs.sound ? 'Sound on' : 'Sound off'); }
-paintSound();
-soundBtn.addEventListener('click', () => { prefs.sound = !prefs.sound; save('gallery', prefs); paintSound(); });
-let gestured = false;
-window.addEventListener('pointerdown', () => { audio.unlock(); gestured = true; }, { capture: true });
-window.addEventListener('keydown', () => { audio.unlock(); gestured = true; });
-let playing = null;
-function updateMusic() {
-  // phones: the game in the middle plays its music once the carousel settles
-  const here = lobby ? (lobby.dragging ? playing : portals[lobby.index]) : hovered || labelHover || focused;
-  const want = prefs.sound && gestured && !flying ? here : null;
-  if (want === playing) return;
-  if (playing?.mini) playing.mini.playMusic(false);
-  playing = want;
-  if (playing?.mini) playing.mini.playMusic(true);
+function paint(p, into, extra, beat) {
+  const { mix: m, air } = mixes(p, beat.hit), s = camera(p, extra); p.seen = s;
+  photo.draw(p.view, { ...s, mix: m, air, time, wall: [wall.from, wall.to], wallMix: wall.k, show: wall.to === 'pulse' ? wall.k : wall.from === 'pulse' ? 1 - wall.k : 0, beat: beat.hit, gain: GAIN * Math.min(1, p.lamps.led * 1.2), theme, bars, beams: beams(p, beat.hit, beat.count), dust: [0.3, 0.6, 1][quality.tier], sparks: p.lamps.spark ?? 0 }, into);
 }
-
-function go(p) {
-  if (flying) return;
-  if (reduced) { location.href = p.game.href; return; }
-  flying = { p, t: 0, from: camera.position.clone(), look: lookBase.clone().add(new THREE.Vector3(look.x, look.y, 0)) };
-  document.body.classList.add('leaving');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-// Coming back with the browser's back button restores this page as it was: reset it.
-window.addEventListener('pageshow', (e) => {
-  if (!e.persisted) return;
-  flying = null;
-  document.body.classList.remove('leaving');
-});
-
-// ------------------------------------------------------------------ loop
-const look = new THREE.Vector2();
-const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-let last = performance.now(), frameN = 0;
 function frame(now) {
-  // phones run the hall at 30 fps; once it is scrolled away it only ticks over
-  const away = window.scrollY >= window.innerHeight * 0.98;
-  if (!quality.pace(now, flying ? 0 : away ? 4 : quality.menuFps)) { requestAnimationFrame(frame); return; }
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  frameN++;
-  TIME.value += dt;
-  quality.sample(dt);
-  const active = lobby ? (flying ? flying.p : portals[lobby.index]) : hovered || labelHover || focused;
-  // parallax
-  look.x += ((reduced ? 0 : target.x) - look.x) * Math.min(1, dt * 3);
-  look.y += ((reduced ? 0 : target.y) - look.y) * Math.min(1, dt * 3);
-  const scrollK = Math.min(1, window.scrollY / window.innerHeight);
-  if (flying) {
-    const f = flying, p = f.p;
-    f.t += dt / 0.95;
-    const k = ease(Math.min(1, f.t));
-    const end = p.group.position.clone().add(new THREE.Vector3(0, 0, view.portrait ? 2.2 : 2.6));
-    camera.position.lerpVectors(f.from, end, k);
-    camera.lookAt(new THREE.Vector3().lerpVectors(f.look, p.group.position, k));
-    if (f.t >= 1 && !f.done) { f.done = true; location.href = p.game.href; }
-  } else if (lobby) {
-    const ox = (lobby.offset - (portals.length - 1) / 2) * step;
-    camera.position.set(ox + look.x * 0.3, camBase.y - look.y * 0.2, camBase.z);
-    camera.lookAt(ox + look.x * 0.08, lookBase.y - look.y * 0.05, 0);
-  } else {
-    camera.position.set(camBase.x + look.x * 0.7, camBase.y - look.y * 0.35 - scrollK * 1.2, camBase.z);
-    camera.lookAt(lookBase.x + look.x * 0.15, lookBase.y - look.y * 0.1 - scrollK * 0.6, 0);
-  }
-  for (const p of portals) {
-    const on = p === active || (flying && flying.p === p);
-    p.hover += ((on ? 1 : 0) - p.hover) * Math.min(1, dt * 7);
-    const s = 1 + p.hover * 0.035;
-    p.group.scale.setScalar(s);
-    if (lobby) p.group.rotation.y = Math.max(-1, Math.min(1, p.index - lobby.offset)) * -0.5;   // side portals turn in
-    else p.group.rotation.y = -look.x * 0.06 * (view.portrait ? 0.5 : 1) + (view.portrait ? 0 : (p.index - (portals.length - 1) / 2) * -0.12);
-    p.screen.material.uniforms.uHover.value = p.hover;
-    p.neonMat.uniforms.uHover.value = p.hover;
-    p.light.intensity = 5 + p.hover * 8;
-  }
-  room.update(dt, TIME.value);
-  updateMusic();
-  // the portals' live scenes: every frame on fast machines, every other frame on slow ones; on
-  // phones the one you touch every frame and two of the others in turn (none once scrolled away)
-  const every = quality.tier >= 2 ? 1 : 2;
-  const turn = coarse ? new Set([0, 1].map((i) => (frameN * 2 + i) % portals.length)) : null;
-  for (const p of portals) {
-    if (!p.mini) continue;
-    p.accum = (p.accum || 0) + dt;
-    if (lobby) {
-      // phones' lobby: the middle portal every frame, its neighbours on alternate frames, the rest
-      // (off screen) not at all
-      const off = Math.abs(p.index - lobby.offset);
-      if (p !== active && (off > 1.6 || (frameN + p.index) % 2 !== 0)) continue;
-    } else if (p !== active && (away || (turn ? !turn.has(p.index) : (frameN + p.index) % every !== 0))) continue;
-    p.mini.update(p.accum);
-    p.accum = 0;
-    renderer.setRenderTarget(p.rt);
-    renderer.clear();                    // the composer turns autoClear off
-    renderer.render(p.mini.scene, p.mini.camera);
-    p.screen.material.uniforms.uReady.value = Math.min(1, p.screen.material.uniforms.uReady.value + 0.06);
-  }
-  renderer.setRenderTarget(null);
-  if (!lobby) placeLabels();
-  // the labels belong to the hall: fade them out as the page scrolls over it
-  const lk = Math.max(0, 1 - scrollK * 3);
-  labelsEl.style.opacity = lk;
-  labelsEl.style.visibility = lk > 0.02 ? 'visible' : 'hidden';
-  post.render(dt);
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); if (photo.lost || document.hidden) return; if (!quality.pace(now, leaving || coming || lobby.dragging ? 0 : quality.menuFps)) return;
+  const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; time += dt; started += dt; quality.sample(dt); if (!here) return;
+  const k = 1 - Math.exp(-dt * 3.2); look.x += ((reduced ? 0 : look.tx) - look.x) * k; look.y += ((reduced ? 0 : look.ty) - look.y) * k;
+  const b = tunes.beat(time), beat = { hit: Math.exp(-b.phase * 4.2) * (here.view.kind === 'pulse' || coming?.to.view.kind === 'pulse' ? 1 : 0.55), count: b.count }; tunes.bars(time, bars);
+  // the big screen: the game you're at, the one you point at, or each in turn
+  const at = coming ? coming.to.index : here.index, want = at >= 0 ? GAMES[at].id : hovered || cardHover || GAMES[Math.floor(started / 8 + 3) % GAMES.length].id; if (wall.k >= 1 && want !== wall.to) wall = { from: wall.to, to: want, k: 0 }; wall.k = Math.min(1, wall.k + dt / 0.9);
+  lamps(here, dt); if (LIGHTS[here.view.kind].spark || coming?.to.lamps.spark) photo.burn(dt, FUSE_TIP, Math.min(1.2, here.lamps.spark ?? coming?.to.lamps.spark ?? 0));
+  const drag = lobby.dragging || Math.abs(lobby.offset - lobby.target) > 0.002 ? clamp(lobby.offset - lobby.index, -1, 1) : 0; let post = { time, lift: 1.36, bloom: 0.085 };
+  if (coming) {
+    const c = coming; c.t += dt / (c.into || c.out ? 1.55 : 1.25); lamps(c.to, dt); const t = Math.min(1, c.t), e = ease(t), v = Math.sin(t * Math.PI) ** 2; let from, to, centre = [0.5, 0.5];
+    if (c.match) { const m = c.match(c.into ? e : 1 - e); [from, to] = c.into ? [m.wide, m.close] : [m.close, m.wide]; centre = m.at; } else { from = [c.side * 0.75 * e, 0]; to = [-c.side * 0.75 * (1 - e), 0]; }
+    paint(here, photo.a, from, beat); paint(c.to, photo.b, to, beat); const across = c.into || c.out ? 0 : c.side * 0.13 * v;
+    Object.assign(post, { mixed: c.match ? ease(clamp((e - 0.22) / 0.56, 0, 1)) : clamp((e - 0.30) / 0.40, 0, 1), sweep: [across, 0], zoom: c.match ? 0.11 * v : 0, centre }); if (c.t >= 1) { here = c.to; coming = null; }
+  } else if (leaving) { leaving.t += dt / 0.85; const e = Math.min(1, leaving.t) ** 2; paint(here, photo.a, [0, 1.5 * e], beat); Object.assign(post, { zoom: 0.12 * e, fade: clamp((leaving.t - 0.35) / 0.6, 0, 1) }); if (leaving.t >= 1 && !leaving.gone) { leaving.gone = true; location.href = leaving.g.href; } }
+  else { paint(here, photo.a, [drag * 0.6, 0], beat); if (drag) post.sweep = [drag * 0.03, 0]; }
+  photo.show(post); label(); music();
+}
+/** Picture space to the canvas, 0..1. */
+const spot = (p, q) => { const c = p.seen?.crop || p.view.camera.crop(photo.size[0] / photo.size[1], FOCUS[p.view.name]); return [(q[0] - c[0]) / c[2], (q[1] - c[1]) / c[3]]; };
+
+// ------------------------------------------------------------------ pointing at things
+function box(p, id) { const [a, b] = BOXES[id], pts = []; for (let i = 0; i < 8; i++) { const q = p.view.camera.place([0, 1, 2].map((j) => (i >> j & 1 ? b[j] : a[j]))); if (q) pts.push(spot(p, q)); } return pts.length ? [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] : null; }
+function pick(x, y) { if (!here || coming || leaving) return null; const p = [x / innerWidth, y / innerHeight], ids = here.index < 0 ? ['racer', 'fuse', 'guard', 'pulse'] : [GAMES[here.index].id]; return ids.find((id) => { const b = box(here, id); return b && p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]; }) || null; }
+const tag = $('#h-tag'); let tagged = null;
+function label() {
+  const id = here?.index < 0 && !coming && !leaving ? hovered || cardHover : null; if (id !== tagged) { tagged = id; tag.classList.toggle('on', !!id); if (id) { const g = GAMES.find((x) => x.id === id); tag.className = `h-tag on ${g.face}`; tag.innerHTML = `<b>${g.title}</b><span>${g.kind}</span>`; } }
+  if (id) { const b = box(here, id), x = clamp((b[0] + b[2]) / 2, 0.08, 0.92), y = clamp(b[1] - 0.012, 0.13, 0.8); tag.style.transform = `translate(${(x * innerWidth).toFixed(1)}px, ${(y * innerHeight).toFixed(1)}px) translate(-50%, -100%)`; }
+}
+canvas.addEventListener('pointermove', (e) => { pointerType = e.pointerType; if (e.pointerType !== 'mouse') return; look.tx = e.clientX / innerWidth * 2 - 1; look.ty = 1 - e.clientY / innerHeight * 2; hovered = pick(e.clientX, e.clientY); canvas.style.cursor = hovered ? 'pointer' : ''; if (hovered && here.index < 0) view(nameOf(GAMES.findIndex((g) => g.id === hovered))).catch(() => {}); });
+canvas.addEventListener('pointerleave', () => { hovered = null; look.tx = look.ty = 0; });
+canvas.addEventListener('click', (e) => { if (lobby.dragged) return; const id = pick(e.clientX, e.clientY); if (!id) return; if (here.index < 0) lobby.select(GAMES.findIndex((g) => g.id === id)); else go(id); });
+addEventListener('deviceorientation', (e) => { if (e.gamma == null || pointerType === 'mouse') return; look.tx = clamp(e.gamma / 28, -1, 1); look.ty = clamp((45 - e.beta) / 40, -1, 1); });
+
+// ------------------------------------------------------------------ sound
+const soundButton = $('#sound'), paintSound = () => { soundButton.classList.toggle('off', !prefs.sound); soundButton.setAttribute('aria-label', prefs.sound ? 'Sound on' : 'Sound off'); };
+paintSound(); soundButton.addEventListener('click', () => { prefs.sound = !prefs.sound; save('gallery', prefs); paintSound(); });
+for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { audio.unlock(); gestured = true; }, { capture: true });
+function music() { const i = coming ? coming.to.index : here.index; tunes.play(prefs.sound && gestured && !leaving && !document.hidden && i >= 0 ? GAMES[i].id : null); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) tunes.play(null); });
+/** Steps in a big room: a soft rush of air, and the thud of the lamps coming on. */
+function sound(kind) {
+  if (!prefs.sound || !gestured || !audio.ctx) return; const { ctx } = audio, t = ctx.currentTime, out = audio.sfx || audio.music; if (!out) return;
+  const n = ctx.createBufferSource(), len = Math.floor(ctx.sampleRate * 1.1), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; n.buffer = buf; const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(180, t); f.frequency.linearRampToValueAtTime(kind === 'go' ? 900 : 520, t + 0.5); f.frequency.linearRampToValueAtTime(160, t + 1.1); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.10, t + 0.4); g.gain.linearRampToValueAtTime(0.0001, t + 1.1); n.connect(f).connect(g).connect(out); n.start(t);
+  if (kind === 'walk') { const o = ctx.createOscillator(), q = ctx.createGain(); o.frequency.setValueAtTime(92, t + 0.75); o.frequency.exponentialRampToValueAtTime(44, t + 0.95); q.gain.setValueAtTime(0.0001, t + 0.75); q.gain.exponentialRampToValueAtTime(0.16, t + 0.765); q.gain.exponentialRampToValueAtTime(0.0001, t + 1.15); o.connect(q).connect(out); o.start(t + 0.75); o.stop(t + 1.2); }
 }
 
-// ------------------------------------------------------------------ boot
-layout();
-requestAnimationFrame((t) => {
-  last = t; frame(t);
-  // The poster stays until the live hall has drawn a frame, then the canvas fades in over it.
-  requestAnimationFrame(() => document.body.classList.add('hall-on'));
-});
-for (const p of portals) {
-  const make = SCENES[p.game.id];
-  if (!make) continue;
-  make(renderer).then((mini) => {
-    p.mini = mini;
-    mini.resize(p.rt.width, p.rt.height);
-  }).catch((err) => console.warn(`${p.game.id} preview:`, err));
+// ------------------------------------------------------------------ start
+function layout() {
+  const W = innerWidth, H = innerHeight, was = tall; tall = W / H < 0.82; const most = [1280, 1920, 2560][quality.tier], r = Math.min(quality.pixelRatio(), most / Math.max(W, tall ? 1 : H)); photo.resize(Math.max(2, Math.round(W * r)), Math.max(2, Math.round(H * r))); if (was !== tall && here) { here = null; coming = null; show(lobby.index, true); }
 }
+layout(); addEventListener('resize', layout); quality.onChange(layout);
+await view(nameOf(lobby.index)); await show(lobby.index, true); screens().catch((err) => console.warn('screens:', err)); requestAnimationFrame((t) => { last = t; frame(t); requestAnimationFrame(() => document.body.classList.add('hall-on')); });
+lobby.show = (i) => show(i); lobby.launch = go; lobby.point = (id) => { cardHover = id; if (id && here && !coming) view(nameOf(GAMES.findIndex((g) => g.id === id))).catch(() => {}); };
+// the other exhibits come over the network once this one stands, so walking up to them is quick
+setTimeout(async () => { for (const i of [-1, ...GAMES.keys()]) { const n = nameOf(i); if (views.has(n) || loading.has(n) || (tall && i < 0)) continue; for (const f of [...document.querySelectorAll('link[data-hall]')]) f.remove(); await Promise.all([...new Set(['near.webp', 'cover.webp', 'air.avif', ...Object.keys(book[n].pictures).map((k) => `${k}.avif`)])].map((f) => fetch(`${ROOT}${n}_${f}`, { priority: 'low' }).then((r) => r.blob()).catch(() => {}))); } }, 1500);
 
 // For automated tests.
-window.gallery = {
-  state: () => ({ portals: portals.map((p) => ({ id: p.game.id, ready: !!p.mini, rt: [p.rt.width, p.rt.height] })), tier: quality.tier, flying: !!flying }),
-  go: (id) => go(portals.find((p) => p.game.id === id)),
-  portals, renderer,
-};
+window.gallery = { state: () => ({ portals: GAMES.map((g) => ({ id: g.id, ready: !!here })), at: here ? (here.index < 0 ? 'hall' : GAMES[here.index].id) : null, moving: !!coming, leaving: !!leaving, tier: quality.tier, size: photo.size, views: [...views.keys()], wall: wall.to, lamps: here && { ...here.lamps } }), go, show: (i) => lobby.select(i), box: (id) => box(here, id), photo, hold: (t) => { time = t; }, Camera };

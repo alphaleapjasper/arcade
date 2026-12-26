@@ -1,46 +1,15 @@
-// Copies Charge's icons, sounds and fonts from charge-ios/ into public/ (the Godot project
-// stays the single source). Ogg Vorbis files are also turned into mp3 for browsers that can't
-// decode Ogg (older Safari). Skips files that are already up to date. Needs ffmpeg on PATH.
+// Copies the Fredoka font from charge-ios/ (the iPhone game keeps the one master copy) into
+// public/fonts/. Skips files that are already up to date.
 // Usage: node tools/prepare-assets.mjs   (run by `npm run dev` and `npm run build`)
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { join, dirname, basename } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, '..');
-const src = join(root, 'charge-ios');
-const out = join(root, 'public', 'charge');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const from = join(root, 'charge-ios', 'fonts'), to = join(root, 'public', 'fonts');
 
 const newer = (a, b) => !existsSync(b) || statSync(a).mtimeMs > statSync(b).mtimeMs;
-function copyDir(from, to, ext) {
-  mkdirSync(to, { recursive: true });
-  for (const f of readdirSync(from)) {
-    if (!ext.some((e) => f.endsWith(e))) continue;
-    if (newer(join(from, f), join(to, f))) cpSync(join(from, f), join(to, f));
-  }
-}
-function probe(file) {
-  return parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString());
-}
-
-copyDir(join(src, 'art', 'icons'), join(out, 'icons'), ['.png']);
-copyDir(join(src, 'fonts'), join(root, 'public', 'fonts'), ['.woff2', '.txt']);
-
-const manifest = { sfx: {}, music: {} };
-for (const [kind, dir] of [['sfx', join(src, 'audio')], ['music', join(src, 'audio', 'music')]]) {
-  const to = join(out, kind);
-  mkdirSync(to, { recursive: true });
-  for (const f of readdirSync(dir)) {
-    if (!f.endsWith('.ogg')) continue;
-    const name = basename(f, '.ogg');
-    const ogg = join(to, f), mp3 = join(to, name + '.mp3');
-    if (newer(join(dir, f), ogg)) cpSync(join(dir, f), ogg);
-    if (newer(ogg, mp3)) {
-      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', ogg, '-c:a', 'libmp3lame', '-b:a', kind === 'music' ? '160k' : '128k', mp3]);
-    }
-    manifest[kind][name] = Math.round(probe(ogg) * 10000) / 10000;
-  }
-}
-writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 1));
-console.log(`charge assets ready: ${Object.keys(manifest.sfx).length} sounds, ${Object.keys(manifest.music).length} music loops`);
+mkdirSync(to, { recursive: true });
+const fonts = readdirSync(from).filter((f) => /\.(woff2|txt)$/.test(f));
+for (const f of fonts) if (newer(join(from, f), join(to, f))) cpSync(join(from, f), join(to, f));
+console.log(`fonts ready: ${fonts.length} files`);

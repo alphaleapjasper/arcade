@@ -2,20 +2,12 @@
 // the old balance problem is back. node --test tests/balance.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { drive } from '../tools/exploits/racer-sim.mjs';
 import { playGuard } from '../tools/exploits/guard-sweep.mjs';
 import { playRound } from '../tools/exploits/fuse-sweep.mjs';
 import { LANES } from '../src/racer/course.js';
 import { MAPS } from '../src/guard/rules.js';
 import { Round, SPIRAL } from '../src/fuse/rules.js';
-import { TOPUP, offersTopup, streakHammer } from '../src/charge/economy.js';
-import { Save as Charge } from '../src/charge/save.js';
-
-const require = createRequire(import.meta.url);
-const Core = require('../charge-core/src/charge-core.js');
-const Bots = require('../charge-core/tools/bots.js');
-const { levels } = require('../charge-ios/data/levels.json');
 
 test('Skyline Rush: driving just off the middle of the outer lanes no longer multiplies the score', () => {
   // The autopilot's lane choices, but parked 0.9 m in from the outer lane centres, so every
@@ -29,56 +21,6 @@ test('Skyline Rush: driving just off the middle of the outer lanes no longer mul
   const ratio = (g / gd) / (a / ad);
   assert.ok(ratio < 2.5, `grazing scores ${ratio.toFixed(2)}x the autopilot per km`);
   assert.ok(near >= 60, `close passes still count as near misses for missions (${near})`);
-});
-
-test('Charge: the free top-up is one move, only when 3 or fewer pieces short', () => {
-  assert.equal(TOPUP, 1);
-  assert.ok(offersTopup(1, false) && offersTopup(3, false));
-  assert.ok(!offersTopup(4, false) && !offersTopup(2, true));
-});
-
-test('Charge: casual play with the free top-up stays near the levels\' tuned win rates', () => {
-  // The tuning bot, playing every 4th level; a loss takes the top-up when it is offered.
-  let base = 0, topped = 0, old = 0, games = 0;
-  for (const lv of levels.filter((l) => l.n % 4 === 1)) {
-    for (let i = 0; i < 4; i++) {
-      const seed = 8100 + lv.n * 10 + i;
-      const g = Core.create(Object.assign({}, lv), seed), rand = Bots.rng(seed * 7 + 3);
-      while (g.state === 'play') Bots.chargeMove(g, rand).play();
-      games++;
-      if (g.state === 'win') { base++; topped++; old++; continue; }
-      const lost = Core.clone(g);
-      if (offersTopup(Core.left(g), false)) {
-        g.moves += TOPUP; g.state = 'play';
-        while (g.state === 'play') Bots.chargeMove(g, rand).play();
-        if (g.state === 'win') topped++;
-      }
-      // the old rule: +3 on any loss
-      lost.moves += 3; lost.state = 'play';
-      const r2 = Bots.rng(seed * 7 + 3);
-      while (lost.state === 'play') Bots.chargeMove(lost, r2).play();
-      if (lost.state === 'win') old++;
-    }
-  }
-  const lift = (topped - base) / games, oldLift = (old - base) / games;
-  // +3 on every loss lifted the win rate by about 10 points; the levels are tuned without it.
-  assert.ok(lift < 0.065, `the top-up lifts wins by ${(100 * lift).toFixed(1)} points`);
-  assert.ok(oldLift > lift + 0.02, `the old top-up lifted ${(100 * oldLift).toFixed(1)}, the new ${(100 * lift).toFixed(1)}`);
-});
-
-test('Charge: replaying starred levels keeps the streak going but earns no hammers', () => {
-  assert.ok(streakHammer(3, 1) && !streakHammer(3, 0) && !streakHammer(4, 1));
-  Charge.reset();
-  Charge.recordWin(1, 10, 20);                       // level 1, 3 stars
-  const h = Charge.booster('hammer');
-  for (let i = 0; i < 9; i++) Charge.recordWin(1, 10, 20);
-  assert.equal(Charge.data.streak, 10, 'replays still count for the streak');
-  assert.equal(Charge.booster('hammer'), h, 'replaying a 3-star level gave hammers');
-  Charge.reset();
-  let gifts = 0;
-  for (let n = 1; n <= 9; n++) if (Charge.recordWin(n, 1, 20).gift) gifts++;
-  assert.equal(gifts, 3, 'new levels in a row still give a hammer every 3 wins');
-  Charge.reset();
 });
 
 test('Glowguard: the auto-player wins every map, Crossfire included', () => {

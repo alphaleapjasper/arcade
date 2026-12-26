@@ -3,7 +3,7 @@
 //   small tap targets (< 44 px), small text (< 12 px), controls or text under the notch / home
 //   bar or off screen, overlapping controls, sideways scrolling, console errors.
 // Usage (from the repo root, built site served): node tests/mobile.cjs [baseUrl] [outDir]
-// Env: PAGES=pulse,charge  PROFILES=iphone15,budget  STRICT=1 (exit 1 on any finding)
+// Env: PAGES=pulse,racer  PROFILES=iphone15,budget  STRICT=1 (exit 1 on any finding)
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -33,13 +33,6 @@ const PAGES = {
     play: { url: 'pulse/?song=starlight_run&diff=hard&autoplay', ready: () => window.pulse && window.pulse.state().screen === 'title', then: async (page) => {
       await page.tap('#start', { force: true });   // the Play button breathes, so it is never "stable"
       await page.waitForFunction(() => window.pulse.state().screen === 'play' && window.pulse.state().t > 2, null, { timeout: 60000 });
-    } },
-  },
-  charge: {
-    menu: { url: 'charge/', ready: () => typeof window.chargeState === 'function' && document.querySelector('#loader.done') },
-    play: { url: 'charge/', ready: () => typeof window.chargeState === 'function' && document.querySelector('#loader.done'), then: async (page) => {
-      await page.evaluate(() => window.chargeStart(12));
-      await page.waitForFunction(() => window.chargeState().screen === 'game' && !window.chargeState().modal, null, { timeout: 30000 }).catch(() => {});
     } },
   },
   racer: {
@@ -90,7 +83,7 @@ function audit(I) {
   // safe areas and off-screen, for fixed UI
   for (const [el, r] of [...controls, ...texts]) {
     if (!fixedish(el)) continue;
-    // items in a scrolling list (such as the Charge map) can be scrolled into view
+    // items in a scrolling list (such as the song list) can be scrolled into view
     let sc = el.parentElement, inScroll = false;
     for (; sc && sc !== document.body; sc = sc.parentElement) {
       const o = getComputedStyle(sc).overflowY;

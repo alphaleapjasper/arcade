@@ -66,9 +66,9 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(fetch(req).catch(async () => (await caches.match(req, { ignoreSearch: true })) || Response.error()));
 });
 
-// The files of one game, choosing .ogg or .mp3 where both exist (the page says which it plays).
+// The files of one game (src/pwa/needs.js), choosing .ogg or .mp3 where both exist (the page says which it plays).
 function gameFiles(game, ogg) {
-  const all = Object.keys(BUILD.files).filter((r) => r.startsWith(`${game}/`));
+  const all = BUILD.games[game] || Object.keys(BUILD.files).filter((r) => r.startsWith(`${game}/`));
   const set = new Set(all);
   return all.filter((r) => {
     const m = r.match(/^(.*)\.(ogg|mp3)$/);

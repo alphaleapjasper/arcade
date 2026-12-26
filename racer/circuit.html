@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>@view-transition { navigation: auto; }</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0a0b0d">
+  <meta name="description" content="Skyline Rush: race a GT car round the Skyline Ring against eleven rivals, in evening sun or rain. Free, in your browser.">
+  <title>Skyline Rush · Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d2f6b'/%3E%3Cpath d='M10 40 22 22h32L42 40z' fill='%23f1f0ec'/%3E%3Cpath d='M10 48 13 43h32l-3 5z' fill='%23e8551c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../src/circuit/circuit.css">
+</head>
+<body data-screen="loading">
+  <canvas id="stage" aria-label="Skyline Rush race view"></canvas>
+  <div id="loader"><h1>Skyline Rush</h1><p id="loadnote">Opening the circuit</p><div class="bar"><i id="loadbar"></i></div></div>
+
+  <main id="title">
+    <a class="back" href="../">Arcade</a>
+    <h1>Skyline<br>Rush</h1>
+    <p>Twelve GT cars, one circuit in the hills.</p>
+    <nav><button id="go-race" class="main" type="button">Race</button><button id="go-trial" type="button">Time trial</button><button id="go-options" type="button">Options</button></nav>
+    <p id="t-best"></p>
+  </main>
+
+  <section id="setup" aria-labelledby="s-title">
+    <header><button class="quiet" data-back type="button">Back</button><h2 id="s-title">Race</h2></header>
+    <div id="s-car"><button id="car-prev" type="button" aria-label="Previous car"></button><div><b id="car-n"></b><span id="car-name"></span></div><button id="car-next" type="button" aria-label="Next car"></button></div>
+    <div class="picks">
+      <fieldset id="p-mood"><legend>Conditions</legend></fieldset>
+      <fieldset id="p-level"><legend>Rivals</legend></fieldset>
+      <fieldset id="p-laps"><legend>Laps</legend></fieldset>
+      <fieldset id="p-start"><legend>Grid</legend></fieldset>
+      <button id="s-go" class="main" type="button">To the grid</button>
+    </div>
+  </section>
+
+  <div id="hud" aria-hidden="true">
+    <div id="place"><b id="h-place">1</b><span id="h-of">of 12</span><i></i><b id="h-lap">1</b><span id="h-laps">of 3 laps</span></div>
+    <ol id="tower"></ol>
+    <div id="times"><div><span>Lap</span><b id="h-now"></b></div><div><span>Last</span><b id="h-last"></b></div><div><span>Best</span><b id="h-best"></b></div><p id="h-delta"></p></div>
+    <div id="lights"><i></i><i></i><i></i><i></i><i></i></div>
+    <p id="call"></p><p id="note"></p>
+    <canvas id="map" width="360" height="300"></canvas>
+    <div id="dash"><canvas id="revs" width="640" height="320"></canvas><b id="h-gear">1</b><b id="h-kmh">0</b><span>km/h</span><em id="l-tc">TC</em><em id="l-abs">ABS</em></div>
+    <i id="near-l" class="near"></i><i id="near-r" class="near"></i>
+    <p id="how"></p>
+  </div>
+  <div id="touch"><button id="b-brake" type="button">Brake</button><button id="b-view" type="button">View</button></div>
+  <button id="pause" type="button" aria-label="Pause"><i></i><i></i></button>
+
+  <section id="paused" class="sheet"><h2>Paused</h2><button id="p-resume" class="main" type="button">Continue</button><div class="row"><button id="p-again" type="button">Restart</button><button id="p-quit" type="button">Leave</button></div>
+    <dl class="keys"><div><dt>Steer</dt><dd>Left, Right or A, D</dd></div><div><dt>Drive, brake</dt><dd>Up, Down or W, S</dd></div><div><dt>Change view</dt><dd>C</dd></div><div><dt>Look back</dt><dd>B</dd></div><div><dt>Handbrake</dt><dd>Space</dd></div><div><dt>Gears by hand</dt><dd>E up, Q down</dd></div><div><dt>Back on track</dt><dd>R</dd></div></dl></section>
+
+  <section id="options" class="sheet"><h2>Options</h2>
+    <label><span>Steering help</span><input id="o-steer" type="checkbox"></label><label><span>Automatic gears</span><input id="o-gears" type="checkbox"></label><label><span>Anti-lock brakes</span><input id="o-abs" type="checkbox"></label><label><span>Traction control</span><input id="o-tc" type="checkbox"></label><label><span>Racing line</span><input id="o-line" type="checkbox"></label><label><span>Steady camera</span><input id="o-calm" type="checkbox"></label><label><span>Sound</span><input id="o-sound" type="checkbox"></label>
+    <button id="o-done" class="main" type="button">Done</button><p class="fine">Car based on Car Concept by Eric Chadwick, Darmstadt Graphics Group, CC BY 4.0. Skies and scans from Poly Haven.</p></section>
+
+  <section id="over" class="sheet wide"><h2 id="r-title"></h2><p id="r-sub"></p><table><thead><tr><th>Pos</th><th>No.</th><th>Driver</th><th>Time</th><th>Best lap</th></tr></thead><tbody id="r-list"></tbody></table><div id="r-xp"></div><div class="row"><button id="r-again" class="main" type="button">Race again</button><button id="r-quit" type="button">Leave</button></div></section>
+  <script type="module" src="../src/circuit/main.js"></script>
+</body>
+</html>

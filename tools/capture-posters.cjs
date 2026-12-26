@@ -20,13 +20,13 @@ function convert(png, outFile, quality) {
   fs.unlinkSync(png);
 }
 
-const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !important; }
+const hideUi = `.h-ui, .h-shade, .h-tag, .poster, .fade, #loader { display: none !important; }
   body.gallery canvas.stage { opacity: 1 !important; transition: none !important; }`;
 
 (async () => {
   fs.mkdirSync(path.join(pub, 'gallery'), { recursive: true });
   fs.mkdirSync(path.join(pub, 'og'), { recursive: true });
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const mac = process.platform === 'darwin', browser = await chromium.launch(mac ? { channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const shoot = async (url, w, h, ready, file, { css = '', wait = 3500, setup } = {}) => {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     await page.goto(new URL(url, base).href);
@@ -43,23 +43,14 @@ const hideUi = `main, .labels, .sound, .poster, .fade, #loader { display: none !
   const hallReady = () => window.gallery && window.gallery.state().portals.every((p) => p.ready);
   if (want('poster')) {
     await shoot('?tier=2', 1600, 900, hallReady, path.join(pub, 'gallery', 'poster-wide.webp'), { css: hideUi });
-    await shoot('?tier=2', 900, 1600, hallReady, path.join(pub, 'gallery', 'poster-tall.webp'), { css: hideUi });
+    await shoot('?tier=2', 900, 1800, hallReady, path.join(pub, 'gallery', 'poster-tall.webp'), { css: hideUi });   // a tall window starts at the first exhibit
   }
   if (want('og')) {
-    // Link previews keep the page's own text (title, labels), as a visitor would see it.
-    await shoot('?tier=2', 1200, 630, hallReady, path.join(pub, 'og', 'gallery.jpg'), { css: '.sound { display: none !important; }' });
+    await shoot('?tier=2', 1200, 630, hallReady, path.join(pub, 'og', 'gallery.jpg'), { css: hideUi });          // the hall's own sign names it
   }
   if (only?.includes('og-live')) {
     await shoot('pulse/?tier=2&song=overdrive&diff=hard&autoplay&simclock=1', 1200, 630,
       () => window.pulse && window.pulse.state().screen === 'play' && window.pulse.state().t > 20, path.join(pub, 'og', 'pulse.jpg'), { wait: 300 });
-    await shoot('charge/?tier=2', 1200, 630, () => window.chargeState && window.chargeState().screen, path.join(pub, 'og', 'charge.jpg'), {
-      setup: async (page) => {
-        await page.evaluate(() => window.chargeStart(45));
-        await page.waitForFunction(() => window.chargeState().screen === 'game' && !window.chargeState().modal, null, { timeout: 30000 }).catch(() => {});
-        await page.waitForTimeout(6000);   // let the backdrop finish crossfading into the level's zone
-        await page.evaluate(() => { const { board } = window.chargeDebug(); const i = board.bestMove(); if (i >= 0) window.chargeTap(i); });
-      }, wait: 900,
-    });
     if (fs.existsSync(path.join(__dirname, '..', 'racer', 'index.html'))) {
       await shoot('racer/?tier=2&autopilot&seed=3', 1200, 630,
         () => window.racer && window.racer.state().state === 'play' && window.racer.state().dist > 400, path.join(pub, 'og', 'racer.jpg'), { wait: 200 });

@@ -1,14 +1,14 @@
 {
   "name": "Arcade: free 3D games",
   "short_name": "Arcade",
-  "description": "Free 3D games that play like an app: Pulse, Charge, Skyline Rush, Fuse and Glowguard. Works offline once installed.",
+  "description": "Free 3D games that play like an app: Pulse, Skyline Rush, Fuse and Glowguard. Works offline once installed.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#07041a",
-  "theme_color": "#07041a",
+  "background_color": "#0c0a09",
+  "theme_color": "#0c0a09",
   "categories": [
     "games",
     "entertainment"
@@ -38,17 +38,6 @@
       "name": "Pulse",
       "short_name": "Pulse",
       "url": "pulse/",
-      "icons": [
-        {
-          "src": "icons/icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Charge",
-      "short_name": "Charge",
-      "url": "charge/",
       "icons": [
         {
           "src": "icons/icon-192.png",

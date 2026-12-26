@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>@view-transition { navigation: auto; }</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#08070a">
+  <meta name="description" content="Pulse: five songs, four lanes, and a stadium that sings back. A rhythm game, free in your browser.">
+  <title>Pulse · Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2308070a'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23ff3df2' stroke-width='9'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../src/beat/beat.css">
+</head>
+<body data-screen="loading">
+  <canvas id="stage" aria-label="Pulse game view"></canvas>
+  <div id="loader"><h1>Pulse</h1><div class="bar"><i id="loadbar"></i></div><p>Setting up the stage</p></div>
+
+  <main id="title">
+    <a class="back" href="../">Arcade</a>
+    <h1>Pulse</h1>
+    <p>Five songs. Hit the rings as they land, and bring the whole stadium with you.</p>
+    <button id="start" class="main" type="button">Play</button>
+  </main>
+
+  <section id="select">
+    <header><button id="s-back" type="button">Back</button><button id="open-set" type="button">Settings</button></header>
+    <div class="foot">
+      <div class="pick"><h2 id="s-title"></h2><p id="s-meta"></p><p id="s-best"></p></div>
+      <div id="covers" role="radiogroup" aria-label="Song"></div>
+      <div class="go"><div id="levels" role="radiogroup" aria-label="Difficulty"></div><button id="s-play" class="main" type="button">Play</button></div>
+    </div>
+  </section>
+
+  <div id="wait"><p>Loading <span id="wait-name"></span></p></div>
+
+  <div id="hud">
+    <div id="through"></div>
+    <div id="tally"><b id="score">0</b><span id="acc"></span></div>
+    <button id="pause" type="button" aria-label="Pause"><i></i><i></i></button>
+    <div class="col left"><div id="life" class="meter"></div><span>Life</span></div>
+    <div class="col right"><div id="charge" class="meter"></div><span class="k">Space</span><span class="t">Drop</span></div>
+    <b id="combo"></b><p id="judge"><b id="j-word"></b><span id="j-when"></span></p><p id="says"></p><b id="count"></b>
+    <p id="how"><span class="k">D F J K play the four lanes. Hold for long notes. When the right column is full, press Space for the Drop.</span><span class="t">Tap a lane as its ring lands. Hold for long notes. When the right column is full, tap Drop.</span></p>
+    <button id="b-drop" type="button">Drop</button>
+  </div>
+
+  <section id="paused" class="sheet"><h2>Paused</h2><button id="p-resume" class="main" type="button">Continue</button><div class="row"><button id="p-again" type="button">Start over</button><button id="p-quit" type="button">Songs</button></div></section>
+
+  <section id="results" class="sheet"><div class="top"><img id="r-cover" alt=""><b id="r-grade"></b><div><p id="r-song"></p><h2 id="r-head"></h2></div></div><b id="r-total"></b><p id="r-sum"></p><dl id="r-list"></dl><div class="row"><button id="r-again" class="main" type="button">Play again</button><button id="r-songs" type="button">Songs</button></div></section>
+
+  <section id="settings" class="sheet"><h2>Settings</h2>
+    <label><span>Note speed</span><input id="i-speed" type="range" min="1" max="10" step="0.5"></label><label><span>Music</span><input id="i-music" type="range" min="0" max="1" step="0.05"></label><label><span>Effects</span><input id="i-sfx" type="range" min="0" max="1" step="0.05"></label>
+    <label><span>Hit sounds</span><input id="i-hits" type="checkbox"></label><label><span>Early and late marks</span><input id="i-el" type="checkbox"></label><label id="l-vib"><span>Vibration</span><input id="i-vib" type="checkbox"></label><label><span>Steady camera</span><input id="i-calm" type="checkbox"></label>
+    <label><span>Tap offset <em id="o-offset"></em></span><input id="i-offset" type="range" min="-150" max="150" step="1"></label>
+    <div class="row"><button id="c-go" type="button">Measure my offset</button><i id="c-lamp"></i></div><p id="c-text">Hits feel late with wireless headphones? Measure once and it stays fixed.</p>
+    <button id="close-set" class="main" type="button">Done</button></section>
+  <script type="module" src="../src/beat/main.js"></script>
+</body>
+</html>

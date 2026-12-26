@@ -16,7 +16,6 @@ globalThis.localStorage = {
 };
 
 const { load } = await import('../src/shared/store.js');
-const { Save: Charge } = await import('../src/charge/save.js');
 const { Save: Fuse } = await import('../src/fuse/save.js');
 const { Save: Racer } = await import('../src/racer/save.js');
 const { Save: Guard } = await import('../src/guard/save.js');
@@ -25,50 +24,6 @@ const { mergeBest } = await import('../src/pulse/best.js');
 
 const RUNS = +(process.env.RUNS || 300);
 const clone = (o) => structuredClone(o);
-
-test('Charge: every won level counts once, and a level\'s stars never go down', () => {
-  const level = fc.integer({ min: 1, max: 100 });
-  const event = fc.oneof(
-    fc.record({ kind: fc.constant('win'), n: level, moves: fc.integer({ min: 8, max: 40 }), extra: fc.boolean() }).chain((e) =>
-      fc.integer({ min: 0, max: e.moves + (e.extra ? 3 : 0) - 1 }).map((used) => ({ ...e, left: e.moves + (e.extra ? 3 : 0) - used }))),
-    fc.constant({ kind: 'loss' }),
-  );
-  fc.assert(fc.property(fc.array(event, { maxLength: 60 }), (events) => {
-    Charge.reset();
-    for (const e of events) {
-      const before = clone(Charge.data);
-      if (e.kind === 'loss') {
-        Charge.recordLoss();
-        assert.equal(Charge.data.streak, 0);
-        assert.deepEqual(Charge.data.stars, before.stars);
-        continue;
-      }
-      const res = Charge.recordWin(e.n, e.left, e.moves);
-      assert.ok(res.stars >= 1 && res.stars <= 3);
-      assert.equal(Charge.stars(e.n), Math.max(before.stars[e.n - 1] | 0, res.stars), 'the level keeps its best stars');
-      for (let i = 0; i < 100; i++) assert.ok((Charge.data.stars[i] | 0) >= (before.stars[i] | 0), `level ${i + 1} lost stars`);
-      assert.equal(Charge.data.streak, before.streak + 1, 'a win adds one to the streak');
-      // the chest only ever holds less than a full chest, and each star gained goes in once
-      const gained = (Charge.stars(e.n)) - (before.stars[e.n - 1] | 0);
-      assert.equal(Charge.data.chest + res.chests * 9, before.chest + gained);
-      assert.deepEqual(load('charge.save', {}), Charge.data, 'saved to the device');
-    }
-  }), { numRuns: RUNS });
-});
-
-test('Charge: the furthest level you can start never goes backwards', () => {
-  fc.assert(fc.property(fc.array(fc.record({ n: fc.integer({ min: 1, max: 100 }), left: fc.integer({ min: 0, max: 20 }) }), { maxLength: 80 }), (wins) => {
-    Charge.reset();
-    let open = Charge.unlocked();
-    for (const w of wins) {
-      // you can only win a level that's open
-      const n = Math.min(w.n, Charge.unlocked());
-      Charge.recordWin(n, w.left, 20);
-      assert.ok(Charge.unlocked() >= open);
-      open = Charge.unlocked();
-    }
-  }), { numRuns: RUNS });
-});
 
 test('Fuse: every finished match counts once, and records never go down', () => {
   const match = fc.record({

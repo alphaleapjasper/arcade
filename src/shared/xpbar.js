@@ -6,7 +6,7 @@ import { audio } from './audio.js';
 import { avatarSrc } from './rewards.js';
 
 // game pages sit one folder below the gallery
-const base = () => (/\/(pulse|charge|racer|fuse|guard|lab)\/[^/]*$/.test(location.pathname) ? '../' : '');
+const base = () => (/\/(pulse|racer|fuse|guard|lab)\/[^/]*$/.test(location.pathname) ? '../' : '');
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

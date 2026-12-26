@@ -1,0 +1,186 @@
+{
+  "note": "CC0 source assets. polyhaven.com (textures, models, hdris), blender.org human base meshes, Quaternius Universal Animation Library 1 and 2 via opengameart.org.",
+  "polyhaven": {
+    "textures": {
+      "forest_ground_04": "2k",
+      "brown_mud_leaves_01": "2k",
+      "forest_leaves_04": "2k",
+      "lichen_rock": "2k",
+      "weathered_brown_planks": "2k",
+      "green_metal_rust": "2k",
+      "rusty_metal_02": "2k",
+      "rust_coarse_01": "2k",
+      "metal_plate": "2k",
+      "brown_leather": "2k",
+      "rough_linen": "2k",
+      "curly_teddy_natural": "2k",
+      "concrete_floor_02": "2k",
+      "rock_boulder_dry": "2k",
+      "concrete_moss": "2k",
+      "aerial_rocks_02": "2k",
+      "forrest_ground_01": "2k",
+      "leafy_grass": "2k",
+      "coast_sand_01": "2k",
+      "sandy_gravel_02": "2k",
+      "asphalt_02": "2k",
+      "asphalt_04": "2k",
+      "concrete_panels": "2k",
+      "concrete_wall_008": "2k",
+      "asphalt_track": "2k",
+      "asphalt_pit_lane": "2k",
+      "gravel_floor_02": "2k",
+      "leaves_forest_ground": "2k",
+      "concrete_wall_006": "2k",
+      "aerial_grass_rock": "2k",
+      "sparse_grass": "2k",
+      "wood_table_worn": "2k",
+      "floor_tiles_06": "2k",
+      "large_floor_tiles_02": "2k",
+      "poly_wool_herringbone": "2k",
+      "plywood": "2k"
+    },
+    "models": {
+      "rock_moss_set_01": "2k",
+      "rock_moss_set_02": "2k",
+      "namaqualand_cliff_02": "2k",
+      "coastal_cliff_04": "2k",
+      "fern_02": "2k",
+      "shrub_04": "1k",
+      "weed_plant_02": "1k",
+      "dead_tree_trunk_02": "2k",
+      "tree_stump_01": "2k",
+      "pine_roots": "2k",
+      "dry_branches_medium_01": "1k",
+      "island_tree_02": "2k",
+      "fir_sapling_medium": "2k",
+      "grass_medium_02": "1k",
+      "dandelion_01": "2k",
+      "celandine_01": "1k",
+      "flower_empodium": "1k",
+      "flower_gazania": "2k",
+      "flower_heliophila": "1k",
+      "leipoldtia_schultzei": "2k",
+      "periwinkle_plant": "1k",
+      "shrub_sorrel_01": "1k",
+      "planter_pot_clay": "1k",
+      "planter_box_01": "2k",
+      "watering_can_metal_01": "1k",
+      "wooden_bucket_01": "2k",
+      "rusted_spade_01": "1k",
+      "namaqualand_stones_01": "1k",
+      "potted_plant_01": "1k",
+      "concrete_road_barrier": "2k",
+      "exterior_aircon_unit": "1k",
+      "fir_tree_01": "1k",
+      "pine_tree_01": "1k",
+      "tree_small_02": "1k",
+      "jacaranda_tree": "1k",
+      "searsia_lucida": "1k",
+      "bench_vice_01": "1k",
+      "metal_toolbox": "1k",
+      "cross_pein_hammer": "1k",
+      "screwdrivers_02": "1k",
+      "adjustable_wrench": "1k",
+      "measuring_tape_01": "1k",
+      "spray_paint_bottles": "1k",
+      "small_oil_can_01": "1k",
+      "desk_lamp_arm_01": "1k",
+      "pliers": "1k",
+      "garden_gnome": "1k",
+      "potted_plant_04": "1k",
+      "garden_gloves_01": "1k",
+      "football": "1k",
+      "baseball_01": "1k",
+      "wicker_basket_01": "1k",
+      "pot_enamel_01": "1k",
+      "brass_pan_01": "1k",
+      "jug_01": "1k",
+      "wooden_cutting_board": "1k",
+      "croissant": "1k",
+      "food_apple_01": "1k",
+      "lemon": "1k",
+      "wine_bottles_01": "1k",
+      "tea_set_01": "1k",
+      "boombox": "1k",
+      "book_encyclopedia_set_01": "1k",
+      "rubber_duck_toy": "1k",
+      "throw_pillows_01": "1k",
+      "gamepad": "1k",
+      "chess_set": "1k"
+    },
+    "hdris": {
+      "belfast_sunset_puresky": "1k",
+      "rosendal_park_sunset": "1k",
+      "qwantani_dusk_2_puresky": "1k",
+      "evening_road_01_puresky": "2k",
+      "overcast_soil_puresky": "2k",
+      "kloofendal_48d_partly_cloudy_puresky": "2k",
+      "carpentry_shop_02": "4k",
+      "garden_nook": "4k",
+      "brown_photostudio_02": "4k",
+      "glasshouse_interior": "4k"
+    }
+  },
+  "direct": [
+    {
+      "url": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip",
+      "out": "human/human-base-meshes.zip"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip",
+      "out": "anim/ual1.zip"
+    },
+    {
+      "url": "https://opengameart.org/sites/default/files/universal_animation_library_2standard.zip",
+      "out": "anim/ual2.zip"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb",
+      "out": "car/CarConcept.glb"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/evening_road_01_puresky_4k.hdr",
+      "out": "hdris/evening_road_01_puresky/evening_road_01_puresky_4k.hdr"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/overcast_soil_puresky_4k.hdr",
+      "out": "hdris/overcast_soil_puresky/overcast_soil_puresky_4k.hdr"
+    },
+    {
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+      "out": "hdris/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/racingsansone/RacingSansOne-Regular.ttf",
+      "out": "fonts/RacingSansOne-Regular.ttf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sairaextracondensed/SairaExtraCondensed-Black.ttf",
+      "out": "fonts/SairaExtraCondensed-Black.ttf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-BoldItalic.ttf",
+      "out": "fonts/BarlowCondensed-BoldItalic.ttf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Black.ttf",
+      "out": "fonts/BarlowCondensed-Black.ttf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/archivoblack/ArchivoBlack-Regular.ttf",
+      "out": "fonts/ArchivoBlack-Regular.ttf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/audiowide/Audiowide-Regular.ttf",
+      "out": "fonts/Audiowide-Regular.ttf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/kronaone/KronaOne-Regular.ttf",
+      "out": "fonts/KronaOne-Regular.ttf"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/russoone/RussoOne-Regular.ttf",
+      "out": "fonts/RussoOne-Regular.ttf"
+    }
+  ]
+}

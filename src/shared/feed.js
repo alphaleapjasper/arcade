@@ -1,4 +1,4 @@
-// Online play for the "feed" games (Skyline Rush, Pulse, Charge): everyone plays their own copy
+// Online play for the "feed" games (Skyline Rush, Pulse): everyone plays their own copy
 // from the same seed, starting at the same moment; progress is relayed so you see your rivals live,
 // and when everyone is done the results are ranked on a shared versus card.
 //

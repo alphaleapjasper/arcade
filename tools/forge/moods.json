@@ -1,0 +1,5 @@
+{
+  "evening": { "sky": "evening_road_01_puresky", "skySunAz": 214.5, "sunAz": 193, "sunEl": 13.5, "sun": [1.0, 0.66, 0.36], "sunPower": 9.0, "skyPower": 1.0 },
+  "rain": { "sky": "overcast_soil_puresky", "skySunAz": 168, "sunAz": 193, "sunEl": 40, "sun": [1, 1, 1], "sunPower": 0, "skyPower": 1.0 },
+  "day": { "sky": "kloofendal_48d_partly_cloudy_puresky", "skySunAz": 214.1, "sunAz": 238, "sunEl": 46, "sun": [1.0, 0.93, 0.82], "sunPower": 11.5, "skyPower": 1.0 }
+}

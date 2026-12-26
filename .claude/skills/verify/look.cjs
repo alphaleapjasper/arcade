@@ -21,7 +21,6 @@ const STATE = `(() => {
   if (window.racer) return s(() => window.racer.state());
   if (window.fuse) return s(() => window.fuse.state());
   if (window.guard) return s(() => window.guard.state());
-  if (typeof window.chargeState === 'function') return s(() => window.chargeState());
   if (window.gallery) return s(() => window.gallery.state());
   if (window.lobby) return { lobby: true };
   return null;

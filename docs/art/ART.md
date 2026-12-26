@@ -29,7 +29,8 @@ Each game has its own look. Only the shell (gallery, menus, Today sheet, profile
 | Asset | Size | Files | Loaded |
 |---|---|---|---|
 | Key art | 720×1280 | `public/<game>/art/key.webp` | game loading screen; saved offline with the game |
-| Card art | 360×640 | `public/gallery/key/<game>.webp` | desktop gallery cards (in the app shell) |
+| Hall cards | 800×500 | `public/gallery/cards/<game>.webp` | shots from the rebuilt games, not illustrations |
+| Hall screen | 1376×600 | `public/gallery/screen/<game>.webp` | the same, for the big screen in the hall |
 | Share image | 1200×630 | `public/og/<game>.jpg` | link previews |
 | Fuse portraits | 256² | `public/fuse/art/<bot>-{win,lose}.webp` | |
 | Gloom cards | 192² | `public/guard/art/enemy-<type>.webp` | |
@@ -58,16 +59,6 @@ Each game has its own look. Only the shell (gallery, menus, Today sheet, profile
   - sunset orange #ff8a3d.
 - **Look:** a low chase camera, a hover car with no real brand, light trails, a big low sun.
 - **Avoid:** recognisable car silhouettes; readable billboards.
-
-### Charge: candy jewels on a painted sky
-- **Jewels:** ruby hearts, sapphire drops, emerald leaves, amethyst stars and topaz triangles, matching the game's pieces.
-- **Look:** glossy with strong rim light; a chain of light arcs carries the "charge".
-- **Skies follow the five worlds:**
-  - Dusk (#140c38 → #6b2a6e, with a #ff8a5c band);
-  - Aurora;
-  - Deep Sea;
-  - Ember;
-  - Cosmos.
 
 ### Fuse: Saturday-morning toy robots
 - **Cast (Fuselings):**

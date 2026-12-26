@@ -38,7 +38,6 @@
       "references": [],
       "files": [
         "public/pulse/art/key.webp",
-        "public/gallery/key/pulse.webp",
         "public/og/pulse.jpg"
       ],
       "status": "approved",
@@ -54,27 +53,10 @@
       "references": [],
       "files": [
         "public/racer/art/key.webp",
-        "public/gallery/key/racer.webp",
         "public/og/racer.jpg"
       ],
       "status": "approved",
       "prompt": "Vertical key art for an original mobile endless racer called Skyline Rush, used behind the title on a phone. Scene: a sleek low hover sports car with a magenta and violet body, cyan underglow and twin hot-pink tail lights, banking hard through a curve on an elevated neon highway at dusk, seen from a low chase camera behind and slightly to the side. The highway glows with cyan lane lines and floats above a retro-futurist city of tall dark towers with glowing billboards (billboards show only abstract shapes and stripes). A giant striped orange-pink sun sits low on the horizon, purple haze, speed lines and light trails. Palette: violet night (#1a0638), magenta (#ff3df2), cyan (#29e7ff), sunset orange (#ff8a3d). Composition: the car and sun in the upper 60 percent; the bottom 35 percent is calmer dark road for title and buttons. Rendering: airbrushed 80s racing poster look combined with a polished 3D render, glossy chrome reflections, motion blur. No text, no letters, no logos, no real car brand."
-    },
-    {
-      "id": "key-charge",
-      "game": "charge",
-      "use": "Key art",
-      "raw": "tools/art/.raw/key-charge.png",
-      "generation_id": "HhW9jvSvydmnQRluS7F6",
-      "kind": "generate",
-      "references": [],
-      "files": [
-        "public/charge/art/key.webp",
-        "public/gallery/key/charge.webp",
-        "public/og/charge.jpg"
-      ],
-      "status": "approved",
-      "prompt": "Vertical key art for an original mobile puzzle game called Charge, used behind the title on a phone. Scene: a floating glass game board tilted toward the viewer holding glossy faceted jewels: ruby hearts, sapphire drops, emerald leaves, amethyst stars and topaz triangles. In the centre one jewel is bursting with energy, and a chain reaction of light arcs jumps from jewel to jewel, each charged jewel glowing brighter, sparks and small glowing dots orbiting them. Behind, a painted dusk sky in deep indigo fading to violet and a warm orange horizon band (#140c38 to #6b2a6e, band #ff8a5c), soft clouds and a few stars. Composition: the board and burst in the upper 60 percent; the bottom 35 percent is calm sky gradient for title and buttons. Rendering: polished stylised 3D render, candy-glossy gem materials with strong caustics and rim light. No text, no letters, no logos."
     },
     {
       "id": "key-guard",
@@ -86,7 +68,6 @@
       "references": [],
       "files": [
         "public/guard/art/key.webp",
-        "public/gallery/key/guard.webp",
         "public/og/guard.jpg"
       ],
       "status": "approved",
@@ -104,7 +85,6 @@
       ],
       "files": [
         "public/fuse/art/key.webp",
-        "public/gallery/key/fuse.webp",
         "public/og/fuse.jpg"
       ],
       "status": "approved",

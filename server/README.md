@@ -34,7 +34,7 @@ host, so the Node tests (`tests/online-server.test.js`, fake clock) and the brow
   client. The room never waits for a slow player; a tab that falls behind replays what it missed (a
   rejoin gets the round's whole input log). Clients send a state hash every second; a mismatch is
   reported as `desync` (the test checks there are none).
-- **Feed** (Skyline Rush, Pulse, Charge): same seed and start time for everyone; `{t:'p'}` progress is
+- **Feed** (Skyline Rush, Pulse; also Charge, which has left the web Arcade): same seed and start time for everyone; `{t:'p'}` progress is
   relayed to the others, `{t:'res'}` results end the match.
 
 Messages: client → room `ping, in, h, end, p, res, emo, start, again, leave`; room → client
