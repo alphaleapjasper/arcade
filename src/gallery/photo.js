@@ -5,10 +5,11 @@
 export const ROOT = 'realm/hall/';
 /** What each view is made of, in order: 'c' is a coloured picture, 'm' three grey ones in red, green and blue. */
 export const PICTURES = {
-  wide: [['hall', 'c'], ['race', 'c'], ['sun', 'c'], ['key', 'c'], ['fire', 'm'], ['led', 'm']],
+  wide: [['hall', 'c'], ['paint', 'c'], ['race', 'c'], ['sun', 'c'], ['key', 'c'], ['fire', 'm'], ['led', 'm']],
   race: [['rest', 'c'], ['bar0', 'c'], ['bar1', 'c'], ['bar2', 'c'], ['led', 'm']],
   guard: [['rest', 'c'], ['sun', 'c'], ['fire', 'c'], ['led', 'm']],
   fuse: [['rest', 'c'], ['key', 'c'], ['fire', 'm'], ['led', 'm']],
+  paintball: [['rest', 'c'], ['paint', 'c'], ['led', 'm']],
   pulse: [['rest', 'c'], ['fire', 'm'], ['led', 'm']],
 };
 const BEAMS = 14, DUST = 320, SPARKS = 64;
@@ -71,7 +72,13 @@ vec3 screen(vec2 s) {
 void main() {
   vec2 t = crop.xy + uv * crop.zw, sb = seek(t, false), sf = seek(t, true);
   vec4 cb = texture(COVER, sb); float wf = mix(range.z, range.w, texture(NEAR, clamp(sf, 0.0, 1.0)).g);
-  float a = texture(COVER, sf).r * step(abs(sf.x - 0.5), 0.5) * step(abs(sf.y - 0.5), 0.5), here = smoothstep(0.26, 0.46, 1.0 - move.z * wf) * (1.0 - smoothstep(0.06, 0.20, move.z * (wf - goal))); a *= here;      // gone: what the camera has walked past, or what stands between it and where it is going
+  // Only a walk between the door and a stand has a depth target.
+  // Idle camera sway can also move backwards, with the exhibit still in front.
+  float here = 1.0;
+  if (frame > 0.5) {
+    here = smoothstep(0.26, 0.46, 1.0 - move.z * wf) * (1.0 - smoothstep(0.06, 0.20, move.z * (wf - goal)));
+  }
+  float a = texture(COVER, sf).r * step(abs(sf.x - 0.5), 0.5) * step(abs(sf.y - 0.5), 0.5) * here;
   vec3 c = lit(sb, 0.0); if (cb.g > 0.01) c = mix(c, screen(sb) * gain, smoothstep(0.02, 0.98, cb.g));
   c = c * (1.0 - a) + lit(sf, 1.0) * smoothstep(0.0, 0.03, a) * here;
   float far = 1.0 / (a > 0.5 ? wf : mix(range.x, range.y, texture(NEAR, sb).r));

@@ -2,6 +2,10 @@
 
 Everything in the Arcade is original to this repository, except what is listed here.
 
+## Chromafront sound effects
+
+Sound effects by [ElevenLabs](https://elevenlabs.io/sound-effects). The files in `public/paintball/sfx/` combine edited public library effects with original sound design. See the [audio credits and individual sources](docs/gdd/paintball-audio.md).
+
 ## Pulse music
 
 Five instrumentals made for Pulse with ElevenLabs Music (ElevenLabs Creative flow `lVAswKpUWNyc8V01TWxi`), one take each, trimmed and saved as `public/pulse/songs/<id>.mp3`. Charts were then made from the audio by `tools/beatmap/make_charts.py`.

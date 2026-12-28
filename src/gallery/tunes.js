@@ -5,7 +5,7 @@ import { LOOP as FUSE } from '../fuse/sound.js';
 import { LOOP as GUARD } from '../guard/sound.js';
 
 export const SONG = { id: 'neon_drive', bpm: 99.997, theme: ['#ff3df2', '#29e7ff'] };
-const LOOPS = { racer: ['racer/music/skyline.mp3', RACER, 0.30], fuse: ['fuse/music/fuse.mp3', FUSE, 0.32], guard: ['guard/music/guard.mp3', GUARD, 0.30] };
+const LOOPS = { paintball: ['paintball/sfx/hall.mp3', { start: 0, end: 17 }, 0.21], racer: ['racer/music/skyline.mp3', RACER, 0.30], fuse: ['fuse/music/fuse.mp3', FUSE, 0.32], guard: ['guard/music/guard.mp3', GUARD, 0.30] };
 
 export class Tunes {
   constructor() { this.player = new MusicPlayer(audio, 0.9); this.on = null; this.song = null; this.levels = new Float32Array(64); }

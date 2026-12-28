@@ -43,5 +43,13 @@ export function progress(id) {
       rows: [['Maps won', `${Object.values(d.stars || {}).filter((x) => x | 0).length} of 4`], ['Games won', n(d.won)]],
     };
   }
+  if (id === 'paintball') {
+    const d = load('paintball', { matches: 0, wins: 0, kills: 0, captures: 0, bestScore: 0 });
+    return {
+      best: d.bestScore ? `Best ${n(d.bestScore)}` : (d.wins ? `${n(d.wins)} win${d.wins === 1 ? '' : 's'}` : ''),
+      stars: null,
+      rows: [['Matches won', `${n(d.wins)} of ${n(d.matches)}`], ['Tags scored', n(d.kills)], ['Flags captured', n(d.captures)]],
+    };
+  }
   return { best: '', stars: null, rows: [] };
 }

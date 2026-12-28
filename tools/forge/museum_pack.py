@@ -20,7 +20,7 @@ BARS = ('bar0', 'bar1', 'bar2')
 # view -> picture -> what goes in it. A dict is one coloured picture, a tuple of names three grey ones.
 PICTURES: dict[str, dict[str, Mix | tuple[Mix, Mix, Mix]]] = {
     'wide': {
-        'hall': {'hall': 1.0}, 'race': {'race': 1.0, 'lamps': 1.0, **{b: 1.0 for b in BARS}}, 'sun': {'sun': 1.0}, 'key': {'key': 1.0},
+        'hall': {'hall': 1.0}, 'paint': {'paint': 1.0}, 'race': {'race': 1.0, 'lamps': 1.0, **{b: 1.0 for b in BARS}}, 'sun': {'sun': 1.0}, 'key': {'key': 1.0},
         'fire': ({'fire': 1.0}, {'spark': 1.0}, {'edge': 1.0, 'beam': 1.0}), 'led': ({'led0': 1.0}, {'led1': 1.0}, {'led2': 1.0}),
     },
     'race': {
@@ -34,9 +34,13 @@ PICTURES: dict[str, dict[str, Mix | tuple[Mix, Mix, Mix]]] = {
         'rest': {'hall': .85, 'sun': .8, 'race': .6, 'fire': 1.6, **{b: .6 for b in BARS}, 'edge': SCREEN_BLUE}, 'key': {'key': 1.0}, 'fire': ({'spark': 1.0}, {'beam': 1.0}, {'edge': 1.0}),
         'led': ({'led0': 1.0}, {'led1': 1.0}, {'led2': 1.0}),
     },
+    'paintball': {
+        'rest': {'hall': .75, 'sun': .6, 'key': .25, 'race': .45, 'fire': 1.4, **{b: .4 for b in BARS}, 'edge': SCREEN_BLUE},
+        'paint': {'paint': 1.0}, 'led': ({'led0': 1.0}, {'led1': 1.0}, {'led2': 1.0}),
+    },
     'pulse': {'rest': {'hall': 1.0, 'sun': .5, 'key': .5, 'race': .3, 'fire': .8}, 'fire': ({'edge': 1.0}, {'beam': 1.0}, {'sun': 1.0}), 'led': ({'led0': 1.0}, {'led1': 1.0}, {'led2': 1.0})},
 }
-HALF = {('wide', 'fire'), ('wide', 'led'), ('race', 'led'), ('guard', 'led'), ('fuse', 'led'), ('fuse', 'fire')}
+HALF = {('paintball', 'led'), ('wide', 'fire'), ('wide', 'led'), ('race', 'led'), ('guard', 'led'), ('fuse', 'led'), ('fuse', 'fire')}
 GREY = np.array([.2126, .7152, .0722], np.float32)
 
 

@@ -2,7 +2,7 @@
 look:  one quick picture with every light on, for judging.     -- look <view> <out.png> [width] [samples] [group,group]
 plate: what the page needs, every light group on its own.       -- plate <view> <behind|front> [scale] [samples]
 matte: where the big screen shows. haze: light in the air.     -- matte <view> ; -- haze <view>
-Views: wide, race, guard, fuse, pulse, and each again as <view>_tall for phones."""
+Views: wide, race, guard, fuse, pulse, paintball, and each again as <view>_tall for phones."""
 import math
 import os
 import sys
@@ -17,6 +17,8 @@ Point = tuple[float, float, float]
 # where the camera stands, what it looks at, how wide it sees (degrees across for wide pictures, up for tall ones), what is sharp, f-number
 VIEWS: dict[str, tuple[Point, Point, float, float, float]] = {
     'wide': ((.2, -7.6, 1.72), (.2, 30, 6.1), 70, 18, 5.6),
+    'paintball': ((-.52, -.78, 1.48), (-3.25, 6.65, 1.76), 57, 6.55, 2.8),
+    'paintball_tall': ((-.45, -1.88, 1.45), (-1.78, 6.65, .12), 60, 7.6, 2.8),
     'race': ((4.3, 1.1, 1.05), (4.85, 9.0, 1.0), 58, 6.2, 2.8),
     'guard': ((-4.6, 5.9, 1.35), (-8.1, 15.8, 3.5), 62, 9.2, 2.8),
     'fuse': ((1.0, 13.2, 1.5), (5.0, 25.9, 3.5), 60, 12.6, 2.8),
@@ -85,10 +87,10 @@ def look(view: str, out: str, width: str = '960', samples: str = '48', groups: s
     bpy.ops.render.render(write_still=True)
 
 
-GROUPS = ('hall', 'race', 'lamps', 'bar0', 'bar1', 'bar2', 'sun', 'fire', 'key', 'spark', 'led0', 'led1', 'led2', 'edge', 'beam')
+GROUPS = ('paint', 'hall', 'race', 'lamps', 'bar0', 'bar1', 'bar2', 'sun', 'fire', 'key', 'spark', 'led0', 'led1', 'led2', 'edge', 'beam')
 # what stands in front in each view; everything else is the background
 FRONT: dict[str, tuple[str, ...]] = {
-    'wide': ('race', 'rig', 'guard', 'fuse', 'folk'), 'race': ('race', 'rig'), 'guard': ('guard', 'folk'), 'fuse': ('fuse', 'folk'), 'pulse': ('runway', 'fans', 'folk'),
+    'paintball': ('paintball',), 'wide': ('paintball', 'race', 'rig', 'guard', 'fuse', 'folk'), 'race': ('race', 'rig'), 'guard': ('guard', 'folk'), 'fuse': ('fuse', 'folk'), 'pulse': ('runway', 'fans', 'folk'),
 }
 
 

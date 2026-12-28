@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>@view-transition { navigation: auto; }</style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#181210">
+  <meta name="description" content="Play first-person paintball in a sunlit foundry. Join a 6v6 squad, capture flags, or explore the arena in free roam.">
+  <link rel="preload" href="/paintball/art/deploy.webp" as="image">
+  <link rel="preload" href="/paintball/type/Anton.ttf" as="font" type="font/ttf" crossorigin>
+  <style>
+    @font-face{font-family:Anton; src:url('/paintball/type/Anton.ttf');font-display:swap}
+    @font-face{font-family:Barlow; src:url('/paintball/type/BarlowCondensed-Bold.ttf');font-weight:700;font-display:swap}
+    html{background:#080e11}
+    body{margin:0}
+    .hidden{display:none!important}
+  </style>
+  <title>Chromafront · Arcade</title>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Arcade">
+  <link rel="canonical" href="https://alphaleapjasper.github.io/arcade/paintball/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Arcade">
+  <meta property="og:title" content="Chromafront · Arcade">
+  <meta property="og:description" content="First-person tactical paintball in Foundry Yard. Choose a marker and join a 6v6 match or practice in free roam. Free, in your browser.">
+  <meta property="og:url" content="https://alphaleapjasper.github.io/arcade/paintball/">
+  <meta property="og:image" content="https://alphaleapjasper.github.io/arcade/og/paintball.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Chromafront · Arcade">
+  <meta name="twitter:description" content="Play first-person paintball in a sunlit foundry. Choose Conquest, Elimination or Free roam.">
+  <meta name="twitter:image" content="https://alphaleapjasper.github.io/arcade/og/paintball.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23181210'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%2319d3ff'/%3E%3Ccircle cx='44' cy='21' r='9' fill='%23ff4d2e'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23181210'/%3E%3C/svg%3E">
+</head>
+<body class="paintball">
+  <canvas class="stage" id="stage" aria-label="Chromafront 3D battlefield"></canvas>
+  <canvas class="visor" id="visor" aria-hidden="true"></canvas>
+
+  <div id="art" class="key-art" aria-hidden="true"><div class="photo" style="background-image:url(/paintball/art/deploy.webp)"></div><div class="air"></div></div>
+  <section class="front" id="title" aria-label="Main menu">
+    <header class="menu-line">
+      <a href="../" aria-label="Back to the Arcade" id="back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m8-8-8 8 8 8"/></svg> Arcade
+      </a>
+      <div class="tools">
+        <button id="mute" aria-label="Mute sound" title="Sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/>
+            <path class="audible" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>
+            <path class="silent" d="m16 9 6 6m0-6-6 6"/></svg>
+        </button>
+        <button aria-label="Settings" title="Settings" id="open-settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="m10 2-.6 2.2-2.7 1.6-2.2-.6-2 3.5 1.6 1.7v3.2l-1.6 1.7 2 3.5 2.2-.6 2.7 1.6L10 22h4l.6-2.2 2.7-1.6 2.2.6 2-3.5-1.6-1.7v-3.2l1.6-1.7-2-3.5-2.2.6-2.7-1.6L14 2z"/></svg>
+        </button>
+        <button aria-label="Full screen" title="Full screen" id="fullscreen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="identity">
+      <div class="eyebrow"><i></i> Tactical paintball</div>
+      <h1 aria-label="Chromafront"><span>CHROMA</span><span>FRONT<i aria-hidden="true"></i></span></h1>
+      <div class="deploy-actions">
+        <button class="deploy" id="start">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18l15-9z" fill="currentColor"/></svg>
+          Deploy <kbd>Enter <span>↵</span></kbd>
+        </button>
+        <button class="secondary" id="open-setup">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18M7 11v3m10-3v3"/></svg>
+          Loadout &amp; mode <i data-icon="next"></i>
+        </button>
+      </div>
+    </div>
+    <footer class="menu-line">
+      <div class="field-info">
+        <img src="/paintball/art/key.webp" alt="">
+        <div><b>Foundry Yard</b><span id="match-info">Conquest · 6v6 · Veteran</span></div>
+      </div>
+      <button class="guide-btn" id="open-controls">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="1.5"/><path d="M5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1M8 15.3h8"/></svg>
+        Controls
+      </button>
+    </footer>
+  </section>
+
+  <section class="front setup hidden" id="setup">
+    <header class="menu-line">
+      <button id="return-title" class="guide-btn" data-icon="back">Main menu</button>
+      <span id="record"></span>
+    </header>
+    <div class="editor">
+      <div class="eyebrow"><i></i> Foundry Yard</div>
+      <h2>Loadout &amp; mode</h2>
+      <p>Game mode</p>
+      <div class="chips" id="modes" role="radiogroup" aria-label="Game mode"></div>
+      <div class="hint" id="mission"></div>
+      <p>Primary marker</p>
+      <div class="chips" id="weapons" role="radiogroup" aria-label="Primary paintball marker"></div>
+      <div class="hint" id="marker-data"></div>
+      <div id="bots">
+        <p>Bot difficulty</p>
+        <div class="chips" id="diffs" role="radiogroup" aria-label="Bot difficulty"></div>
+      </div>
+      <button class="deploy" id="play" data-icon="play">Deploy</button>
+    </div>
+  </section>
+  <section id="controls" class="screen hidden" role="dialog" aria-label="Controls">
+    <div class="panel">
+      <h2>Controls</h2>
+      <div class="bindings">
+        <p>Move <kbd>W A S D</kbd></p><p>Look <kbd>Mouse</kbd></p>
+        <p>Fire <kbd>Left click</kbd></p>
+        <p>Aim down sights <kbd>Right click</kbd></p><p>Change marker <kbd>1 2 3</kbd></p>
+        <p>Sprint <kbd>Shift</kbd></p><p>Jump <kbd>Space</kbd></p>
+        <p>Crouch / slide <kbd>C</kbd></p><p>Reload <kbd>R</kbd></p>
+        <p>Paint grenade <kbd>Q</kbd></p><p>Flashlight <kbd>F</kbd></p>
+        <p>Bounced light <kbd>G</kbd></p><p>Show / hide HUD <kbd>H</kbd></p>
+        <p>Scoreboard <kbd>Tab</kbd></p><p>Pause <kbd>Esc</kbd></p>
+      </div>
+      <div class="touch-guide">Use the left stick to move and drag on the right to aim. Push the stick fully forward to sprint. Tap Slide while sprinting, ADS to aim, and Pod to reload.</div>
+      <button class="deploy" id="close-controls" data-icon="check">Done</button>
+    </div>
+  </section>
+  <div id="loader" class="preparing hidden" role="status">
+    <b id="loading-text">Preparing Foundry Yard</b><div><i id="loadbar"></i></div>
+    <button class="hidden" id="retry">Reload</button>
+  </div>
+
+  <!-- First-person HUD -->
+  <section class="hud hidden" id="hud">
+    <div class="objective-pins" id="pins"></div>
+    <div class="scoreboard hidden" id="scoreboard"></div>
+    <div class="reload-status hidden" id="reload-status"></div>
+    <!-- Top Conquest Score & Flag Bar -->
+    <div class="hud-top">
+      <div class="team-box cobalt">
+        <span class="t-name">COBALT</span>
+        <b class="t-score" id="score-0">120</b>
+        <div class="t-bar"><i id="bar-0"></i></div>
+      </div>
+      <div class="mid-box">
+        <div class="flags-row" id="flags-row">
+          <div class="flag-pill" id="flag-0"><b>A</b><i></i></div>
+          <div class="flag-pill" id="flag-1"><b>B</b><i></i></div>
+          <div class="flag-pill" id="flag-2"><b>C</b><i></i></div>
+        </div>
+        <div class="clock-pill" id="clock">4:00</div>
+      </div>
+      <div class="team-box ember">
+        <div class="t-bar"><i id="bar-1"></i></div>
+        <b class="t-score" id="score-1">120</b>
+        <span class="t-name">EMBER</span>
+      </div>
+    </div>
+
+    <button class="pause-btn" id="pause" aria-label="Pause" data-icon="pause"></button>
+
+    <!-- Tactical Minimap (Top-Left) -->
+    <div class="radar-wrap">
+      <canvas id="minimap" width="148" height="108" aria-label="Tactical radar"></canvas>
+      <span class="zone-name" id="zone-name">FOUNDRY YARD</span>
+    </div>
+
+    <!-- Killfeed (Top-Right) -->
+    <div class="killfeed" id="killfeed"></div>
+
+    <!-- Capture Progress & Score Toast (Center) -->
+    <div class="cap-bar hidden" id="cap-bar">
+      <span id="cap-label">CAPTURING B</span>
+      <div class="cap-track"><i id="cap-fill"></i></div>
+    </div>
+    <div class="toast-feed" id="toast-feed"></div>
+
+    <!-- Dynamic Crosshair + Hitmarker + Marksman Scope Overlay -->
+    <div class="scope-overlay hidden" id="scope-overlay">
+      <div class="scope-ring">
+        <i class="sc-h"></i><i class="sc-v"></i><i class="sc-dot"></i>
+      </div>
+    </div>
+    <div class="crosshair" id="crosshair">
+      <i class="ch-t"></i><i class="ch-r"></i><i class="ch-b"></i><i class="ch-l"></i>
+      <i class="ch-dot"></i>
+      <div class="hitmark" id="hitmark"></div>
+    </div>
+
+    <!-- Click-to-Lock Mouse Prompt (Desktop) -->
+    <div class="lock-hint hidden" id="lock-hint">Move mouse to look · Click to capture · Esc to pause</div>
+
+    <!-- Respawn Overlay -->
+    <div class="respawn-bar hidden" id="respawn-bar">
+      <b>TAGGED OUT</b>
+      <span id="respawn-text">Redeploying in 3.0s…</span>
+    </div>
+
+    <!-- Health and stamina -->
+    <div class="hud-bl">
+      <div class="vitals">
+        <div class="hp-row">
+          <span class="v-lbl">ARMOR</span>
+          <b id="hp-val">100</b>
+        </div>
+        <div class="hp-track"><i id="hp-fill"></i></div>
+        <div class="stam-track"><i id="stam-fill"></i></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right: Weapon Loadout, Hopper Ammo & Paint Grenades -->
+    <div class="hud-br">
+      <div class="loadout-tabs" id="loadout-tabs">
+        <button class="ltab on" data-w="0"><em>1</em>CARBINE</button>
+        <button class="ltab" data-w="1"><em>2</em>MARKSMAN</button>
+        <button class="ltab" data-w="2"><em>3</em>BREACHER</button>
+      </div>
+      <div class="ammo-box">
+        <div class="ammo-nums">
+          <b id="ammo-cur">120</b>
+          <span id="ammo-max">/ 120</span>
+        </div>
+        <div class="gren-pill" id="gren-pill">
+          <em>Q</em> PAINT GRENADE <b id="gren-cnt">2</b>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Dual-Stick & Tactical Action Touch Controls -->
+    <div class="touch-ui" id="touch-ui">
+      <div class="t-stick" id="t-move"><i id="t-knob"></i></div>
+      <div class="t-look" id="t-look"></div>
+      <div class="t-actions">
+        <button class="t-btn fire" id="t-fire">FIRE</button>
+        <button class="t-btn ads" id="t-ads">ADS</button>
+        <button class="t-btn sm" id="t-jump">JUMP</button>
+        <button class="t-btn sm" id="t-crouch">SLIDE</button>
+        <button class="t-btn sm" id="t-reload">POD</button>
+        <button class="t-btn sm" id="t-gren">GREN</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause Menu -->
+  <section class="screen g-screen g-scrim paused hidden" id="paused">
+    <div class="panel">
+      <h2 >Paused</h2>
+      <button class="g-btn primary xl" id="resume" data-icon="play">Resume</button>
+      <button class="g-btn" id="p-settings" data-icon="settings">Settings &amp; Graphics</button>
+      <button class="g-btn" id="p-controls">Controls</button>
+      <button class="g-btn" id="restart" data-icon="restart">Restart match</button>
+      <button class="g-btn ghost" id="quit" data-icon="home">Leave match</button>
+    </div>
+  </section>
+
+  <!-- Post-Match Results Card -->
+  <section class="screen g-screen g-scrim over hidden" id="over">
+    <div class="panel over-card">
+      <h2 class="result" id="o-title">VICTORY</h2>
+      <p class="sub" id="o-sub"></p>
+      <span class="g-best hidden" id="o-best">NEW BEST SCORE</span>
+      <div class="g-stats" id="o-stats"></div>
+      <button class="g-btn primary xl" id="o-again" data-icon="restart">Redeploy</button>
+      <div class="row">
+        <button class="g-btn" id="o-setup" data-icon="settings">Loadout &amp; Mode</button>
+        <button class="g-icon" id="o-share" aria-label="Share result" data-icon="share"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings Bottom Sheet -->
+  <section class="screen settings hidden" id="settings">
+    <div class="g-sheet panel" role="dialog" aria-label="Settings">
+      <h2 >Settings</h2>
+      <div class="list" id="set-list"></div>
+      <button class="g-btn primary" id="close-settings" data-icon="check">Done</button>
+    </div>
+  </section>
+
+  <script type="module" src="../src/paintball/main.js"></script>
+</body>
+</html>

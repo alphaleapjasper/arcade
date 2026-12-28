@@ -899,7 +899,8 @@ def main() -> None:
     s.world.use_nodes = True
     s.world.node_tree.nodes['Background'].inputs[1].default_value = 0
     only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    for f in (hall, race, forest, toys, stage, visitors):
+    from museum_paintball import paintball
+    for f in (hall, race, forest, toys, stage, visitors, paintball):
         if not only or f.__name__ in only:
             f()
             print('BUILT', f.__name__, len(bpy.data.objects), flush=True)

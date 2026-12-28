@@ -18,6 +18,9 @@ export const POOL = [
   { id: 'guard-waves', game: 'guard', stat: 'waves', mode: 'sum', need: 8, text: 'Clear 8 waves in Glowguard' },
   { id: 'guard-win', game: 'guard', stat: 'wins', mode: 'sum', need: 1, text: 'Win a Glowguard map' },
   { id: 'guard-kills', game: 'guard', stat: 'kills', mode: 'sum', need: 150, text: 'Stop 150 enemies in Glowguard' },
+  { id: 'paintball-win', game: 'paintball', stat: 'wins', mode: 'sum', need: 1, text: 'Win a Chromafront match' },
+  { id: 'paintball-kills', game: 'paintball', stat: 'kills', mode: 'sum', need: 10, text: 'Tag 10 rivals in Chromafront' },
+  { id: 'paintball-cap', game: 'paintball', stat: 'captures', mode: 'sum', need: 3, text: 'Capture 3 flags in Chromafront' },
   { id: 'online-play', game: 'online', stat: 'matches', mode: 'sum', need: 1, text: 'Play an online match in any game' },
   { id: 'online-win', game: 'online', stat: 'wins', mode: 'sum', need: 1, text: 'Win an online match in any game' },
 ];

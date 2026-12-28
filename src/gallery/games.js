@@ -32,4 +32,11 @@ export const GAMES = [
     controls: 'D F J K · or tap the rings',
     colors: ['#ff3df2', '#29e7ff'],
   },
+  {
+    id: 'paintball', title: 'Chromafront', kind: 'Tactical paintball', view: 'paintball', face: 'f-paintball', href: 'paintball/', online: '',
+    tagline: 'Two squads of six fight for three flags in a sunlit foundry.',
+    about: 'Battle for three flags in an abandoned foundry, race to 30 tags in Elimination, or practice solo in Free roam. Choose from three paintball markers and lead moving targets as paintballs drop over distance.',
+    controls: 'W A S D and mouse · R to reload · Q to throw a paint grenade',
+    colors: ['#ff621a', '#19d3ff'],
+  },
 ];

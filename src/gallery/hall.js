@@ -12,17 +12,18 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, k) => a + (
 const FIRE = [1.815, 0.835, 0.236], SPARK = [1.61, 0.887, 0.32], EDGE = [0.30, 0.75, 1], SUN = [1.1, 1, 0.88], GAIN = 1.45, BLACK = [0, 0, 0], tint = (c, k) => c.map((v) => v * k);
 /** Lamps, as shares of how bright they were photographed: at the door, and at each exhibit. */
 const LIGHTS = {
-  wide: { hall: 0.30, race: 0.72, sun: 1.0, key: 0.62, fire: 2.2, spark: 1.6, edge: 1.0, beam: 0.55, led: 0.95, haze: 0.17 },
+  wide: { hall: 0.30, paint: 0.65, race: 0.72, sun: 1.0, key: 0.62, fire: 2.2, spark: 1.6, edge: 1.0, beam: 0.55, led: 0.95, haze: 0.17 },
   race: { hall: 0.52, race: 1.75, beam: 0.35, led: 0.60, haze: 0.16 },
   guard: { hall: 0.26, sun: 0.82, fire: 2.1, beam: 0.30, led: 0.55, haze: 0.30 },
   fuse: { hall: 0.27, key: 0.80, spark: 2.0, edge: 0.9, beam: 0.35, led: 0.60, haze: 0.15 },
+  paintball: { hall: 0.18, paint: 0.85, beam: 0.14, led: 0.20, haze: 0.12 },
   pulse: { hall: 0.05, edge: 1.8, beam: 1.0, led: 1.0, haze: 0.60 },
 };
-const DIMS = { racer: ['race'], guard: ['sun', 'fire'], fuse: ['key', 'spark'], pulse: ['led', 'edge', 'beam'] };             // whose lamps are whose, for the wide view
-const FOCUS = { wide: [0.5, 0.58], race: [0.62, 0.5], guard: [0.57, 0.46], fuse: [0.6, 0.46], pulse: [0.5, 0.46], wide_tall: [0.5, 0.42], race_tall: [0.5, 0.42], guard_tall: [0.5, 0.42], fuse_tall: [0.5, 0.42], pulse_tall: [0.5, 0.42] };
-const SWAY = { wide: [0.42, 0.16], race: [0.16, 0.06], guard: [0.24, 0.09], fuse: [0.28, 0.10], pulse: [0.30, 0.10] };          // metres the camera leans with the pointer
+const DIMS = { racer: ['race'], guard: ['sun', 'fire'], fuse: ['key', 'spark'], pulse: ['led', 'edge', 'beam'], paintball: ['paint'] };             // whose lamps are whose, for the wide view
+const FOCUS = { wide: [0.5, 0.58], race: [0.62, 0.5], guard: [0.57, 0.46], fuse: [0.6, 0.46], pulse: [0.5, 0.46], paintball: [0.61, 0.42], paintball_tall: [0.5, 0.505], wide_tall: [0.5, 0.55], race_tall: [0.5, 0.42], guard_tall: [0.5, 0.42], fuse_tall: [0.5, 0.42], pulse_tall: [0.5, 0.42] };
+const SWAY = { wide: [0.42, 0.16], race: [0.16, 0.06], guard: [0.24, 0.09], fuse: [0.28, 0.10], pulse: [0.30, 0.10], paintball: [0.14, 0.055] };          // metres the camera leans with the pointer
 /** Each exhibit's box in the hall: corner to corner, in metres. */
-const BOXES = { racer: [[3.4, 6.4, 0], [8.8, 12, 1.9]], fuse: [[3.6, 23, 0], [12, 30, 7]], guard: [[-13, 12, 0], [-3.4, 19, 9]], pulse: [[-9, 45, 0], [9, 53, 9.6]] };
+const BOXES = { racer: [[3.4, 6.4, 0], [8.8, 12, 1.9]], fuse: [[3.6, 23, 0], [12, 30, 7]], guard: [[-13, 12, 0], [-3.4, 19, 9]], pulse: [[-9, 45, 0], [9, 53, 9.6]], paintball: [[-3.55, 5.16, 0], [0, 7.92, 3.23]] };
 const FUSE_TIP = [4.33, 24.61, 2.72];
 const TOPS = [-8.8, -6.6, -4.4, -2.2, 2.2, 4.4, 6.6, 8.8], LOWS = [-7.25, -4.35, -1.45, 1.45, 4.35, 7.25];
 
@@ -59,7 +60,7 @@ const mid = (id) => { const [a, b] = BOXES[id]; return a.map((v, i) => (v + b[i]
 /** Walks to an exhibit, or back to the door (-1). */
 async function show(i, fast = false) {
   aim.index = i; const name = nameOf(i); document.body.classList.toggle('waiting', !views.has(name)); let v; try { v = await view(name); } catch (err) { console.warn('hall:', err); return; } finally { if (aim.index === i) document.body.classList.remove('waiting'); }
-  if (aim.index !== i || here?.view === v) return; if (!here || fast || reduced) { here = place(v); here.index = i; coming = null; return; }
+  if (aim.index !== i) return; if (here?.view === v) { coming = null; return; } if (!here || fast || reduced) { here = place(v); here.index = i; coming = null; return; }
   if (coming) { here = coming.to; } const to = place(v); to.index = i; const into = here.index < 0 && i >= 0, out = here.index >= 0 && i < 0, side = Math.sign(i - here.index);
   coming = { to, view: v, t: 0, into, out, side, match: into ? matched(here, to, GAMES[i].id) : out ? matched(to, here, GAMES[here.index].id) : null }; sound('walk');
 }
@@ -73,7 +74,7 @@ function lamps(p, dt) {
   const base = LIGHTS[p.view.kind], hot = p.view.kind === 'wide' ? hovered || cardHover : null; p.on = Math.min(1, p.on + dt / 1.5);
   for (const k of Object.keys(base)) {
     let want = base[k]; if (hot) { const mine = DIMS[hot].includes(k); want *= mine ? 1.35 : k === 'hall' ? 0.55 : k === 'haze' ? 1 : 0.30; }
-    const order = { hall: 0, haze: 0, led: 0.12, edge: 0.2, beam: 0.25, race: 0.30, key: 0.30, sun: 0.34, fire: 0.42, spark: 0.5 }[k] ?? 0; if (p.on < order) want *= k === 'hall' ? 0.6 : 0; p.lamps[k] += (want - p.lamps[k]) * Math.min(1, dt * (p.on < 1 ? 6 : 4.5));
+    const order = { hall: 0, haze: 0, led: 0.12, edge: 0.2, beam: 0.25, race: 0.30, key: 0.30, paint: 0.26, sun: 0.34, fire: 0.42, spark: 0.5 }[k] ?? 0; if (p.on < order) want *= k === 'hall' ? 0.6 : 0; p.lamps[k] += (want - p.lamps[k]) * Math.min(1, dt * (p.on < 1 ? 6 : 4.5));
   }
 }
 function beams(p, beat, count) {
@@ -86,7 +87,8 @@ function beams(p, beat, count) {
 function mixes(p, beat) {
   const L = p.lamps, f = flicker(time), a = wallLight(wall.from, beat), b = wallLight(wall.to, beat), led = [0, 1, 2].map((i) => [0, 1, 2].map((c) => mix(a[i][c], b[i][c], wall.k) * (GAIN / 2.6) * L.led)), white = (k) => [k, k, k];
   const edge = tint(EDGE, (L.edge ?? 1) * (0.75 + 0.5 * beat)), beam = tint(theme[0].map((v, i) => mix(v, theme[1][i], 0.5) + 0.1), L.beam * (0.4 + beat) * 2.2), m = { led };
-  if (p.view.kind === 'wide') Object.assign(m, { hall: tint([1, 0.96, 0.90], L.hall), race: white(L.race), sun: tint(SUN, L.sun), key: white(L.key), fire: [tint(FIRE, L.fire * f), tint(SPARK, L.spark * f), tint(EDGE, L.edge)] });
+  if (p.view.kind === 'wide') Object.assign(m, { hall: tint([1, 0.96, 0.90], L.hall), race: white(L.race), paint: white(L.paint), sun: tint(SUN, L.sun), key: white(L.key), fire: [tint(FIRE, L.fire * f), tint(SPARK, L.spark * f), tint(EDGE, L.edge)] });
+  if (p.view.kind === 'paintball') Object.assign(m, { rest: white(L.hall), paint: white(L.paint) });
   if (p.view.kind === 'race') Object.assign(m, { rest: white(L.hall) }, Object.fromEntries([0, 1, 2].map((i) => [`bar${i}`, white(L.race * wave(time, i))])));
   if (p.view.kind === 'guard') Object.assign(m, { rest: white(L.hall), sun: tint(SUN, L.sun), fire: white(L.fire * f) });
   if (p.view.kind === 'fuse') Object.assign(m, { rest: white(L.hall), key: white(L.key), fire: [tint(SPARK, L.spark * (0.55 + 0.6 * Math.random())), beam, edge] });
@@ -129,7 +131,7 @@ const spot = (p, q) => { const c = p.seen?.crop || p.view.camera.crop(photo.size
 
 // ------------------------------------------------------------------ pointing at things
 function box(p, id) { const [a, b] = BOXES[id], pts = []; for (let i = 0; i < 8; i++) { const q = p.view.camera.place([0, 1, 2].map((j) => (i >> j & 1 ? b[j] : a[j]))); if (q) pts.push(spot(p, q)); } return pts.length ? [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] : null; }
-function pick(x, y) { if (!here || coming || leaving) return null; const p = [x / innerWidth, y / innerHeight], ids = here.index < 0 ? ['racer', 'fuse', 'guard', 'pulse'] : [GAMES[here.index].id]; return ids.find((id) => { const b = box(here, id); return b && p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]; }) || null; }
+function pick(x, y) { if (!here || coming || leaving) return null; const p = [x / innerWidth, y / innerHeight], ids = here.index < 0 ? ['paintball', 'racer', 'fuse', 'guard', 'pulse'] : [GAMES[here.index].id]; return ids.find((id) => { const b = box(here, id); return b && p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]; }) || null; }
 const tag = $('#h-tag'); let tagged = null;
 function label() {
   const id = here?.index < 0 && !coming && !leaving ? hovered || cardHover : null; if (id !== tagged) { tagged = id; tag.classList.toggle('on', !!id); if (id) { const g = GAMES.find((x) => x.id === id); tag.className = `h-tag on ${g.face}`; tag.innerHTML = `<b>${g.title}</b><span>${g.kind}</span>`; } }

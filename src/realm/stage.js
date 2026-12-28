@@ -117,7 +117,7 @@ export class Stage {
    * glow: how lights bloom ([strength, spread, threshold]); bounce: how strongly surfaces light each other; colour: saturation; shafts: sun rays through the mist
    * clean: for hard light on close things: bounce light from more directions over a shorter reach ({reach}), smoothed along each surface
    */
-  build({ mirror = null, glow = [0.16, 0.7, 2.6], bounce = 14, colour = 1.12, shafts = true, clean = null } = {}) {
+  build({ mirror = null, glow = [0.16, 0.7, 2.6], bounce = 14, colour = 1.12, shafts = true, clean = null, lensBlur = true } = {}) {
     const { scene, camera, tier } = this, L = this.look;
     const rich = tier >= 1 && this.webgpu;
     const scenePass = pass(scene, camera);
@@ -179,11 +179,11 @@ export class Stage {
 
     let pic = misted;
     if (rich) pic = this.aa = traa(misted, depth, scenePass.getTextureNode('velocity'), camera);
-    if (tier >= 2) pic = dof(pic, scenePass.getViewZNode(), this.focus, this.focus.mul(0.9), this.blur);
+    if (lensBlur && tier >= 2) pic = dof(pic, scenePass.getViewZNode(), this.focus, this.focus.mul(0.9), this.blur);
     if (rich) {
       // a short shutter: a hard turn of the camera streaks a little, never enough to lose the fight
       const pace = scenePass.getTextureNode('velocity').xy.mul(this.smear), quick = pace.length().max(1e-5);
-      pic = motionBlur(convertToTexture(pic), pace.mul(quick.min(0.011).div(quick)), int(tier >= 2 ? 10 : 6));
+      if (lensBlur) pic = motionBlur(convertToTexture(pic), pace.mul(quick.min(0.011).div(quick)), int(tier >= 2 ? 10 : 6));
       pic = sharpen(convertToTexture(pic), 0.35);
     }
     // sparks and smoke are drawn on their own and laid over last: no mist swallows them, no lens blurs them

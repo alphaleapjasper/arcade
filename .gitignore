@@ -7,6 +7,10 @@ tools/assets/.cache/
 # wrangler dev local state
 server/.wrangler/
 tools/art/.raw/
+tools/gi-baker/.build/
 
 # raw scans, meshes and motion for the forge (fetched by tools/forge/fetch.mjs)
 tools/forge/.raw/
+
+# Browser checks and gameplay captures
+output/playwright/

@@ -17,6 +17,13 @@ export const NEEDS = {
     ...props('bench_vice_01', 'metal_toolbox', 'cross_pein_hammer', 'screwdrivers_02', 'adjustable_wrench', 'measuring_tape_01', 'spray_paint_bottles', 'small_oil_can_01', 'desk_lamp_arm_01', 'pliers', 'garden_gnome', 'watering_can_metal_01', 'planter_pot_clay', 'potted_plant_04', 'garden_gloves_01', 'football', 'baseball_01', 'wicker_basket_01', 'pot_enamel_01', 'brass_pan_01', 'jug_01', 'wooden_cutting_board', 'croissant', 'food_apple_01', 'lemon', 'wine_bottles_01', 'tea_set_01', 'boombox', 'book_encyclopedia_set_01', 'rubber_duck_toy', 'throw_pillows_01', 'gamepad', 'chess_set'),
   ],
   pulse: ['pulse/songs.json', 'pulse/songs/', 'pulse/charts/', 'pulse/art/', 'pulse/sfx/', 'realm/arena/', 'realm/club/', 'realm/show/', 'realm/fx/flame.webp', ...tex('concrete_floor_02')],
+  paintball: [
+    'paintball/', 'realm/motion/', 'realm/ring/evening_light.hdr', 'realm/ring/evening_sky.webp',
+    'realm/ring/moods.json', 'realm/ring/evening_trees.json', 'realm/ring/evening_trees.webp',
+    'realm/ring/evening_trees_sun.webp', 'realm/arch/slabs.glb', 'realm/arch/blocks.glb',
+    ...tex('asphalt_02', 'asphalt_04', 'large_floor_tiles_02', 'concrete_floor_02', 'concrete_panels', 'concrete_wall_006', 'concrete_wall_008', 'concrete_moss', 'metal_plate', 'rusty_metal_02', 'rust_coarse_01', 'green_metal_rust', 'weathered_brown_planks', 'rough_linen', 'brown_leather', 'gravel_floor_02', 'rock_boulder_dry', 'brown_mud_leaves_01', 'curly_teddy_natural'),
+    ...props('coastal_cliff_04', 'namaqualand_cliff_02', 'namaqualand_stones_01', 'rock_moss_set_01', 'weed_plant_02', 'shrub_04', 'fern_02', 'grass_medium_02', 'metal_toolbox', 'spray_paint_bottles'),
+  ],
 };
 /** The files of one game, out of all there are. The hall comes along with whichever game is saved first. */
 export const filesOf = (game, all) => all.filter((r) => ['realm/hall/', ...(NEEDS[game] || [`${game}/`])].some((n) => (n.endsWith('/') ? r.startsWith(n) : r === n)));

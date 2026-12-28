@@ -1,4 +1,4 @@
-// The hall's interface, on every screen: the exhibit you stand at (its name, your best, Play), the four cards, and the sheets for
+// The hall's interface, on every screen: the exhibit you stand at (its name, your best, Play), the game cards, and the sheets for
 // Progress, Settings, Today and About. Arrow keys, the wheel, a swipe or a card take you from one to the next; the wordmark or
 // Escape takes you back to the door. Where you are lives here (window.lobby), so it works before the pictures have loaded.
 import * as ui from '../shared/ui.js';
@@ -39,7 +39,7 @@ export function startLobby({ wireOffline, install }) {
     if (g) {
       card.style.setProperty('--a', g.colors[0]); card.style.setProperty('--b', g.colors[1]);
       $('#l-kind').textContent = g.kind; $('#l-title').textContent = g.title; $('#l-title').className = g.face; $('#l-tag').textContent = g.tagline; $('#l-best').textContent = progress(g.id).best; $('#l-keys').textContent = g.controls;
-      const p = $('#l-play'); p.href = g.href; p.setAttribute('aria-label', `Play ${g.title}`); const o = $('#l-online'); o.href = g.online; o.setAttribute('aria-label', `Play ${g.title} online, in its earlier version`);
+      const p = $('#l-play'); p.href = g.href; p.setAttribute('aria-label', `Play ${g.title}`); const o = $('#l-online'); o.hidden = !g.online; if (g.online) { o.href = g.online; o.setAttribute('aria-label', `Play ${g.title} online, in its earlier version`); }
     }
     card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
   }

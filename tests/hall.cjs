@@ -8,7 +8,7 @@ const path = require('path'), fs = require('fs'), { chromium, devices } = requir
 const base = process.argv[2] || 'http://localhost:5173/', out = process.argv[3] || path.join(__dirname, 'shots', 'hall'), gpu = process.env.GPU ? process.env.GPU !== '0' : process.platform === 'darwin', only = process.env.ONLY;
 const args = gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], ignore = /GPU stall|GL Driver Message|AudioContext was not allowed/;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'BAD '} ${msg}`); if (!ok) process.exitCode = 1; return ok; };
-const IDS = ['racer', 'guard', 'fuse', 'pulse'], PAGES = { racer: '/racer/circuit.html', guard: '/guard/garden.html', fuse: '/fuse/arena.html', pulse: '/pulse/live.html' };
+const IDS = ['racer', 'guard', 'fuse', 'pulse', 'paintball'], PAGES = { racer: '/racer/circuit.html', guard: '/guard/garden.html', fuse: '/fuse/arena.html', pulse: '/pulse/live.html', paintball: '/paintball/' };
 const SAVES = { 'arcade.racer.gt': { best: { evening: { t: 74.21 } }, races: 5, wins: 2, podiums: 3 }, 'arcade.guard': { stars: { valley: 3, rivers: 2 }, won: 4 }, 'arcade.fuse': { matches: 9, wins: 4, kos: 31, bestStreak: 3 }, 'arcade.pulse.best': { 'neon_drive:normal': { score: 912345, grade: 'S', stars: 3, fc: true } }, 'arcade.charge.save': { stars: [3, 2] } };
 
 (async () => {
@@ -23,7 +23,7 @@ const SAVES = { 'arcade.racer.gt': { best: { evening: { t: 74.21 } }, races: 5, 
 
   if (!only || only === 'desktop') {
     const { ctx, page } = await open('desktop', { viewport: { width: 1440, height: 900 } }); await live(page);
-    check((await state(page)).at === 'hall', 'desktop: starts at the door, with the whole hall in view'); check(await page.locator('.h-hello').isVisible() && !(await page.locator('#l-card').isVisible()), 'no game is chosen yet'); check(await page.locator('#l-dots > *').count() === 4 && !/charge/i.test(await page.evaluate(() => document.body.innerText)), 'four cards, none of them Charge'); await page.waitForTimeout(2500); await shot(page, 'door');
+    check((await state(page)).at === 'hall', 'desktop: starts at the door, with the whole hall in view'); check(await page.locator('.h-hello').isVisible() && !(await page.locator('#l-card').isVisible()), 'no game is chosen yet'); check(await page.locator('#l-dots > *').count() === IDS.length && !/charge/i.test(await page.evaluate(() => document.body.innerText)), 'five cards, none of them Charge'); await page.waitForTimeout(2500); await shot(page, 'door');
     // pointing at an exhibit
     const box = await page.evaluate(() => window.gallery.box('guard')); const before = (await state(page)).lamps; await page.mouse.move(1440 * (box[0] + box[2]) / 2, 900 * (box[1] * 0.35 + box[3] * 0.65)); await page.waitForTimeout(1600); const after = (await state(page)).lamps;
     check(after.sun > before.sun * 1.15 && after.key < before.key * 0.6, `pointing at the lantern raises its light (${before.sun.toFixed(2)} to ${after.sun.toFixed(2)}) and dims the rest`); check(/Glowguard/.test(await page.locator('#h-tag').innerText()), 'its name shows over it'); await shot(page, 'pointing');
@@ -32,10 +32,35 @@ const SAVES = { 'arcade.racer.gt': { best: { evening: { t: 74.21 } }, races: 5, 
     await page.mouse.move(700, 300); await page.mouse.wheel(0, 120); check(await at(page, 'pulse'), 'the wheel: the next one'); await page.waitForTimeout(1500); await shot(page, 'pulse'); await page.waitForTimeout(500);
     await page.keyboard.press('Escape'); check(await at(page, 'hall'), 'Escape: back to the door'); await page.click('#l-dots [data-i="0"]'); check(await at(page, 'racer'), 'a card walks to its exhibit'); check(/1:14\.210/.test(await page.locator('#l-best').innerText()), 'best lap shows'); await page.waitForTimeout(1500); await shot(page, 'racer');
     await page.click('#h-home'); check(await at(page, 'hall'), 'the wordmark: back to the door');
+    // The physical display is independently lit and clickable, in front of the stage.
+    const paint = await page.evaluate(() => window.gallery.box('paintball'));
+    const px = 720 * (paint[0] + paint[2]), py = 450 * (paint[1] + paint[3]);
+    await page.mouse.move(px, py);
+    await page.waitForTimeout(1200);
+    check((await state(page)).lamps.paint > .8 && /chromafront/i.test(await page.locator('#h-tag').innerText()), 'the mask lights up and identifies Chromafront');
+    await page.mouse.click(px, py);
+    check(await at(page, 'paintball') && (await state(page)).views.includes('paintball'), 'the stand has a dedicated view');
+    check(await page.locator('#l-title').evaluate(e => getComputedStyle(e).fontFamily.startsWith('Anton') && document.fonts.check('32px Anton')), 'the game title uses Anton');
+    check(!await page.locator('#l-online').isVisible(), 'no stale online link');
+    // Sample the amber lens at the backwards extreme of idle movement.
+    await page.evaluate(() => window.gallery.hold(36));
+    await page.waitForTimeout(500);
+    const lens = await page.screenshot({ clip: { x: 860, y: 218, width: 140, height: 60 } });
+    const amber = await page.evaluate(async encoded => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + encoded;
+      await img.decode();
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.drawImage(img, 0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return r > 135 && r > g * 1.25 && g > b;
+    }, lens.toString('base64'));
+    check(amber, 'the amber lens stays visible when the camera drifts back');
+    await shot(page, 'paintball');
     // walking about faster than the camera can follow
     await page.evaluate(() => { for (const i of [0, 1, 2, 3, 2, 1]) window.lobby.select(i); }); check(await at(page, 'guard'), 'changing your mind quickly ends where you last chose');
     // sheets
-    await page.click('#t-progress'); await page.waitForSelector('#s-progress:not(.hidden) .p-game'); check(await page.locator('.p-game').count() === 4 && /2 of 5/.test(await page.locator('#p-list').innerText()), 'Progress lists the four games and your races'); await shot(page, 'progress'); await page.keyboard.press('Escape'); await page.waitForTimeout(300); check(!(await page.locator('#s-progress').isVisible()) && (await state(page)).at === 'guard', 'Escape closes the sheet and leaves you where you were');
+    await page.click('#t-progress'); await page.waitForSelector('#s-progress:not(.hidden) .p-game'); check(await page.locator('.p-game').count() === IDS.length && /2 of 5/.test(await page.locator('#p-list').innerText()), 'Progress lists the five games and your races'); await shot(page, 'progress'); await page.keyboard.press('Escape'); await page.waitForTimeout(300); check(!(await page.locator('#s-progress').isVisible()) && (await state(page)).at === 'guard', 'Escape closes the sheet and leaves you where you were');
     await page.click('#l-today'); await page.waitForSelector('#s-today:not(.hidden) .td-list li'); check(await page.locator('.td-list li').count() === 3, 'Today shows three challenges'); await page.click('#s-today .h-close'); await page.click('#t-settings'); await page.waitForSelector('#s-settings:not(.hidden) [data-k="sound"]'); await page.click('#s-settings .h-close'); await page.click('#l-about'); check(/Skyline Ring/.test(await page.locator('#about-body').innerText()), 'About describes the games'); await page.click('#s-about .h-close');
     const kept = await page.evaluate(() => [localStorage['arcade.charge.save'], localStorage['arcade.guard']]); check(kept[0] === JSON.stringify(SAVES['arcade.charge.save']) && kept[1] === JSON.stringify(SAVES['arcade.guard']), 'saves are left as they were');
     await page.setViewportSize({ width: 700, height: 1000 }); await page.waitForTimeout(400); check(await at(page, 'guard') && (await state(page)).views.some((v) => v === 'guard_tall'), 'a tall window gets the tall picture'); await page.setViewportSize({ width: 1440, height: 900 }); await at(page, 'guard'); await ctx.close();
@@ -49,6 +74,9 @@ const SAVES = { 'arcade.racer.gt': { best: { evening: { t: 74.21 } }, races: 5, 
     await swipe(-170); check(await at(page, 'fuse'), 'a swipe moves one along'); await swipe(170); check(await at(page, 'guard'), 'and back'); await swipe(-20); await page.waitForTimeout(700); check((await state(page)).at === 'guard' && await page.evaluate(() => Math.abs(window.lobby.offset - window.lobby.index) < 0.01), 'a nudge settles back'); await page.waitForTimeout(1200); await shot(page, 'phone');
     await page.tap('#t-progress'); await page.waitForSelector('#s-progress:not(.hidden) .p-game'); await page.goBack(); await page.waitForSelector('#s-progress.hidden', { state: 'attached', timeout: 5000 }).catch(() => {}); check(!(await page.locator('#s-progress').isVisible()) && new URL(page.url()).pathname === new URL(base).pathname, 'Back closes the sheet and stays in the hall');
     const small = await page.evaluate(() => [...document.querySelectorAll('.h-ui button, .h-ui a')].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map((e) => [e.id || e.className || e.dataset.i, e.getBoundingClientRect()]).filter(([, r]) => r.height < 44 || r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1).map(([n, r]) => `${n} ${Math.round(r.width)}x${Math.round(r.height)}`)); check(!small.length, `every control is at least 44 px and on the screen${small.length ? ': ' + small.join(', ') : ''}`);
+    await page.tap('#l-dots [data-i="4"]');
+    check(await at(page, 'paintball') && (await state(page)).views.includes('paintball_tall'), 'Chromafront has a portrait display');
+    await shot(page, 'paintball-phone');
     await page.tap('#continue'); check(await opens(page, 'guard'), 'Continue opens the game'); await ctx.close();
     const side = await open('phone sideways', { ...devices['iPhone 13 landscape'], deviceScaleFactor: 2 }); await live(side.page); check(await side.page.locator('#l-play').isVisible() && await side.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sideways: Play is on the screen'); await side.page.waitForTimeout(1500); await shot(side.page, 'sideways'); await side.ctx.close();
   }

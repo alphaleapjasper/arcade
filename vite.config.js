@@ -23,7 +23,7 @@ function serviceWorker() {
         const buf = readFileSync(full);
         const h = createHash('sha256').update(buf).digest('hex').slice(0, 12);
         all.update(r).update(h);
-        if (/\.html$/.test(r) || /^(assets|fonts|icons|gallery)\//.test(r) || r === 'manifest.webmanifest') shell.push(r);
+        if (/\.html$/.test(r) || /^(assets|fonts|icons|gallery)\//.test(r) || r === 'manifest.webmanifest' || r === 'paintball/type/Anton.ttf') shell.push(r);
         else files[r] = [h, buf.length];
       }
       const games = Object.fromEntries(Object.keys(NEEDS).map((g) => [g, filesOf(g, Object.keys(files))]));
@@ -57,6 +57,7 @@ export default defineConfig({
         live: resolve(import.meta.dirname, 'pulse/live.html'),       // Pulse rebuilt
         arena: resolve(import.meta.dirname, 'fuse/arena.html'),      // Fuse rebuilt
         glowguard: resolve(import.meta.dirname, 'guard/next.html'),   // the rebuild, beside the old game until it takes over
+        paintball: resolve(import.meta.dirname, 'paintball/index.html'), // Chromafront photorealistic FPS paintball
       },
     },
   },

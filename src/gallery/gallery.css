@@ -1,4 +1,5 @@
 /* The hall. The picture does the talking: warm white type, thin lines, dark glass only where text needs it. */
+@font-face { font-family: Anton; src: url('/paintball/type/Anton.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: Marcellus; src: url('../realm/Marcellus.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: Barlow; font-weight: 500; src: url('../realm/Barlow-Medium.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: Barlow; font-weight: 600 700; src: url('../realm/Barlow-SemiBold.woff2') format('woff2'); font-display: swap; }
@@ -24,6 +25,13 @@ body.leaving .fade { opacity: 1; }
 .at-door .h-shade::after { opacity: 0; }
 
 /* each game's name in its own lettering */
+.f-paintball { font-family: Anton, Impact, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: -.015em; }
+.h-card h2.f-paintball, .h-tag.f-paintball b, .h-pick .f-paintball { transform: skewX(-6deg); transform-origin: bottom left; }
+.h-card h2.f-paintball { font-size: clamp(50px, 5.75vw, 96px); line-height: 1.13; }
+.h-card h2.f-paintball::after, .h-pick .f-paintball::after, .h-tag.f-paintball b::after {
+  content: ''; display: inline-block; width: .435em; height: .853em; margin-left: .17em; transform: skewX(-12deg);
+  background: linear-gradient(90deg, #ff621a 26%, transparent 26% 37%, #ff621a 37% 63%, transparent 63% 74%, #ff621a 74%);
+}
 .f-race { font-family: 'Saira Extra Condensed', Barlow, sans-serif; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .01em; }
 .f-guard { font-family: Marcellus, serif; font-weight: 400; letter-spacing: .04em; }
 .f-fuse { font-family: Lilita, Barlow, sans-serif; font-weight: 400; letter-spacing: .02em; }
@@ -57,7 +65,7 @@ body.leaving .h-ui { opacity: 0; transition: opacity .35s; }
 
 /* ------------------------------------------------------------------ the exhibit you stand at */
 .h-low { margin-top: auto; display: grid; gap: clamp(16px, 2.6vh, 30px); }
-.h-hello { margin: 0; font: 400 clamp(22px, 2.1vw, 34px)/1.2 Marcellus, serif; text-shadow: 0 2px 22px rgba(0, 0, 0, .75); } .h-hello span { color: var(--ink-2); }
+.h-hello { margin: 0; font: 400 clamp(22px, 2.1vw, 34px)/1.2 Marcellus, serif; text-shadow: 0 2px 22px rgba(0, 0, 0, .75); } .h-hello span { display: block; margin-top: 4px; color: var(--ink-2); font: 500 clamp(16px, 1.3vw, 21px)/1.3 Barlow, sans-serif; }
 body:not(.at-door) .h-hello, .at-door .h-card { display: none; }
 .h-card { max-width: 520px; text-shadow: 0 1px 18px rgba(0, 0, 0, .7); }
 .h-card p { margin: 0; }
@@ -69,6 +77,7 @@ body:not(.at-door) .h-hello, .at-door .h-card { display: none; }
 .h-act { display: flex; align-items: center; gap: 22px; margin-top: 20px; }
 .h-play { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; min-width: 176px; padding: 0 34px 0 28px; border-radius: 6px; background: var(--ink); color: #17130f; font: 600 21px/1 Barlow, sans-serif; text-decoration: none; text-shadow: none; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); transition: background .2s, transform .12s; }
 .h-play .g-svg { width: 18px; height: 18px; } .h-play:hover { background: #fff; } .h-play:active { transform: scale(.98); }
+.h-online[hidden] { display: none; }
 .h-online { display: grid; align-content: center; min-height: 44px; color: var(--ink); font-weight: 600; font-size: 16px; line-height: 1.25; text-decoration: none; padding: 8px 0; } .h-online small { font-weight: 500; font-size: 14px; color: var(--ink-2); } .h-online:hover { color: var(--gold); }
 .h-card .keys { margin-top: 16px; font-size: 14px; color: var(--ink-2); }
 .h-card.swap > * { animation: h-in .7s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(.30s + var(--n, 0) * .05s); }
@@ -76,9 +85,9 @@ body:not(.at-door) .h-hello, .at-door .h-card { display: none; }
 @keyframes h-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 28px)); } }
 
 /* ------------------------------------------------------------------ the cards */
-.h-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: min(100%, 1060px); transition: width .7s cubic-bezier(.16, 1, .3, 1); }
-body:not(.at-door) .h-cards { width: min(100%, 680px); }
-.h-pick button { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border-radius: 6px; overflow: hidden; background: #1a1714; box-shadow: 0 0 0 1px var(--line), 0 14px 34px rgba(0, 0, 0, .42); transition: box-shadow .25s, transform .35s cubic-bezier(.16, 1, .3, 1); }
+.h-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; width: min(100%, 1260px); transition: width .7s cubic-bezier(.16, 1, .3, 1); }
+body:not(.at-door) .h-cards { width: min(100%, 780px); }
+.h-pick button { container-type: inline-size; position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border-radius: 6px; overflow: hidden; background: #1a1714; box-shadow: 0 0 0 1px var(--line), 0 14px 34px rgba(0, 0, 0, .42); transition: box-shadow .25s, transform .35s cubic-bezier(.16, 1, .3, 1); }
 .h-pick img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .8s cubic-bezier(.16, 1, .3, 1), filter .3s; }
 .h-pick span { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 9px; text-align: left; font-size: clamp(17px, 1.75vw, 27px); line-height: 1; white-space: nowrap; background: linear-gradient(0deg, rgba(8, 7, 6, .82), rgba(8, 7, 6, 0)); }
 .h-pick span.f-guard { font-size: clamp(15px, 1.5vw, 23px); }
@@ -107,7 +116,11 @@ body:not(.at-door) .h-pick button:not([aria-selected="true"]) img { filter: brig
   .h-act { margin-top: 14px; gap: 18px; } .h-play { flex: 1; min-height: 60px; font-size: 22px; } .h-online { flex: none; }
   .h-cards, body:not(.at-door) .h-cards { width: 100%; gap: 8px; }
   .h-pick button { aspect-ratio: 1.05; } .h-pick span, body:not(.at-door) .h-pick span { display: none; }
-  .at-door .h-cards { grid-template-columns: 1fr 1fr; } .at-door .h-pick button { aspect-ratio: 16 / 9; } .at-door .h-pick span { display: block; font-size: 24px; }
+  .h-card h2.f-paintball { font-size: min(14.5vw, 72px); }
+  .at-door .h-cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .at-door .h-pick { grid-column: span 2; }
+  .at-door .h-pick:nth-child(-n+2) { grid-column: span 3; }
+  .at-door .h-pick button { aspect-ratio: 16 / 9; } .at-door .h-pick span { display: block; font-size: 24px; }
   .tabbar { position: static; transform: none; justify-content: space-around; margin: 14px calc(-1 * max(16px, var(--sar))) 0 calc(-1 * max(16px, var(--sal))); padding: 4px 8px calc(env(safe-area-inset-bottom) + 6px); background: rgba(12, 10, 9, .9); box-shadow: inset 0 1px 0 var(--line); pointer-events: auto; }
   .tab { flex: 1; height: 52px; padding: 0; display: grid; justify-items: center; align-content: center; gap: 4px; font-size: 13px; color: var(--ink-3); } .tab .g-svg { display: block; width: 23px; height: 23px; } .tab.on { box-shadow: none; } .tab.on .g-svg { color: var(--gold); }
   .l-today-txt .lbl { display: none; } .install #install-btn span { display: none; } #install-btn { padding: 0 11px; }
@@ -116,7 +129,19 @@ body:not(.at-door) .h-pick button:not([aria-selected="true"]) img { filter: brig
 @media (max-height: 560px) and (min-aspect-ratio: 82/100) {
   .h-ui { padding-top: max(10px, var(--sat)); padding-bottom: max(10px, var(--sab)); } .h-low { grid-template-columns: 1fr minmax(0, 46%); align-items: end; gap: 18px; }
   .h-card h2, .h-card h2.f-guard, .h-card h2.f-fuse, .h-card h2.f-pulse { font-size: clamp(38px, 12.5vh, 58px); margin-bottom: 4px; } .h-card .tag { font-size: 15px; } .h-card .keys, .h-card .kind, .h-online small { display: none; } .h-act { margin-top: 10px; } .h-play { min-height: 48px; min-width: 130px; font-size: 18px; padding: 0 22px; } .h-hello { font-size: 20px; }
+  .h-pick button { min-height: 44px; }
+  .h-card h2.f-paintball { font-size: min(11vh, 7vw, 58px); }
   .h-cards, body:not(.at-door) .h-cards { width: 100%; gap: 8px; } .h-pick span, body:not(.at-door) .h-pick span { font-size: 14px; padding: 12px 7px 6px; } body:not(.at-door) .h-pick span.f-guard { font-size: 12px; } .continue { display: none; }
+}
+@container (max-width: 150px) {
+  .gallery .h-pick span.f-paintball { font-size: min(19px, 14.5cqw); padding-inline: 6px; }
+}
+@container (max-width: 115px) {
+  .gallery .h-pick span { font-size: min(18px, 16cqw); padding-inline: 5px; }
+  .gallery .h-pick span.f-guard { font-size: 14cqw; }
+}
+@container (max-width: 94px) {
+  .gallery .h-pick button span { display: none; }
 }
 @media (max-width: 380px) { .wordmark { font-size: 18px; letter-spacing: .14em; } .h-top { gap: 6px; } }
 
