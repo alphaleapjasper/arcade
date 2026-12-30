@@ -28,7 +28,8 @@ Each game has its own look. Only the shell (gallery, menus, Today sheet, profile
 
 | Asset | Size | Files | Loaded |
 |---|---|---|---|
-| Key art | 720×1280 | `public/<game>/art/key.webp` | game loading screen; saved offline with the game |
+| Key art | 720×1280 | `public/<game>/art/key.webp` | the earlier versions' loading screens; saved offline with the game |
+| Loading posters | vector | `src/loading/art/<game>.js` | the rebuilt games' loading screens: lettering cut from each game's typeface and shapes traced from its own models by `tools/art/posters.cjs` and `posters.py` (not AI-generated) |
 | Hall cards | 800×500 | `public/gallery/cards/<game>.webp` | shots from the rebuilt games, not illustrations |
 | Hall screen | 1376×600 | `public/gallery/screen/<game>.webp` | the same, for the big screen in the hall |
 | Share image | 1200×630 | `public/og/<game>.jpg` | link previews |

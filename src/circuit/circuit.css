@@ -14,14 +14,9 @@ button:not(.main):hover { background: rgba(243, 241, 234, .14); }
 a.back { color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
 a.back:hover { text-decoration: underline; text-underline-offset: 4px; }
 body > *:not(canvas) { display: none; }
-[data-screen="loading"] #loader, [data-screen="title"] #title, [data-screen="setup"] #setup, [data-screen="paused"] #paused, [data-screen="options"] #options, [data-screen="over"] #over { display: grid; }
+[data-screen="title"] #title, [data-screen="setup"] #setup, [data-screen="paused"] #paused, [data-screen="options"] #options, [data-screen="over"] #over { display: grid; }
 [data-screen="drive"] #hud, [data-screen="paused"] #hud { display: block; }
 [data-screen="drive"] #pause { display: flex; }
-
-#loader { position: fixed; inset: 0; z-index: 9; background: var(--night); place-content: end start; padding: 8vh 7vw; gap: 1rem; }
-#loader h1 { font-size: clamp(64px, 12vw, 190px); }
-#loader .bar { width: min(60vw, 720px); height: 4px; background: rgba(243, 241, 234, .18); }
-#loader i { display: block; height: 100%; background: var(--flare); transform-origin: 0 0; transform: scaleX(0); transition: transform .3s; }
 
 #title { position: fixed; inset: 0; padding: 4.5vh 5.2vw 7vh; grid-template-rows: auto 1fr auto auto auto; justify-items: start; background: linear-gradient(90deg, rgba(6, 7, 9, .72), rgba(6, 7, 9, .30) 38%, transparent 62%); }
 #title h1 { align-self: end; font-size: clamp(76px, 13.4vw, 230px); }

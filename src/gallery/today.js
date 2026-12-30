@@ -2,6 +2,7 @@
 // each linking to its game. Drawn in the phone lobby's Today sheet and on the desktop page.
 import { Profile } from '../shared/profile.js';
 import { GAMES } from './games.js';
+import { pageFor } from '../shared/device.js';
 import { AVATARS, avatarSrc, nextReward } from '../shared/rewards.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -32,7 +33,7 @@ export function renderToday(el) {
     <p class="td-head"><b>Today's challenges</b><span>${done}/${list.length} · new ones in ${untilMidnight()}</span></p>
     <ul class="td-list">${list.map((c) => {
       const g = GAMES.find((x) => x.id === c.game);
-      const href = g ? g.href : GAMES.find((x) => x.id === 'fuse').online;      // an online match: Fuse's earlier version has them
+      const href = g ? pageFor(g) || g.href : GAMES.find((x) => x.id === 'fuse').online;      // an online match: Fuse's earlier version has them
       const colors = g ? g.colors : ['#29e7ff', '#ff3df2'];
       return `<li class="${c.done ? 'done' : ''}" style="--a:${colors[0]};--b:${colors[1]}">
         <a href="${href}"><span class="td-txt">${c.done ? '✓ ' : ''}${esc(c.text)}</span>

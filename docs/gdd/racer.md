@@ -1,6 +1,6 @@
 # Skyline Rush: Game Design Document
 
-**Version:** 1.0 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 1.0 · **Updated:** 2026-12-30 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
 
 ## Summary
 An endless hover-car racer down a neon elevated highway that keeps getting faster.
@@ -38,6 +38,7 @@ drive → dodge and near-miss → cells → boost → faster zone → crash → 
 | Zones | implemented | MVP | Five city zones as distance grows | `src/racer/world.js` |
 | Missions and skins | implemented | MVP | Missions unlock six car skins | `src/racer/save.js` |
 | Online race | implemented | MVP | Up to four race to 3,000 m; rivals are see-through cars | `src/shared/feed.js` |
+| Loading poster | implemented | polish | The car drives the lap's real height profile to the line; the title stands on the hills (rebuilt version) | `src/loading/racer.js` |
 
 ## Decisions
 
@@ -47,4 +48,5 @@ drive → dodge and near-miss → cells → boost → faster zone → crash → 
 | D-002 | 2026 | Online races run each player's own copy from the shared seed | A server-run race | No server simulation; the free plan holds | online |
 
 ## Change log
+- 2026-12-30: loading poster; the rebuilt version is for computers and tablets, phones play this one.
 - 2026-12-17: key art on the loading screen and share image.

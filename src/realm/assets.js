@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loading } from '../shared/loading.js';
 
 // game pages live one folder below the site root; the hall sets <html data-root="./">
 const ROOT = new URL(`${document.documentElement.dataset.root || '../'}realm/`, document.baseURI);
@@ -15,7 +16,7 @@ export const progress = {
   listeners: new Set(),
   track(promise) {
     this.wanted++;
-    const tick = () => { this.done++; this.listeners.forEach((f) => f(this.done / this.wanted)); };
+    const tick = () => { this.done++; loading.files(this.done, this.wanted); this.listeners.forEach((f) => f(this.done / this.wanted)); };
     promise.then(tick, tick);
     return promise;
   },

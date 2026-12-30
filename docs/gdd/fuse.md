@@ -1,6 +1,6 @@
 # Fuse: Game Design Document
 
-**Version:** 1.0 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 1.0 · **Updated:** 2026-12-30 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
 
 ## Summary
 A bomb-arena battle for four Fuselings, the toy robots Blip, Ember, Moss and Pip. You drop bombs to blast crates, find power-ups and trap rivals.
@@ -36,6 +36,7 @@ pick Fuseling and bots → round: bomb, collect, trap → last one standing → 
 | Result portraits | implemented | polish | Winner celebrates; your defeated face when you lose | `src/fuse/main.js` |
 | Turn buffer | implemented | polish | A turn pressed up to 120 ms before a gap still happens, on every input | `src/fuse/main.js` |
 | Online battle | implemented | MVP | Up to four, bots in empty seats, lockstep | `src/fuse/main.js` |
+| Loading poster | implemented | polish | A spark burns along the cord to the bomb while the Fuselings watch; the blast opens onto the game (rebuilt version) | `src/loading/fuse.js` |
 
 ## Decisions
 
@@ -49,5 +50,6 @@ pick Fuseling and bots → round: bomb, collect, trap → last one standing → 
 - **Idea:** the 3D bots could show the same expressions as the portraits (blink, squint before a blast, cheer).
 
 ## Change log
+- 2026-12-30: loading poster; the rebuilt version is for computers and tablets, phones play this one.
 - 2026-12-17: character select portraits, result portraits, turn buffer for keys and gamepad.
 - 2026-12-17: setup screen redesign for phones: square portraits on cards in each bot's colour, even option grids, full-width Play online, one-line hint.

@@ -36,8 +36,16 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 - **Service worker** only runs on the built site (`npm run build && npm run preview`); `vite.config.js` writes `dist/sw.js` with content hashes. Test offline changes against preview, not dev.
 
 - **The hall is path-traced pictures** (`public/realm/hall/`, made by `tools/forge/museum.py`, `museum_shoot.py`, `museum_pack.py`), stored as light per lamp, not as images to look at. `hall.json` holds the cameras; change a camera in `museum_shoot.py`, then shoot and pack again, or the live beams and hit areas will be off.
-- **Two versions of each game.** The hall opens the rebuilt pages (`racer/circuit.html`, `guard/garden.html`, `fuse/arena.html`, `pulse/live.html`; code in `src/circuit`, `src/glow`, `src/boom`, `src/beat`). Each folder's `index.html` is the earlier version, kept because only it has online play.
+- **Two versions of each game.** On a computer or tablet the hall opens the rebuilt pages (`racer/circuit.html`, `guard/garden.html`, `fuse/arena.html`, `pulse/live.html`; code in `src/circuit`, `src/glow`, `src/boom`, `src/beat`). Each folder's `index.html` is the earlier version, kept because only it has online play and because phones play it (all but Pulse).
 - **`src/pwa/needs.js`** lists what "Save for offline" fetches for each rebuilt game. Add a file there when a game starts loading a new one.
+
+## Loading screens and devices
+
+- **A rebuilt game's page loads `src/loading/<game>.js`, not the game.** That puts the poster up, checks the device and only then `import()`s `main.js`. Don't add a script tag for the game or import anything heavy (three.js, `src/realm/`) from `src/loading/`, `src/shared/loading.js` or `src/shared/device.js`: the poster would wait for it, and phones would download it.
+- Games report through `src/shared/loading.js`: files count themselves (`src/realm/assets.js`), then `loading.step(0..1)`, then `loading.done()`. `files` in each scene is how many the game asks for; correct it when that changes a lot.
+- `src/loading/art/` is generated (`tools/art/posters.cjs`, then `posters.py`); don't hand-edit it.
+- `heavy: true` in `src/gallery/games.js` keeps a game off phones. `pageFor(game)` is the page to open for this device: use it instead of `game.href` for links.
+- Tests: `tests/device.test.js`, `tests/loading.cjs`. `?poster=0.6` holds a poster still; `?device=phone|tablet|computer` overrides the check.
 
 ## Online play
 
@@ -51,7 +59,7 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 ## Level, XP and daily challenges
 
 - `Profile.award(game, xp, stats)` (`src/shared/profile.js`) counts a finished solo run: its XP, and its `stats` toward today's challenges (`src/shared/daily.js`, stat names in `POOL`). `addOnline` goes through it as game `'online'`. Each game calls it once per run, beside its own save; autoplay and autopilot runs earn nothing, and a feed duel counts only through `feed.js`.
-- `daily.js` has no DOM and no clock (the day key is passed in): picks come from a hash of the local date, so every player gets the same three. Tests: `tests/daily.test.js`.
+- `daily.js` has no DOM and no clock (the day key is passed in): picks come from a hash of the local date, so every player gets the same three, except that a phone swaps out what it can't finish (`NOT_ON_PHONES`). A challenge whose stat only a rebuilt game reports belongs in that list. Tests: `tests/daily.test.js`, `tests/device.test.js`.
 - `xpStrip(card, award, before)` (`src/shared/xpbar.js`) draws the level bar on a results card.
 - Rewards: `src/shared/rewards.js` (data only) maps levels to profile pictures. `Profile.avatar()` falls back to the default when the saved pick is missing or locked, and `award()` returns `unlocks`. Tests: `tests/rewards.test.js`.
 - First-time tips: `coach(game, steps)` (`src/shared/coach.js`) shows once per game; seen ones live in `arcade.coach`. They skip themselves when `navigator.webdriver` is set, so browser tests never meet them unless the page has `?tips=on` (`tests/tips.cjs`).

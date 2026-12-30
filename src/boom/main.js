@@ -2,10 +2,10 @@
 //   ?autoplay (&timescale=N)  a bot plays for you     ?seed=N  fixed rounds     ?target=N  rounds to win     ?tier=0|1|2     ?arena=0..3
 import { Save } from '../fuse/save.js';
 import { alarm, blip, countdown, loadSounds, music, playMusic, setPrefs, sfx, vibrate } from '../fuse/sound.js';
-import { progress } from '../realm/assets.js';
 import { Stage } from '../realm/stage.js';
 import { audio } from '../shared/audio.js';
 import { showLoadError } from '../shared/loaderror.js';
+import { loading } from '../shared/loading.js';
 import { canVibrate, setPlaying } from '../shared/mobile.js';
 import { Profile } from '../shared/profile.js';
 import { played } from '../shared/resume.js';
@@ -82,8 +82,8 @@ function wire() {
 }
 
 (async () => {
-  progress.listeners.add((k) => { const b = $('loadbar'); if (b) b.style.transform = `scaleX(${k})`; }); try { stage = await new Stage(canvas, { tier: quality.tier, fov: 34 }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
-  theatre = new Theatre(stage, quality.tier); const sounds = loadSounds().catch((err) => console.warn('sounds:', err)); await theatre.load(); addEventListener('resize', fit); fit(); document.body.classList.toggle('touch', input.touch); round({ quiet: true }); await Promise.all([theatre.warm(), sounds]); wire(); stage.renderer.setAnimationLoop(frame); if (AUTO) begin(); else title();
+  try { stage = await new Stage(canvas, { tier: quality.tier, fov: 34 }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
+  theatre = new Theatre(stage, quality.tier); const sounds = loadSounds().catch((err) => console.warn('sounds:', err)); await theatre.load(); addEventListener('resize', fit); fit(); document.body.classList.toggle('touch', input.touch); round({ quiet: true }); loading.step(0.35); await Promise.all([theatre.warm().then(() => loading.step(0.8)), sounds]); wire(); stage.renderer.setAnimationLoop(frame); if (AUTO) begin(); else title(); loading.done();
 })().catch((err) => { console.error(err); showLoadError('Something went wrong while loading. Check your connection and try again.'); });
 
 window.fuse = {

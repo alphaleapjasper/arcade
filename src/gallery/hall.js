@@ -3,6 +3,7 @@
 import { audio } from '../shared/audio.js';
 import { load, save } from '../shared/store.js';
 import { coarse, quality } from '../shared/quality.js';
+import { pageFor } from '../shared/device.js';
 import { GAMES } from './games.js';
 import { Camera, Photo, ROOT } from './photo.js';
 import { SONG, Tunes } from './tunes.js';
@@ -64,7 +65,7 @@ async function show(i, fast = false) {
   if (coming) { here = coming.to; } const to = place(v); to.index = i; const into = here.index < 0 && i >= 0, out = here.index >= 0 && i < 0, side = Math.sign(i - here.index);
   coming = { to, view: v, t: 0, into, out, side, match: into ? matched(here, to, GAMES[i].id) : out ? matched(to, here, GAMES[here.index].id) : null }; sound('walk');
 }
-function go(id) { if (leaving) return; const g = GAMES.find((x) => x.id === id); if (!g) return; if (reduced || !here) { location.href = g.href; return; } leaving = { g, t: 0 }; document.body.classList.add('leaving'); sound('go'); }
+function go(id) { if (leaving) return; const g = GAMES.find((x) => x.id === id), page = g && pageFor(g); if (!page) return; if (reduced || !here) { location.href = page; return; } leaving = { page, t: 0 }; document.body.classList.add('leaving'); sound('go'); }
 addEventListener('pageshow', (e) => { if (!e.persisted) return; leaving = null; document.body.classList.remove('leaving'); });
 
 // ------------------------------------------------------------------ light
@@ -122,7 +123,7 @@ function frame(now) {
     if (c.match) { const m = c.match(c.into ? e : 1 - e); [from, to] = c.into ? [m.wide, m.close] : [m.close, m.wide]; centre = m.at; } else { from = [c.side * 0.75 * e, 0]; to = [-c.side * 0.75 * (1 - e), 0]; }
     paint(here, photo.a, from, beat); paint(c.to, photo.b, to, beat); const across = c.into || c.out ? 0 : c.side * 0.13 * v;
     Object.assign(post, { mixed: c.match ? ease(clamp((e - 0.22) / 0.56, 0, 1)) : clamp((e - 0.30) / 0.40, 0, 1), sweep: [across, 0], zoom: c.match ? 0.11 * v : 0, centre }); if (c.t >= 1) { here = c.to; coming = null; }
-  } else if (leaving) { leaving.t += dt / 0.85; const e = Math.min(1, leaving.t) ** 2; paint(here, photo.a, [0, 1.5 * e], beat); Object.assign(post, { zoom: 0.12 * e, fade: clamp((leaving.t - 0.35) / 0.6, 0, 1) }); if (leaving.t >= 1 && !leaving.gone) { leaving.gone = true; location.href = leaving.g.href; } }
+  } else if (leaving) { leaving.t += dt / 0.85; const e = Math.min(1, leaving.t) ** 2; paint(here, photo.a, [0, 1.5 * e], beat); Object.assign(post, { zoom: 0.12 * e, fade: clamp((leaving.t - 0.35) / 0.6, 0, 1) }); if (leaving.t >= 1 && !leaving.gone) { leaving.gone = true; location.href = leaving.page; } }
   else { paint(here, photo.a, [drag * 0.6, 0], beat); if (drag) post.sweep = [drag * 0.03, 0]; }
   photo.show(post); label(); music();
 }
@@ -139,7 +140,7 @@ function label() {
 }
 canvas.addEventListener('pointermove', (e) => { pointerType = e.pointerType; if (e.pointerType !== 'mouse') return; look.tx = e.clientX / innerWidth * 2 - 1; look.ty = 1 - e.clientY / innerHeight * 2; hovered = pick(e.clientX, e.clientY); canvas.style.cursor = hovered ? 'pointer' : ''; if (hovered && here.index < 0) view(nameOf(GAMES.findIndex((g) => g.id === hovered))).catch(() => {}); });
 canvas.addEventListener('pointerleave', () => { hovered = null; look.tx = look.ty = 0; });
-canvas.addEventListener('click', (e) => { if (lobby.dragged) return; const id = pick(e.clientX, e.clientY); if (!id) return; if (here.index < 0) lobby.select(GAMES.findIndex((g) => g.id === id)); else go(id); });
+canvas.addEventListener('click', (e) => { if (lobby.dragged) return; const id = pick(e.clientX, e.clientY); if (!id) return; if (here.index < 0) lobby.select(GAMES.findIndex((g) => g.id === id)); else lobby.go(id); });
 addEventListener('deviceorientation', (e) => { if (e.gamma == null || pointerType === 'mouse') return; look.tx = clamp(e.gamma / 28, -1, 1); look.ty = clamp((45 - e.beta) / 40, -1, 1); });
 
 // ------------------------------------------------------------------ sound

@@ -1,6 +1,6 @@
 # Pulse: Game Design Document
 
-**Version:** 1.0 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 1.0 · **Updated:** 2026-12-30 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
 
 ## Summary
 A four-lane rhythm game in a neon synthwave world. Notes ride down lanes toward a hit line, and you tap (or press D F J K) as each arrives.
@@ -46,6 +46,7 @@ pick song and difficulty → play → grade, best, XP → retry or a harder char
 | Calibration | implemented | MVP | Per-device offset | `src/pulse/main.js` |
 | Song covers | implemented | polish | A cover on a spinning record in the song select and results | [art bible](../art/ART.md) |
 | Online duel | implemented | MVP | Two players, same song and seed, rivals bar and versus card | `src/shared/feed.js` |
+| Loading poster | implemented | polish | The five songs light the five letters, bar by bar, over the crowd (rebuilt version) | `src/loading/pulse.js` |
 
 ## Decisions
 
@@ -59,4 +60,5 @@ pick song and difficulty → play → grade, best, XP → retry or a harder char
 - **Risk:** five songs is a small library. Adding one takes an mp3 plus two scripts (README).
 
 ## Change log
+- 2026-12-30: loading poster. The rebuilt version stays on phones.
 - 2026-12-17: song covers on the select and results.

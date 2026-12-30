@@ -101,13 +101,6 @@ body.paintball {
 .field-info b {display:block;font-size:clamp(19px,1.5vw,28px);letter-spacing:.06em}
 .field-info span,#record {display:block;font-size:14px;letter-spacing:.1em;color:#ccd1cf;margin-top:4px;text-transform:uppercase}
 .guide-btn svg {width:26px;height:26px}
-.preparing {
-  position:fixed;inset:0;z-index:32;background:#050c10ca;display:grid;place-content:center;text-align:center;gap:18px;text-transform:uppercase;
-}
-.preparing b {font-size:24px;letter-spacing:.09em}
-.preparing>div {height:3px;width:min(76vw,360px);background:#ffffff50;margin:auto}
-#loadbar {height:100%;display:block;width:5%;background:var(--accent);transition:width .35s}
-#retry {color:var(--accent)}
 .setup {background:linear-gradient(90deg,#070e11ef,#060b10b3 40%,transparent 82%);overflow:auto;gap:28px;justify-content:flex-start}
 .editor {width:min(498px,100%);margin:auto 0;animation:enter .4s ease both}
 .front h2,.paintball .screen h2 {margin:0;font-size:clamp(36px,5vh,62px);letter-spacing:.015em}
@@ -388,7 +381,8 @@ body.coarse .touch-ui { display: block; }
 body.coarse .lock-hint { display: none !important; }
 body.coarse .gren-pill em { display: none; }
 body.coarse .hud-bl { bottom: max(148px, calc(env(safe-area-inset-bottom) + 138px)); }
-body.coarse .hud-br { bottom: max(148px, calc(env(safe-area-inset-bottom) + 138px)); }
+body.coarse .hud-br { bottom: max(190px, calc(env(safe-area-inset-bottom) + 182px)); }   /* clear of the three rows of buttons */
+body.coarse .pause-btn { width: 44px; height: 44px; }
 
 .t-stick {
   position: fixed;
@@ -451,6 +445,12 @@ body.coarse .hud-br { bottom: max(148px, calc(env(safe-area-inset-bottom) + 138p
 .t-btn.ads {
   background: rgba(25, 211, 255, 0.45);
   border-color: var(--cobalt);
+}
+/* tablets: room for bigger buttons */
+@media (min-width: 700px) and (min-height: 600px) {
+  .t-actions { grid-template-columns: repeat(3, 68px); gap: 10px; right: max(22px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); }
+  .t-btn { height: 60px; font-size: 14px; }
+  body.coarse .hud-br { bottom: max(242px, calc(env(safe-area-inset-bottom) + 220px)); }
 }
 
 @media(max-width:850px),(max-height:540px) {

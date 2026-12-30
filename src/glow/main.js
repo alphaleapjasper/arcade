@@ -5,9 +5,9 @@ import { Save } from '../guard/save.js';
 import { TARGETING, makeWaves } from '../guard/rules.js';
 import { Pace } from '../glowguard/pace.js';
 import { Sound } from '../glowguard/sound.js';
-import { progress } from '../realm/assets.js';
 import { Stage } from '../realm/stage.js';
 import { showLoadError } from '../shared/loaderror.js';
+import { loading } from '../shared/loading.js';
 import { Profile } from '../shared/profile.js';
 import { played } from '../shared/resume.js';
 import { quality } from '../shared/quality.js';
@@ -134,9 +134,9 @@ function wire() {
 function fit() { stage.setSize(innerWidth, innerHeight); const small = innerHeight < 520 || innerWidth < 700; theatre.margins = screen === 'maps' ? { top: 60, bottom: innerHeight * 0.36, left: 0, right: 0 } : { top: small ? 54 : 70, bottom: small ? 96 : 138, left: 8, right: 8 }; }
 
 (async () => {
-  progress.listeners.add((k) => { const b = $('loadbar'); if (b) b.style.transform = `scaleX(${k})`; }); const tier = quality.tier;
+  const tier = quality.tier;
   try { stage = await new Stage(canvas, { tier, fov: 50 }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
-  theatre = new Theatre(stage, sound, tier); await theatre.load(); addEventListener('resize', fit); fit(); await grow(auto ? +(q.get('map') || 0) : 0, { gold: 520 }); await theatre.warm(); wire(); document.body.classList.toggle('touch', input.touch); stage.renderer.setAnimationLoop(frame); if (auto) await begin(+(q.get('map') || 0)); else await title();
+  theatre = new Theatre(stage, sound, tier); await theatre.load(); addEventListener('resize', fit); fit(); await grow(auto ? +(q.get('map') || 0) : 0, { gold: 520 }); loading.step(0.35); await theatre.warm(); loading.step(0.9); wire(); document.body.classList.toggle('touch', input.touch); stage.renderer.setAnimationLoop(frame); if (auto) await begin(+(q.get('map') || 0)); else await title(); loading.done();
 })().catch((err) => { console.error(err); showLoadError('Something went wrong while loading. Check your connection and try again.'); });
 
 window.guard = {

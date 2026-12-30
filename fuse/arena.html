@@ -9,10 +9,11 @@
   <title>Fuse · Arcade</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d0624'/%3E%3Ccircle cx='29' cy='38' r='18' fill='%23ff7a2f'/%3E%3Cpath d='M38 22c3-9 9-10 14-8' stroke='%23ffd23d' stroke-width='5' fill='none'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../src/boom/boom.css">
+  <link rel="stylesheet" href="../src/loading/poster.css">
 </head>
 <body data-screen="loading">
   <canvas id="stage" aria-label="Fuse game view"></canvas>
-  <div id="loader"><h1>Fuse</h1><div class="bar"><i id="loadbar"></i></div><p>Winding up the robots</p></div>
+  <div id="loader" class="poster poster-fuse"><a class="p-back" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Arcade</a></div>
 
   <main id="title">
     <a class="back" href="../">Arcade</a>
@@ -47,6 +48,6 @@
   <section id="paused" class="sheet"><h2>Paused</h2><button id="p-resume" class="main" type="button">Continue</button><div class="row"><button id="p-again" type="button">New match</button><button id="p-quit" type="button">Change setup</button></div>
     <label><span>Sound effects</span><input id="i-sound" type="checkbox"></label><label><span>Music</span><input id="i-music" type="checkbox"></label><label id="l-vibrate"><span>Vibration</span><input id="i-vibrate" type="checkbox"></label><label><span>Steady camera</span><input id="i-calm" type="checkbox"></label></section>
   <section id="over" class="sheet"><div class="top"><img id="o-face" alt=""><div><h2 id="o-title"></h2><p id="o-sub"></p></div></div><ul id="o-list"></ul><div class="row"><button id="o-again" class="main" type="button">Rematch</button><button id="o-setup" type="button">Change setup</button></div></section>
-  <script type="module" src="../src/boom/main.js"></script>
+  <script type="module" src="../src/loading/fuse.js"></script>
 </body>
 </html>

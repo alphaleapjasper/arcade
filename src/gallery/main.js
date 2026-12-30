@@ -4,14 +4,17 @@ import './gallery.css';
 import * as pwa from '../shared/pwa.js';
 import * as ui from '../shared/ui.js';
 import { startLobby } from './lobby.js';
+import { GAMES } from './games.js';
+import { pageFor, runsHere } from '../shared/device.js';
 
 const $ = (s) => document.querySelector(s);
 
 // ------------------------------------------------------------------ install and offline
 const mb = (n) => `${Math.max(0.1, n / 1048576).toFixed(n > 10485760 ? 0 : 1)} MB`;
 function wireOffline(btn) {
-  if (!pwa.offlineSupported) return;
-  const game = btn.dataset.game;
+  const g = GAMES.find((x) => x.id === btn.dataset.game);
+  if (!pwa.offlineSupported || !pageFor(g)) return;
+  const game = runsHere(g) ? g.id : `${g.id}-phone`;      // what this device plays
   pwa.gameStatus(game).then((s) => showStatus(btn, s)).catch(() => {});
   btn.addEventListener('click', async () => {
     btn.disabled = true;

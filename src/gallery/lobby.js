@@ -10,6 +10,7 @@ import { GAMES } from './games.js';
 import { progress } from './progress.js';
 import { renderToday, todayCount } from './today.js';
 import { Profile } from '../shared/profile.js';
+import { pageFor, runsHere, sendLink } from '../shared/device.js';
 
 const $ = (s) => document.querySelector(s);
 const N = GAMES.length;
@@ -39,7 +40,9 @@ export function startLobby({ wireOffline, install }) {
     if (g) {
       card.style.setProperty('--a', g.colors[0]); card.style.setProperty('--b', g.colors[1]);
       $('#l-kind').textContent = g.kind; $('#l-title').textContent = g.title; $('#l-title').className = g.face; $('#l-tag').textContent = g.tagline; $('#l-best').textContent = progress(g.id).best; $('#l-keys').textContent = g.controls;
-      const p = $('#l-play'); p.href = g.href; p.setAttribute('aria-label', `Play ${g.title}`); const o = $('#l-online'); o.hidden = !g.online; if (g.online) { o.href = g.online; o.setAttribute('aria-label', `Play ${g.title} online, in its earlier version`); }
+      const p = $('#l-play'), page = pageFor(g), full = runsHere(g); p.hidden = !page; if (page) p.href = page; p.setAttribute('aria-label', `Play ${g.title}`); $('#l-send').hidden = !!page;
+      $('#l-where').textContent = full ? '' : page ? 'Phone version. The full game runs on a laptop or iPad.' : 'Too heavy for a phone. Open it on a laptop or iPad.';
+      const o = $('#l-online'); o.hidden = !g.online || !full; if (g.online) { o.href = g.online; o.setAttribute('aria-label', `Play ${g.title} online, in its earlier version`); }
     }
     card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
   }
@@ -76,11 +79,13 @@ export function startLobby({ wireOffline, install }) {
   let wheel = 0; addEventListener('wheel', (e) => { if (e.target.closest('.g-sheet-wrap') || e.ctrlKey) return; const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX; if (Math.abs(d) < 12 || e.timeStamp - wheel < 1100) return; wheel = e.timeStamp; select(lobby.index + Math.sign(d)); }, { passive: true });
 
   // ---------------------------------------------------------------- Play and Continue
-  function play(g) { if (!g) return; if (lobby.launch) lobby.launch(g.id); else location.href = g.href; }
+  function play(g) { if (!g) return; const page = pageFor(g); if (!page) { send(g); return; } if (lobby.launch) lobby.launch(g.id); else location.href = page; }
+  async function send(g) { const said = await sendLink(g, './'); if (said) ui.toast(said); }
+  $('#l-send').addEventListener('click', () => send(GAMES[lobby.index]));
   $('#l-play').addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); play(GAMES[lobby.index]); });
   if (last) {
     const g = GAMES.find((x) => x.id === last.game);
-    if (g) {
+    if (g && pageFor(g)) {      // nothing to continue where the game can't run
       const c = $('#continue'); c.hidden = false; c.style.setProperty('--a', g.colors[0]);
       $('#c-title').textContent = g.title; $('#c-label').textContent = last.label || ''; c.setAttribute('aria-label', `Continue ${g.title}`); c.addEventListener('click', () => play(g));
     }

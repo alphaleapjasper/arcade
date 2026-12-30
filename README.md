@@ -23,6 +23,10 @@ The hall opens the rebuilt games. Their earlier versions are still in each folde
 
 The hall (`index.html`) is a concrete gallery with an exhibit for each game, built and path traced in Blender (`tools/forge/museum.py`) and relit live in the browser. A still paints at once and the live hall (about 1 MB for the first view) fades in over it. Click an exhibit or a card to walk up to it, then Play.
 
+**Loading screens.** Each game opens on its own poster (`src/loading/`), where the title is the progress bar: the car drives the lap's real hills, a light walks the forest road, a spark burns to the bomb, five songs light five letters, paint takes three flags. The poster and its few kilobytes of code arrive first and the game downloads behind it.
+
+**Phones, tablets and computers.** Pulse runs everywhere. The other rebuilt games want a laptop, a desktop or a tablet: at phone size they take 500 to 860 MB of graphics memory and 22 to 44 MB to download, against Pulse's 170 MB and 3 MB. A phone opens the earlier version of Skyline Rush, Glowguard and Fuse instead (2 to 3 MB each) and gets a link to send for Chromafront, which has none. `src/shared/device.js` decides; `heavy` in `src/gallery/games.js` marks the games.
+
 Every page can be installed (web manifest, service worker) and played offline: each game card has **Save for offline**, and every result screen has **Share**, which makes a score card image from the game view (the system share sheet on phones; otherwise the image is downloaded and the link copied).
 
 Built with [three.js](https://threejs.org), [postprocessing](https://github.com/pmndrs/postprocessing) (bloom, tone mapping, chromatic aberration, SMAA) and Vite. Sound is our own Web Audio code; Pulse judges every tap against the audio clock.
@@ -54,6 +58,7 @@ npm run preview    # serves dist/ on http://localhost:4173/
 Useful URL flags:
 
 - any page: `?fps` shows frame time, CPU time per frame, draw calls and the quality tier; `?tier=0|1|2` forces a quality tier (it otherwise starts from the device and steps down if frames drop under 50 fps).
+- a rebuilt game: `?poster=0.6` holds its loading screen at 60% and leaves the game out; `?device=phone|tablet|computer` pretends to be one.
 - `pulse/?autoplay` plays itself; add `&simclock=4` to run on a silent simulated clock at 4x speed.
 - `racer/?autopilot&seed=7` drives itself on a fixed course; `&timescale=4` runs it faster.
 - `fuse/?autoplay` starts a match where your Fuseling is a bot too; `&seed=3` fixes the rounds, `&target=1` sets the round wins per match, `&timescale=8` runs it faster.
@@ -64,7 +69,7 @@ The service worker only runs on the built site (`npm run build`, then `npm run p
 
 ## On phones
 
-Every game is built for touch on iPhone and Android, upright or sideways, and keeps clear of notches and the home bar.
+Every game has a version built for touch on iPhone and Android, upright or sideways, that keeps clear of notches and the home bar. For Skyline Rush, Glowguard and Fuse that is the earlier version, and the notes below are about it; Chromafront needs a tablet or a computer. Daily challenges on a phone leave out Chromafront and the Skyline Rush podium, which the phone versions can't finish, and the hall shows your records from the version your device plays.
 
 - **Home screen as a game lobby:** on a touch screen the Arcade opens like a game's home screen.
   - Swipe the 3D portals left and right; the game in the middle plays its music.
@@ -113,6 +118,7 @@ node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 
 Against the built site (`npm run build && npm run preview`):
 
 ```sh
+node tests/loading.cjs http://localhost:4173/  # loading screens: up before the game, only forward, fit every screen, a lost connection, phones
 node tests/offline.cjs http://localhost:4173/  # worker installs, "Save for offline" (src/pwa/needs.js), then races with the network cut
 node tests/load.cjs    http://localhost:4173/  # first visit on Fast 3G and CPU x4: first paint, ready time, bytes
 ```
@@ -158,6 +164,8 @@ To add a song: put the mp3 in `public/pulse/songs/`, add an entry to `songs.json
 Add a folder with its own `index.html` and `src/<game>/`, list the page in `vite.config.js`, then add an entry to `src/gallery/games.js`, a card and a screen picture in `public/gallery/`, and an exhibit to the hall (`tools/forge/museum.py`, a camera in `museum_shoot.py`, then `museum.sh` and `museum_pack.py`). List the files it loads in `src/pwa/needs.js` so "Save for offline" finds them, give the page the same head tags as the others (the inline `@view-transition` style, manifest, icons, link preview) and import `src/shared/pwa.js`.
 
 Then do the art and the docs:
+- give it a loading screen: a scene in `src/loading/<game>.js` that its page loads instead of the game, its colours in `src/loading/poster.css`, its lettering and shapes from `tools/art/posters.py`;
+- measure it at phone size and mark it `heavy` if a phone can't carry it;
 - make its key art (see [docs/art/ART.md](docs/art/ART.md)), cut it with `tools/art/normalize.py` and draw its link preview with `tools/art/og.cjs`;
 - write a one-page design doc in [docs/gdd/](docs/gdd/README.md);
 - re-capture the hall posters with `node tools/capture-posters.cjs`, which writes only the gallery's own images; `ONLY=og-live` would replace the key-art previews with gameplay shots.
@@ -178,7 +186,7 @@ Sources and credits for the music, sound effects and fonts are in [SOURCES.md](S
 
 ## Illustrated art
 
-The 2D art is the key art on each game's loading screen, the gallery cards, link previews, Fuse portraits, Glowguard enemy cards and tower icons, Pulse song covers and profile pictures. It is AI-generated, and [docs/art/ART.md](docs/art/ART.md) is the art bible: style per game, prompt rules and sizes. [docs/art/manifest.json](docs/art/manifest.json) lists every image with its prompt and generation id.
+The 2D art is the key art on the earlier versions' loading screens, the gallery cards, link previews, Fuse portraits, Glowguard enemy cards and tower icons, Pulse song covers and profile pictures. It is AI-generated, and [docs/art/ART.md](docs/art/ART.md) is the art bible: style per game, prompt rules and sizes. [docs/art/manifest.json](docs/art/manifest.json) lists every image with its prompt and generation id.
 
 - `tools/art/normalize.py` cuts the raw sheets in `tools/art/.raw/` (gitignored) into webp.
 - `tools/art/og.cjs` draws the 1200×630 share images.

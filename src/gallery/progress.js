@@ -1,11 +1,12 @@
 // Progress across the Arcade, read straight from each game's save on this device (no game code
 // loads): a one-line "best" for each game's card, and the rows of the Progress sheet.
 import { load } from '../shared/store.js';
+import { phone } from '../shared/device.js';
 
 const n = (v) => (v | 0).toLocaleString();
 
 /** { best: short line or '', stars: [have, of] or null, rows: [[label, value]...] } for a game id. */
-export function progress(id) {
+export function progress(id, onPhone = phone) {
   if (id === 'pulse') {
     const b = load('pulse.best', {});
     const list = Object.values(b).filter(Boolean);
@@ -15,6 +16,14 @@ export function progress(id) {
       best: top ? `Best ${n(top.score)} · ${top.grade}` : '',
       stars: [stars, 45],
       rows: [['Songs cleared', `${list.length} of 15`], ['Best score', top ? n(top.score) : '–'], ['Full combos', String(list.filter((r) => r.fc).length)]],
+    };
+  }
+  if (id === 'racer' && onPhone) {      // a phone plays the earlier version, which keeps its own save
+    const d = load('racer', { best: 0, bestDist: 0, runs: 0 });
+    return {
+      best: d.best ? `Best ${n(d.best)}` : '',
+      stars: null,
+      rows: [['Best score', d.best ? n(d.best) : '–'], ['Longest run', d.bestDist ? `${n(d.bestDist)} m` : '–'], ['Runs', n(d.runs)]],
     };
   }
   if (id === 'racer') {

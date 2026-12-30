@@ -36,7 +36,13 @@ Team matches are local, with one player and eleven bots. Simulation runs at a fi
 | F, G, H | Toggle flashlight, bounced lighting and HUD |
 | Hold Tab, Esc | Scoreboard and pause |
 
-On a touchscreen, move with the left stick, drag on the right to aim and tap the action buttons. Push the stick fully forward to sprint.
+Chromafront runs on computers and tablets. At phone size it still takes about 630 MB of graphics memory and a 44 MB download, so a phone is told so on the loading screen and offered the link to send ([device check](../../src/shared/device.js)).
+
+On a tablet, move with the left stick, drag on the right to aim and tap the action buttons. Push the stick fully forward to sprint.
+
+## Loading
+
+The page opens on a poster ([`src/loading/paintball.js`](../../src/loading/paintball.js)): Ember's paint pushes across Cobalt's half and takes flags A, B and C as the arena downloads and its pipelines compile. The menu follows when the arena is ready.
 
 ## Sound
 

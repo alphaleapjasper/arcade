@@ -4,8 +4,10 @@
 import { load, save } from './store.js';
 import { randomName } from '../../server/src/names.js';
 import * as Daily from './daily.js';
+import { phone } from './device.js';
 import { avatarFor, unlocked, unlocksBetween } from './rewards.js';
 
+const ELSEWHERE = phone ? Daily.NOT_ON_PHONES : [], worded = (c) => (phone && c.lite ? { ...c, text: c.lite } : c);      // today's challenges, as this device plays them
 const fresh = { v: 1, id: '', name: '', xp: 0, online: { played: 0, wins: 0 }, games: {}, daily: Daily.fresh() };
 
 export const Profile = {
@@ -26,7 +28,7 @@ export const Profile = {
   snapshot() { return { level: this.level(), progress: this.progress(), xp: this.data.xp }; },
   /** Today's daily challenges with progress, and the streak. */
   daily(day = Daily.dayKey()) {
-    return { list: Daily.today(this.data.daily, day), streak: Daily.streakNow(this.data.daily, day) };
+    return { list: Daily.today(this.data.daily, day, ELSEWHERE).map(worded), streak: Daily.streakNow(this.data.daily, day) };
   },
   /**
    * Count a finished run: xp for the run itself, and stats for today's challenges (see daily.js).
@@ -35,11 +37,11 @@ export const Profile = {
   award(game, xp, stats = {}, day = Daily.dayKey()) {
     const before = this.snapshot();
     const d = this.data;
-    const r = Daily.report(d.daily, day, game, stats);
+    const r = Daily.report(d.daily, day, game, stats, ELSEWHERE);
     d.xp += Math.max(0, Math.round(xp)) + r.xp;
     this.write();
     const after = this.snapshot();
-    return { xp: Math.max(0, Math.round(xp)), dailyXp: r.xp, completed: r.completed, allDone: r.allDone, streak: r.streak, before, after, levelUp: after.level > before.level, unlocks: unlocksBetween(before.level, after.level) };
+    return { xp: Math.max(0, Math.round(xp)), dailyXp: r.xp, completed: r.completed.map(worded), allDone: r.allDone, streak: r.streak, before, after, levelUp: after.level > before.level, unlocks: unlocksBetween(before.level, after.level) };
   },
   /** Count an online match. Returns {xp, levelUp} (and the rest of award()). */
   addOnline(game, won) {

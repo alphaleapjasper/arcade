@@ -8,9 +8,10 @@ import { xpStrip } from '../shared/xpbar.js';
 import { shareScore } from '../shared/share.js';
 import { played } from '../shared/resume.js';
 import { setPlaying } from '../shared/mobile.js';
+import { loading } from '../shared/loading.js';
+import { showLoadError } from '../shared/loaderror.js';
 import { hydrateIcons, sheet, settingsList, confetti, confirmBox } from '../shared/ui.js';
 import { Stage } from '../realm/stage.js';
-import { progress as assetProgress } from '../realm/assets.js';
 import { Match, STEP, WEAPONS, MODES, DIFFS, TEAM_COLORS } from './rules.js';
 import { SquadAI } from './ai.js';
 import { PaintballWorld } from './world.js';
@@ -174,7 +175,6 @@ syncMute();
 $('#mute').onclick = toggleMute;
 $('#fullscreen').classList.toggle('hidden', !document.fullscreenEnabled);
 $('#fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-$('#retry').onclick = () => location.reload();
 const controls = $('#controls');
 $('#open-controls').onclick = $('#p-controls').onclick = () => controls.classList.remove('hidden');
 $('#close-controls').onclick = () => controls.classList.add('hidden');
@@ -357,11 +357,7 @@ $('#p-settings').addEventListener('click', openSettings);
 function startNewMatch(opts = {}) {
   sfx.unlock();
   if (!AUTOPLAY && !INSPECT && navigator.userActivation?.isActive !== false) requestLockSafe();
-  if (!ready) {
-    queued = opts;
-    $('#loader').classList.remove('hidden');
-    return;
-  }
+  if (!ready) { queued = opts; return; }     // the loading screen is still up; it starts once the arena is in
   mouse.ads = mouse.fire = mouse.tap = false;
   acc = 0;
   hitmarkTimer = 0;
@@ -470,7 +466,7 @@ window.addEventListener('keydown', (e) => {
     if (code === 'Escape') $('.g-dialog [data-a=no]').click();
     return;
   }
-  if (queued || !$('#loader').classList.contains('hidden')) return;
+  if (queued || !ready) return;
   if (!controls.classList.contains('hidden') || !screens.settings.classList.contains('hidden')) {
     if (code === 'Escape') { closeSettings(); controls.classList.add('hidden'); }
     return;
@@ -801,7 +797,7 @@ const CAM_PRESETS = {
 
 // Compile against the same render targets and attachment formats as the
 // first frame. Asynchronous pipeline creation keeps the menu interactive.
-async function prepareFrame(bar) {
+async function prepareFrame() {
   const { renderer, scene, camera, scenePass } = stage;
   const restore = stage.drawAll();
   try {
@@ -814,22 +810,20 @@ async function prepareFrame(bar) {
           const virtual = mirror.getVirtualCamera(camera);
           renderer.setRenderTarget(mirror.getRenderTarget(virtual));
           await renderer.compileAsync(scene,virtual,null,event => {
-            bar.style.width = (40 + 21*event.loaded/event.total) + '%';
+            loading.step(.04 + .36*event.loaded/event.total);
           });
         }
-        $('#loading-text').textContent = 'Preparing materials';
         renderer.setRenderTarget(scenePass.renderTarget);
         renderer.setMRT(scenePass.getMRT());
         await renderer.compileAsync(scene,camera,null,event => {
-          bar.style.width = (62 + 33*event.loaded/event.total) + '%';
+          loading.step(.4 + .52*event.loaded/event.total);
         });
       } finally {
         renderer.setMRT(mrt);
         renderer.setRenderTarget(target);
       }
     }
-    $('#loading-text').textContent = 'Preparing lighting';
-    bar.style.width = '96%';
+    loading.step(.94);
     stage.render();
     stage.renderer.info.reset();
     await stage.renderer.backend.device?.queue.onSubmittedWorkDone();
@@ -841,33 +835,23 @@ async function prepareFrame(bar) {
 showScreen('title');
 (async () => {
   const camKey = params.get('cam');
-  if (AUTOPLAY || CAM_PRESETS[camKey]) $('#loader').classList.remove('hidden');
-  const bar = $('#loadbar');
-  const onProg = (f) => { bar.style.width = `${Math.round(6 + f * 32)}%`; };
-  assetProgress.listeners.add(onProg);
+  let drawing = false;
   try {
     await stage.init();
+    drawing = true;
     stage.renderer.info.autoReset = false;
     resize();
     await world.load();
-    assetProgress.listeners.delete(onProg);
-    $('#loading-text').textContent = 'Preparing reflections';
-    bar.style.width = '40%';
     world.update(1/60);
-    await prepareFrame(bar);
+    await prepareFrame();
   } catch (err) {
     console.error('Chromafront boot failed:', err);
-    $('#loading-text').textContent = 'Could not load the arena. Check graphics acceleration and retry.';
-    $('#retry').classList.remove('hidden');
-    $('#loader').classList.remove('hidden');
+    showLoadError(drawing ? 'Something went wrong while loading. Check your connection and try again.' : 'This game needs 3D graphics, and this browser can’t start them. Turn on hardware acceleration, or try another browser.');
     document.exitPointerLock?.();
     return;
-  } finally {
-    assetProgress.listeners.delete(onProg);
   }
   ready = true;
-  bar.style.width = '100%';
-  $('#loader').classList.add('hidden');
+  loading.done();
   if (queued) {
     const opts = queued;
     queued = null;

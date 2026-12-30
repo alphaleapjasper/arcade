@@ -4,10 +4,10 @@
 import { mergeBest } from '../pulse/best.js';
 import { beatTimes, decoderLag } from '../pulse/chart.js';
 import { SimClock, SongClock } from '../pulse/clock.js';
-import { progress } from '../realm/assets.js';
 import { Stage } from '../realm/stage.js';
 import { audio } from '../shared/audio.js';
 import { showLoadError } from '../shared/loaderror.js';
+import { loading } from '../shared/loading.js';
 import { buzz, canVibrate, setPlaying } from '../shared/mobile.js';
 import { Profile } from '../shared/profile.js';
 import { played } from '../shared/resume.js';
@@ -109,8 +109,8 @@ function wire() {
 }
 
 (async () => {
-  progress.listeners.add((k) => { const b = $('loadbar'); if (b) b.style.transform = `scaleX(${k})`; }); try { stage = await new Stage(canvas, { tier: quality.tier, fov: 50 }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
-  const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); }; songs = await get('songs.json'); await Promise.all(songs.map(async (s) => charts.set(s.id, await get(`charts/${s.id}.json`)))); theatre = new Theatre(stage, quality.tier); theatre.songs = songs; await theatre.load(); const fit = () => stage.setSize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches); index = Math.max(0, q.has('song') ? songs.findIndex((s) => s.id === q.get('song')) : Math.min(prefs.song, songs.length - 1)); if (DIFFS.includes(q.get('diff'))) diff = q.get('diff'); choose(index, false); await theatre.warm(); wire(); stage.renderer.setAnimationLoop(frame); if (q.has('song') && SIM) await begin(); else title();
+  try { stage = await new Stage(canvas, { tier: quality.tier, fov: 50 }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
+  const get = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); }; songs = await get('songs.json'); await Promise.all(songs.map(async (s) => charts.set(s.id, await get(`charts/${s.id}.json`)))); theatre = new Theatre(stage, quality.tier); theatre.songs = songs; await theatre.load(); const fit = () => stage.setSize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); document.body.classList.toggle('touch', matchMedia('(pointer: coarse)').matches); index = Math.max(0, q.has('song') ? songs.findIndex((s) => s.id === q.get('song')) : Math.min(prefs.song, songs.length - 1)); if (DIFFS.includes(q.get('diff'))) diff = q.get('diff'); choose(index, false); loading.step(0.35); await theatre.warm(); loading.step(0.9); wire(); stage.renderer.setAnimationLoop(frame); if (q.has('song') && SIM) await begin(); else title(); loading.done();
 })().catch((err) => { console.error(err); showLoadError('Something went wrong while loading. Check your connection and try again.'); });
 
 window.pulse = {

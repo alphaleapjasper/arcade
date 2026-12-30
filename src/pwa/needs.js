@@ -25,5 +25,8 @@ export const NEEDS = {
     ...props('coastal_cliff_04', 'namaqualand_cliff_02', 'namaqualand_stones_01', 'rock_moss_set_01', 'weed_plant_02', 'shrub_04', 'fern_02', 'grass_medium_02', 'metal_toolbox', 'spray_paint_bottles'),
   ],
 };
+// A phone plays the earlier, lighter versions of the heavy games (src/shared/device.js), so it saves those.
+for (const g of ['racer', 'guard', 'fuse']) NEEDS[`${g}-phone`] = [`${g}/`];
+
 /** The files of one game, out of all there are. The hall comes along with whichever game is saved first. */
 export const filesOf = (game, all) => all.filter((r) => ['realm/hall/', ...(NEEDS[game] || [`${game}/`])].some((n) => (n.endsWith('/') ? r.startsWith(n) : r === n)));

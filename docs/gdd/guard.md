@@ -1,6 +1,6 @@
 # Glowguard: Game Design Document
 
-**Version:** 1.0 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 1.0 · **Updated:** 2026-12-30 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
 
 ## Summary
 A storybook tower defence. Lantern-guardian towers protect a glowing core in a garden from the Gloom, cute-creepy shadow critters that march along a cobbled road.
@@ -43,6 +43,7 @@ build → call wave (early for gold) → watch, upgrade, retarget → income →
 | Enemy intro card | implemented | polish | The first time a type appears: name, trait and counter (saved as `guard.seen`) | `src/guard/main.js` |
 | Stars and maps | implemented | MVP | Up to three stars; a win unlocks the next map | `src/guard/save.js` |
 | Co-op | implemented | MVP | Two players, own gold and towers, shared lives; lockstep | `src/shared/lockstep.js` |
+| Loading poster | implemented | polish | A light walks the road, lights five lanterns and the title (rebuilt version) | `src/loading/guard.js` |
 
 ## Decisions
 
@@ -53,4 +54,5 @@ build → call wave (early for gold) → watch, upgrade, retarget → income →
 | D-003 | 2026-12 | Intro cards never pause the game | A modal card | Co-op runs in lockstep and can't pause for one player | UI |
 
 ## Change log
+- 2026-12-30: loading poster; the rebuilt version is for computers and tablets, phones play this one.
 - 2026-12-17: next-wave preview and first-time enemy cards.

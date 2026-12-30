@@ -73,11 +73,11 @@ body:not(.at-door) .h-hello, .at-door .h-card { display: none; }
 .h-card h2 { margin: 2px 0 10px; font-size: clamp(58px, 6.6vw, 112px); line-height: .92; white-space: nowrap; }
 .h-card h2.f-guard { font-size: clamp(52px, 5.6vw, 96px); } .h-card h2.f-fuse { font-size: clamp(64px, 7.2vw, 124px); } .h-card h2.f-pulse { font-size: clamp(62px, 6.8vw, 116px); }
 .h-card .tag { font-size: clamp(17px, 1.35vw, 21px); line-height: 1.4; max-width: 34ch; text-wrap: balance; }
-.h-card .best { margin-top: 8px; font-weight: 600; color: var(--gold); } .h-card .best:empty, .h-card .keys:empty { display: none; }
+.h-card .best { margin-top: 8px; font-weight: 600; color: var(--gold); } .h-card .best:empty, .h-card .keys:empty, .h-card .where:empty { display: none; } .h-card .where { margin-top: 14px; font-size: 15px; line-height: 1.35; color: var(--ink-2); }
 .h-act { display: flex; align-items: center; gap: 22px; margin-top: 20px; }
 .h-play { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; min-width: 176px; padding: 0 34px 0 28px; border-radius: 6px; background: var(--ink); color: #17130f; font: 600 21px/1 Barlow, sans-serif; text-decoration: none; text-shadow: none; box-shadow: 0 10px 40px rgba(0, 0, 0, .45); transition: background .2s, transform .12s; }
 .h-play .g-svg { width: 18px; height: 18px; } .h-play:hover { background: #fff; } .h-play:active { transform: scale(.98); }
-.h-online[hidden] { display: none; }
+.h-online[hidden], .h-play[hidden] { display: none; } button.h-play { border: 0; cursor: pointer; }
 .h-online { display: grid; align-content: center; min-height: 44px; color: var(--ink); font-weight: 600; font-size: 16px; line-height: 1.25; text-decoration: none; padding: 8px 0; } .h-online small { font-weight: 500; font-size: 14px; color: var(--ink-2); } .h-online:hover { color: var(--gold); }
 .h-card .keys { margin-top: 16px; font-size: 14px; color: var(--ink-2); }
 .h-card.swap > * { animation: h-in .7s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(.30s + var(--n, 0) * .05s); }

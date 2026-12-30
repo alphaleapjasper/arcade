@@ -2,9 +2,9 @@
 //   ?autopilot (&timescale=N)  drives itself    ?seed=N  a fixed field    ?tier=0|1|2    ?mood=evening|day|rain
 //   ?go=race|trial  straight in    ?view=cockpit|bonnet|chase|far|tv    ?at=metres  start part way round
 import * as THREE from 'three/webgpu';
-import { progress } from '../realm/assets.js';
 import { audio } from '../shared/audio.js';
 import { showLoadError } from '../shared/loaderror.js';
+import { loading } from '../shared/loading.js';
 import { setPlaying, buzz } from '../shared/mobile.js';
 import { Profile } from '../shared/profile.js';
 import { played } from '../shared/resume.js';
@@ -164,14 +164,13 @@ function wire() {
 }
 
 (async () => {
-  progress.listeners.add((k) => { const b = $('loadbar'); if (b) b.style.transform = `scaleX(${k})`; });
   try { film = await new Film($('stage'), { tier: quality.tier }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
-  film.wet.value = mood === 'rain' ? 1 : 0; const data = await loadWorld(mood); $('loadnote').textContent = 'Rolling out the cars'; probe = new Probe(film, film.tier >= 2 ? 256 : 128); world = new World(film, data); garage = new Garage(film, probe, null); garage.noise = world.ground.noise; await garage.load(TEAMS.map((_, i) => i)); $('loadnote').textContent = 'Lighting the forest'; await new Promise(requestAnimationFrame);
+  film.wet.value = mood === 'rain' ? 1 : 0; const data = await loadWorld(mood); probe = new Probe(film, film.tier >= 2 ? 256 : 128); world = new World(film, data); garage = new Garage(film, probe, null); garage.noise = world.ground.noise; await garage.load(TEAMS.map((_, i) => i)); loading.step(0.2); await new Promise(requestAnimationFrame);
   film.setMood(mood, data.sky, world.far); world.build(); cockpit = new Cockpit(film); Object.assign(garage, { display: cockpit.display, leds: cockpit.leds, rearview: cockpit.rearview });
-  film.build(); fx = new Effects(film, world); cams = new Cams(film, world); hud = new Hud(data.track); input = new Input($('stage')); document.body.classList.toggle('touch', input.touch); const fit = () => film.setSize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); wire(); attract();
+  film.build(); fx = new Effects(film, world); cams = new Cams(film, world); hud = new Hud(data.track); input = new Input($('stage')); document.body.classList.toggle('touch', input.touch); const fit = () => film.setSize(innerWidth, innerHeight); addEventListener('resize', fit); fit(); wire(); attract(); loading.step(0.5);
   // draw everything once behind the loading screen, so nothing is built for the first time mid-corner
-  const undo = film.drawAll(); view = 'cockpit'; for (let i = 0; i < 4; i++) { frame(performance.now()); const m = mineOf(); m.root.visible = true; if (film.tier > 0) cockpit.mirror(m); await new Promise(requestAnimationFrame); } undo(); for (const v of views.values()) v.reset(); view = q.get('view') || prefs.view; if (!VIEWS.includes(view) && view !== 'tv') view = 'chase';
-  film.renderer.setAnimationLoop(frame); if (go === 'race' || go === 'trial' || auto) begin(go === 'trial' ? 'trial' : 'race'); else title();
+  const undo = film.drawAll(); view = 'cockpit'; for (let i = 0; i < 4; i++) { frame(performance.now()); const m = mineOf(); m.root.visible = true; if (film.tier > 0) cockpit.mirror(m); loading.step(0.6 + i * 0.1); await new Promise(requestAnimationFrame); } undo(); for (const v of views.values()) v.reset(); view = q.get('view') || prefs.view; if (!VIEWS.includes(view) && view !== 'tv') view = 'chase';
+  film.renderer.setAnimationLoop(frame); if (go === 'race' || go === 'trial' || auto) begin(go === 'trial' ? 'trial' : 'race'); else title(); loading.done();
 })().catch((err) => { console.error(err); showLoadError('Something went wrong while loading. Check your connection and try again.'); });
 
 window.racer = {

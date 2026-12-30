@@ -9,10 +9,11 @@
   <title>Pulse · Arcade</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2308070a'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23ff3df2' stroke-width='9'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../src/beat/beat.css">
+  <link rel="stylesheet" href="../src/loading/poster.css">
 </head>
 <body data-screen="loading">
   <canvas id="stage" aria-label="Pulse game view"></canvas>
-  <div id="loader"><h1>Pulse</h1><div class="bar"><i id="loadbar"></i></div><p>Setting up the stage</p></div>
+  <div id="loader" class="poster poster-pulse"><a class="p-back" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Arcade</a></div>
 
   <main id="title">
     <a class="back" href="../">Arcade</a>
@@ -53,6 +54,6 @@
     <label><span>Tap offset <em id="o-offset"></em></span><input id="i-offset" type="range" min="-150" max="150" step="1"></label>
     <div class="row"><button id="c-go" type="button">Measure my offset</button><i id="c-lamp"></i></div><p id="c-text">Hits feel late with wireless headphones? Measure once and it stays fixed.</p>
     <button id="close-set" class="main" type="button">Done</button></section>
-  <script type="module" src="../src/beat/main.js"></script>
+  <script type="module" src="../src/loading/pulse.js"></script>
 </body>
 </html>

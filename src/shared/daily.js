@@ -3,14 +3,15 @@
 // State lives in the profile (localStorage['arcade.profile'].daily), see profile.js.
 //
 // Games report what a finished run did, e.g. report(d, day, 'racer', { dist: 2350, near: 12 }).
-// A challenge sums a stat over the day ('sum') or wants it once in a single run ('max').
+// A challenge sums a stat over the day ('sum') or wants it once in a single run ('max'). `lite` is how it reads on a phone,
+// where Skyline Rush is its earlier version: an endless run, with no laps and no podium.
 
 export const POOL = [
   { id: 'pulse-clear', game: 'pulse', stat: 'clears', mode: 'sum', need: 2, text: 'Clear 2 songs in Pulse' },
   { id: 'pulse-a', game: 'pulse', stat: 'gradeA', mode: 'max', need: 1, text: 'Get an A or better in Pulse' },
   { id: 'pulse-combo', game: 'pulse', stat: 'combo', mode: 'max', need: 100, text: 'Hit a 100 combo in Pulse' },
-  { id: 'racer-dist', game: 'racer', stat: 'dist', mode: 'max', need: 3200, text: 'Drive a full lap in Skyline Rush' },
-  { id: 'racer-near', game: 'racer', stat: 'near', mode: 'sum', need: 8, text: 'Overtake 8 cars in Skyline Rush' },
+  { id: 'racer-dist', game: 'racer', stat: 'dist', mode: 'max', need: 3200, text: 'Drive a full lap in Skyline Rush', lite: 'Drive 3,200 m in one run in Skyline Rush' },
+  { id: 'racer-near', game: 'racer', stat: 'near', mode: 'sum', need: 8, text: 'Overtake 8 cars in Skyline Rush', lite: 'Make 8 near misses in Skyline Rush' },
   { id: 'racer-podium', game: 'racer', stat: 'podium', mode: 'max', need: 1, text: 'Finish on the podium in Skyline Rush' },
   { id: 'fuse-win', game: 'fuse', stat: 'wins', mode: 'sum', need: 1, text: 'Win a Fuse match' },
   { id: 'fuse-ko', game: 'fuse', stat: 'kos', mode: 'sum', need: 5, text: 'Knock out 5 rivals in Fuse' },
@@ -24,6 +25,9 @@ export const POOL = [
   { id: 'online-play', game: 'online', stat: 'matches', mode: 'sum', need: 1, text: 'Play an online match in any game' },
   { id: 'online-win', game: 'online', stat: 'wins', mode: 'sum', need: 1, text: 'Win an online match in any game' },
 ];
+
+/** What a phone can't finish, by game or by challenge: Chromafront doesn't run there, and the earlier Skyline Rush has no podium. */
+export const NOT_ON_PHONES = ['paintball', 'racer-podium'];
 
 export const DAILY_XP = 50;
 /** Bonus for finishing all three: 50 per day of streak, at most 250. */
@@ -52,14 +56,21 @@ function rng(seed) {
   };
 }
 
-/** The three challenges of a day: three different games, the same for everyone. */
-export function picks(day) {
+/**
+ * The three challenges of a day: three different games, the same for everyone. `without` leaves out what this device can't
+ * finish (NOT_ON_PHONES), so nobody's streak hangs on it: for a game, the next one in the day's order steps in; for a single
+ * challenge, another one for the same game.
+ */
+export function picks(day, without = []) {
   let h = 2166136261;
   for (const c of 'arcade-daily:' + day) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const r = rng(h);
   const games = [...new Set(POOL.map((c) => c.game))];
   for (let i = games.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [games[i], games[j]] = [games[j], games[i]]; }
-  return games.slice(0, 3).map((g) => { const list = POOL.filter((c) => c.game === g); return list[Math.floor(r() * list.length)]; });
+  return games.filter((g) => !without.includes(g)).slice(0, 3).map((g) => {
+    const list = POOL.filter((c) => c.game === g), at = Math.floor(r() * list.length);
+    return [...list.slice(at), ...list.slice(0, at)].find((c) => !without.includes(c.id));
+  });
 }
 
 export const fresh = () => ({ day: '', prog: {}, done: [], streak: 0, last: '' });
@@ -76,19 +87,19 @@ export function streakNow(d, day) {
 }
 
 /** Today's challenges with progress: [{...challenge, have, done}]. */
-export function today(d, day) {
+export function today(d, day, without) {
   roll(d, day);
-  return picks(day).map((c) => ({ ...c, have: Math.min(c.need, d.prog[c.id] || 0), done: d.done.includes(c.id) }));
+  return picks(day, without).map((c) => ({ ...c, have: Math.min(c.need, d.prog[c.id] || 0), done: d.done.includes(c.id) }));
 }
 
 /**
  * Count a run. stats: { stat: value }. Returns { xp, completed: [challenge], allDone, streak }.
  * Online runs also count for the 'online' challenges: pass online: { matches: 1, wins }.
  */
-export function report(d, day, game, stats = {}) {
+export function report(d, day, game, stats = {}, without = []) {
   roll(d, day);
   const out = { xp: 0, completed: [], allDone: false, streak: streakNow(d, day) };
-  const list = picks(day);
+  const list = picks(day, without);
   for (const c of list) {
     if (c.game !== game || d.done.includes(c.id)) continue;
     const v = +stats[c.stat] || 0;

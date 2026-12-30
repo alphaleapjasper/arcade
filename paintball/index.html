@@ -15,6 +15,7 @@
     body{margin:0}
     .hidden{display:none!important}
   </style>
+  <link rel="stylesheet" href="../src/loading/poster.css">
   <title>Chromafront · Arcade</title>
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
@@ -125,10 +126,7 @@
       <button class="deploy" id="close-controls" data-icon="check">Done</button>
     </div>
   </section>
-  <div id="loader" class="preparing hidden" role="status">
-    <b id="loading-text">Preparing Foundry Yard</b><div><i id="loadbar"></i></div>
-    <button class="hidden" id="retry">Reload</button>
-  </div>
+  <div id="loader" class="poster poster-paintball"><a class="p-back" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Arcade</a></div>
 
   <!-- First-person HUD -->
   <section class="hud hidden" id="hud">
@@ -277,6 +275,6 @@
     </div>
   </section>
 
-  <script type="module" src="../src/paintball/main.js"></script>
+  <script type="module" src="../src/loading/paintball.js"></script>
 </body>
 </html>
