@@ -1,7 +1,7 @@
 // The rebuilt Fuse (fuse/arena.html) in a browser: the title, choosing a robot and options, a real match with keys or
 // thumbs, dropping and throwing a bomb, the robot's own move, pausing, losing, the results, old saves kept, and the
 // autoplay finishing a match; no console errors.
-// Usage (repo root, dev server or a served build): node tests/boom.cjs [baseUrl] [outDir]    ONLY=desktop|phone|auto  WEBGL=1
+// Usage (repo root, dev server or a served build): node tests/boom.cjs [baseUrl] [outDir]    ONLY=desktop|tablet|auto  WEBGL=1
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium, devices } = require('playwright');
 const base = process.argv[2] || 'http://localhost:5173/', out = process.argv[3] || path.join(__dirname, 'shots', 'boom'), gpu = process.env.GPU ? process.env.GPU !== '0' : process.platform === 'darwin';
@@ -26,5 +26,5 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'BAD '} ${msg}`); if (
     const d = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.fuse'))); check(d.matches === 10 && d.wins === 4 && d.bestStreak === 3 && d.beat.normal === 2 && d.settings.music === false, T(`the old save carries on (${d.matches} matches, ${d.wins} won)`)); await press('#o-again'); check(await until(() => window.fuse.state().screen === 'play' && window.fuse.state().rounds === 1), T('rematch')); await ctx.close();
   };
   const auto = async () => { const { ctx, page, S, until, shot, T } = await open('auto', { viewport: { width: 960, height: 540 } }, 'tier=0&autoplay&timescale=10&target=2&seed=31', false); check(await until(() => window.fuse?.state().screen === 'over', null, 120000), T('the bots finish a match on their own')); const r = (await S()).last; check(Math.max(...r.wins) === 2, T(`rounds won ${r.wins.join(', ')}`)); check(!(await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.fuse') || '{}').matches)), T('and nothing is saved')); await shot('over'); await ctx.close(); };
-  const runs = { desktop: () => session('desktop', { viewport: { width: 1280, height: 720 } }), phone: () => session('phone', { ...devices['iPhone 13'], deviceScaleFactor: 1 }), auto }; for (const [n, f] of Object.entries(runs)) if (!process.env.ONLY || process.env.ONLY === n) await f(); check(!errors.length, `no console errors${errors.length ? `:\n${[...new Set(errors)].join('\n')}` : ''}`); await browser.close();
+  const runs = { desktop: () => session('desktop', { viewport: { width: 1280, height: 720 } }), tablet: () => session('tablet', { ...devices['iPad (gen 7)'], deviceScaleFactor: 1 }), auto }; for (const [n, f] of Object.entries(runs)) if (!process.env.ONLY || process.env.ONLY === n) await f(); check(!errors.length, `no console errors${errors.length ? `:\n${[...new Set(errors)].join('\n')}` : ''}`); await browser.close();
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

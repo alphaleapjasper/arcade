@@ -1,7 +1,7 @@
 // Skyline Rush on the circuit (racer/circuit.html) in a browser, with real keys, clicks and touch: the title over a live
 // race, choosing a car and a race, the start lights, driving, steering the right way, braking, every view, looking back,
 // pausing, being put back on the road, a full race to the results, saves, and rain; no console errors.
-// Usage (repo root, dev server or a served build): node tests/circuit.cjs [baseUrl] [outDir]    ONLY=desktop|phone|auto|rain  WEBGL=1  TIER=0
+// Usage (repo root, dev server or a served build): node tests/circuit.cjs [baseUrl] [outDir]    ONLY=desktop|tablet|auto|rain  WEBGL=1  TIER=0
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium, devices } = require('playwright');
 const base = process.argv[2] || 'http://localhost:5173/', out = process.argv[3] || path.join(__dirname, 'shots', 'circuit'), gpu = process.env.GPU ? process.env.GPU !== '0' : process.platform === 'darwin', tier = process.env.TIER ?? '0';
@@ -38,7 +38,7 @@ const OLD = { best: 51234, bestDist: 2600, runs: 12, totalDist: 21000, done: 3, 
     await press('#r-again'); check(await until(() => window.racer.state().screen === 'drive' && window.racer.state().phase === 'grid'), T('races again')); await ctx.close();
   };
   const runs = {
-    desktop: () => session('desktop', { viewport: { width: 1280, height: 720 } }), phone: () => session('phone', { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 }),
+    desktop: () => session('desktop', { viewport: { width: 1280, height: 720 } }), tablet: () => session('tablet', { ...devices['iPad (gen 7) landscape'], deviceScaleFactor: 1 }),
     auto: async () => { const { ctx, page, S, until, shot, T } = await open('auto', { viewport: { width: 960, height: 540 } }, 'autopilot&timescale=8&seed=5', { laps: 2, level: 1, start: 5 }); check(await until(() => window.racer?.state?.().screen === 'drive', null, 120000), T('drives itself')); check(await until(() => window.racer.state().lap >= 1, null, 40000), T('finishes a lap')); await shot('lap'); check(await until(() => window.racer.state().screen === 'over', null, 60000), T('finishes the race')); const r = await page.evaluate(() => window.racer.race.results()); check(r[0].best > 68 && r[0].best < 92, T(`sensible lap times (${r[0].best.toFixed(2)})`)); check((await S()).damage < 0.6, T('in one piece')); check(!(await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.racer.gt')))).races, T('and saves nothing')); await ctx.close(); },
     rain: async () => { const { ctx, page, S, until, shot, T } = await open('rain', { viewport: { width: 1280, height: 720 } }, 'seed=5', { mood: 'evening' }); check(await until(() => window.racer?.state?.().screen === 'title', null, 120000), T('starts in the evening')); await page.click('#go-trial'); await page.click('#p-mood .opt button:nth-child(3)'); await page.click('#s-go'); check(await until(() => window.racer?.state?.().mood === 'rain' && window.racer.state().screen === 'drive', null, 120000), T('choosing rain opens the circuit again, wet')); check((await S()).mode === 'trial' && (await S()).cars === 1, T('alone, for a time trial')); check(await page.evaluate(() => window.racer.race.track.wet === 1), T('with less grip')); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await shot('trial'); await page.keyboard.up('ArrowUp'); check((await S()).kmh > 60, T('and drives')); await ctx.close(); },
   };

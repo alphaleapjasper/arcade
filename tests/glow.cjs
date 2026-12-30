@@ -1,7 +1,7 @@
 // The rebuilt Glowguard (guard/garden.html) in a browser, with a real mouse, keys and touch: the title, choosing
 // a garden (locked ones stay locked), placing, upgrading and selling a lantern, both views, the keeper's moves,
 // building from the road, calling a wave, pausing, losing, saved stars, playing again; no console errors.
-// Usage (repo root, dev server or a served build): node tests/glow.cjs [baseUrl] [outDir]    ONLY=desktop|phone  WEBGL=1
+// Usage (repo root, dev server or a served build): node tests/glow.cjs [baseUrl] [outDir]    ONLY=desktop|tablet  WEBGL=1
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium, devices } = require('playwright');
 const base = process.argv[2] || 'http://localhost:5173/', out = process.argv[3] || path.join(__dirname, 'shots', 'glow'), gpu = process.env.GPU ? process.env.GPU !== '0' : process.platform === 'darwin';
@@ -34,6 +34,6 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'BAD '} ${msg}`); if (
     await page.evaluate(() => { const g = window.guard.game; g.lives = 1; const e = g.enemies[0]; e.d = 999; }); check(await until(() => window.guard.state().screen === 'over', null, 25000), T('the light going out ends the game')); await page.waitForTimeout(600); await shot('over');
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.guard'))); check(saved.stars.valley === 2 && saved.played === 8, T(`old stars survive (${JSON.stringify(saved.stars)}, ${saved.played} played)`)); await press('#again'); check(await until(() => window.guard.state().screen === 'play' && !window.guard.state().busy && window.guard.state().lives === 20, null, 40000), T('plays again')); check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), T('nothing spills off the screen')); await ctx.close();
   };
-  for (const [n, o] of [['desktop', { viewport: { width: 1280, height: 720 } }], ['phone', { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 }]]) if (!process.env.ONLY || process.env.ONLY === n) await session(n, o);
+  for (const [n, o] of [['desktop', { viewport: { width: 1280, height: 720 } }], ['tablet', { ...devices['iPad (gen 7) landscape'], deviceScaleFactor: 1 }]]) if (!process.env.ONLY || process.env.ONLY === n) await session(n, o);
   check(!errors.length, `no console errors${errors.length ? `:\n${[...new Set(errors)].join('\n')}` : ''}`); await browser.close();
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });

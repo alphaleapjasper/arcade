@@ -9,6 +9,7 @@ const base = process.argv[2] || 'http://localhost:5173/', out = process.argv[3] 
 const args = gpu ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], ignore = /GPU stall|GL Driver Message|AudioContext was not allowed/;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'BAD '} ${msg}`); if (!ok) process.exitCode = 1; return ok; };
 const IDS = ['racer', 'guard', 'fuse', 'pulse', 'paintball'], PAGES = { racer: '/racer/circuit.html', guard: '/guard/garden.html', fuse: '/fuse/arena.html', pulse: '/pulse/live.html', paintball: '/paintball/' };
+const PHONE = { racer: 'racer/', guard: 'guard/', fuse: 'fuse/', pulse: 'pulse/live.html' };      // what a phone opens (src/shared/device.js)
 const SAVES = { 'arcade.racer.gt': { best: { evening: { t: 74.21 } }, races: 5, wins: 2, podiums: 3 }, 'arcade.guard': { stars: { valley: 3, rivers: 2 }, won: 4 }, 'arcade.fuse': { matches: 9, wins: 4, kos: 31, bestStreak: 3 }, 'arcade.pulse.best': { 'neon_drive:normal': { score: 912345, grade: 'S', stars: 3, fc: true } }, 'arcade.charge.save': { stars: [3, 2] } };
 
 (async () => {
@@ -77,7 +78,12 @@ const SAVES = { 'arcade.racer.gt': { best: { evening: { t: 74.21 } }, races: 5, 
     await page.tap('#l-dots [data-i="4"]');
     check(await at(page, 'paintball') && (await state(page)).views.includes('paintball_tall'), 'Chromafront has a portrait display');
     await shot(page, 'paintball-phone');
-    await page.tap('#continue'); check(await opens(page, 'guard'), 'Continue opens the game'); await ctx.close();
+    const stand = await page.evaluate(() => { navigator.share = async (d) => { window.sent = d.url; }; return window.gallery.box('paintball'); }); await page.touchscreen.tap(390 * (stand[0] + stand[2]) / 2, page.viewportSize().height * (stand[1] + stand[3]) / 2); check(await page.waitForFunction(() => /\/paintball\/$/.test(window.sent), null, { timeout: 4000 }).then(() => true, () => false), 'a tap on the picture shares the link too');
+    check(!(await page.locator('#l-play').isVisible()) && await page.locator('#l-send').isVisible() && /laptop or iPad/.test(await page.locator('#l-where').innerText()), 'Chromafront: no Play on a phone, the link to send instead, and why');
+    for (const [i, id] of IDS.entries()) if (id !== 'paintball') { await page.tap(`#l-dots [data-i="${i}"]`); await at(page, id); const href = await page.locator('#l-play').getAttribute('href'); check(href === PHONE[id] && (await page.locator('#l-where').innerText() !== '') === (id !== 'pulse'), `${id}: a phone plays ${href}`); }
+    await page.tap('#continue'); check(await page.waitForURL((u) => u.pathname.endsWith('/guard/'), { timeout: 15000, waitUntil: 'commit' }).then(() => true, () => false), 'Continue opens the version a phone can play'); await ctx.close();
+    const lite = await open('phone, Chromafront last', { ...devices['iPhone 13'], deviceScaleFactor: 1 }, { saves: { ...SAVES, 'arcade.racer': { best: 48210, bestDist: 3961, runs: 12 } }, last: { game: 'paintball', label: 'Foundry Yard', at: Date.now() } }); await live(lite.page); check(!(await lite.page.locator('#continue').isVisible()), 'no Continue for a game the phone can\'t open'); await lite.page.tap('#l-dots [data-i="0"]'); check(/48,210/.test(await lite.page.locator('#l-best').innerText()), 'Skyline Rush shows the phone version\'s record'); await lite.ctx.close();
+    const pad = await open('iPad', { ...devices['iPad (gen 7)'], deviceScaleFactor: 1 }); await live(pad.page); await pad.page.tap('#l-dots [data-i="4"]'); await at(pad.page, 'paintball'); check(await pad.page.locator('#l-play').getAttribute('href') === 'paintball/' && !(await pad.page.locator('#l-send').isVisible()), 'an iPad gets Chromafront, and the rest whole'); await pad.ctx.close();
     const side = await open('phone sideways', { ...devices['iPhone 13 landscape'], deviceScaleFactor: 2 }); await live(side.page); check(await side.page.locator('#l-play').isVisible() && await side.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sideways: Play is on the screen'); await side.page.waitForTimeout(1500); await shot(side.page, 'sideways'); await side.ctx.close();
   }
 

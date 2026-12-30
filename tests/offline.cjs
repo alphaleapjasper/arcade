@@ -16,7 +16,7 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
   fs.mkdirSync(out, { recursive: true });
   const gpu = process.env.GPU ? process.env.GPU !== '0' : process.platform === 'darwin';
   const browser = await chromium.launch(gpu ? { channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu'] } : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -37,7 +37,7 @@ const fail = (msg) => { console.error('FAIL', msg); process.exitCode = 1; };
   console.log('service worker: controlling the page');
 
   // 2. Save Skyline Rush for offline.
-  // On a phone the home screen is the lobby: Save for offline sits on each game in the Progress tab.
+  // On an iPad, which runs the rebuilt game (a phone saves the earlier version): Save for offline is in the Progress tab.
   await page.locator('#t-progress').click({ timeout: 45000 });   // the page is busy drawing the hall in software GL
   await page.waitForSelector('#s-progress:not(.hidden)');
   const SEL = '#p-list .offline[data-game="racer"]';
