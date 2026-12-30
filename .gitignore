@@ -14,3 +14,9 @@ tools/forge/.raw/
 
 # Browser checks and gameplay captures
 output/playwright/
+
+# local only: launch media, old web Charge assets, working notes, Python cache
+output/launch/
+public/charge/
+tasks/
+__pycache__/
