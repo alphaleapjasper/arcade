@@ -382,6 +382,14 @@ export class SoldierActor {
       fx: makeFx(TEAM_COLORS[team]),
     });
     this.group = this.actor.root;
+    // The bind pose alone misses extended arms, slides and the falling
+    // animation. A fixed envelope covers all three without reskinning the
+    // vertices on the CPU. Three tests it separately for each camera.
+    this.actor.model.traverse(mesh => {
+      if (!mesh.isSkinnedMesh) return;
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .85, 0), 2.6);
+      mesh.frustumCulled = true;
+    });
 
     // Aim independently of the running clip. Keep the stock at the shoulder.
     if (this.actor.weapon) this.group.add(this.actor.weapon);
@@ -405,7 +413,7 @@ export class SoldierActor {
     this.actor.locomotion(GAIT, 0, 0);
   }
 
-  sync(dt, s) {
+  sync(dt, s, alpha = 1) {
     if (!s.alive) {
       if (this.wasAlive) {
         this.wasAlive = false;
@@ -424,7 +432,7 @@ export class SoldierActor {
       this.actor.locomotion(GAIT, 0, 0);
     }
     this.group.visible = true;
-    this.group.position.set(s.x, s.y, s.z);
+    this.group.position.set(s.prevX, s.prevY, s.prevZ).lerp(s, alpha);
     // operator.glb faces +Z in Three.js, rules.js yaw=0 faces -Z -> rotate by yaw + PI
     this.group.rotation.y = s.yaw + Math.PI;
     const spd = Math.hypot(s.vx, s.vz);

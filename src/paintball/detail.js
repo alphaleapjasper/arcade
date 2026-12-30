@@ -110,22 +110,34 @@ export function dressFoundry(scene, mats, tier) {
     [-7,-10],[-6,-5],[6,5],[6,11],[-4,-3],[4,3],[12,-8],[12,8],[20,12],[20,-12],[28,-10],[28,10]];
   for(const x of [-28.65,-17.65]) for(const z of [-15,-5.5,5.5,15]) seeds.push([x,z]);
   const broken = new THREE.DodecahedronGeometry(1);
-  const gravel = new THREE.InstancedMesh(broken,new THREE.MeshStandardMaterial({roughness:0.85,flatShading:true}),[660,2250,4600][tier]);
+  // Keep each section of the floor independently cullable in both views.
+  // Preserve generation order so positions, colours and sizes stay identical.
+  const finish = new THREE.MeshStandardMaterial({roughness:0.85,flatShading:true});
+  const count = [660,2250,4600][tier];
+  const cells = new Map();
   const o = new THREE.Object3D(), color = new THREE.Color();
-  for (let i=0;i<gravel.count;i++) {
+  for (let i=0;i<count;i++) {
     const [x,z]=seeds[i%seeds.length], a=rand()*PI*2, d=0.5+Math.pow(rand(),2)*4.7;
     const r = (0.015+Math.pow(rand(),4)*0.26)/(0.65+d*0.62);
     o.position.set(x+d*Math.cos(a),r*0.09,z+d*Math.sin(a));
     o.scale.set(r,r*(0.10+rand()*0.37),r*(0.3+rand()*0.7));
     o.rotation.set(rand()*0.3,a,rand()*0.42);
     o.updateMatrix();
-    gravel.setMatrixAt(i,o.matrix);
+    const cell = Math.floor(o.position.x / 16) + 16 * Math.floor(o.position.z / 16);
+    if (!cells.has(cell)) cells.set(cell, []);
     color.set([0x605750,0x312d2b,0x666766,0x424441,0x858274,0x555852,0x603e2a][i%7]);
-    gravel.setColorAt(i,color);
+    cells.get(cell).push({matrix:o.matrix.clone(), color:color.clone()});
   }
-  gravel.receiveShadow=true;
-  gravel.castShadow=tier===2;
-  scene.add(gravel);
+  for (const pieces of cells.values()) {
+    const gravel = new THREE.InstancedMesh(broken, finish, pieces.length);
+    pieces.forEach(({matrix, color}, i) => {
+      gravel.setMatrixAt(i, matrix);
+      gravel.setColorAt(i, color);
+    });
+    gravel.receiveShadow = true;
+    gravel.castShadow = tier === 2;
+    scene.add(gravel);
+  }
 
   // Stencils are drawn into a shared atlas so the lettering follows real
   // surfaces and picks up light. Distress comes from a seeded abrasion mask.

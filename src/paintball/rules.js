@@ -246,6 +246,7 @@ export class Match {
     s.x = chosen.x + (this.rng() - 0.5) * 0.6;
     s.y = chosen.y;
     s.z = chosen.z + (this.rng() - 0.5) * 0.6;
+    s.prevX = s.x; s.prevY = s.y; s.prevZ = s.z;
     s.vx = 0; s.vy = 0; s.vz = 0;
     s.yaw = chosen.yaw;
     s.pitch = 0;
@@ -296,12 +297,16 @@ export class Match {
   }
 
   /** Raycast against all bullet-blocking world geometry (boxes + ramps). */
-  raycastWorld(ox, oy, oz, dx, dy, dz, maxT) {
+  raycastWorld(ox, oy, oz, dx, dy, dz, maxT, anyHit = false) {
     let best = null;
     for (const b of this.boxes) {
       if (!b.bulletBlock) continue;
       const hit = rayBox(ox, oy, oz, dx, dy, dz, b.min, b.max, best ? best.t : maxT);
-      if (hit) best = { ...hit, solid: b };
+      if (hit) {
+        // A sight line only needs one blocker. Ballistics need the nearest face.
+        if (anyHit) return hit;
+        best = { ...hit, solid: b };
+      }
     }
     // Clip each segment against the actual slope, including segments starting
     // inside the ramp bounds but above the surface.
@@ -333,7 +338,7 @@ export class Match {
     const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
     const dist = Math.hypot(dx, dy, dz);
     if (dist < 1e-4) return true;
-    const hit = this.raycastWorld(x0, y0, z0, dx / dist, dy / dist, dz / dist, dist - 0.05);
+    const hit = this.raycastWorld(x0, y0, z0, dx / dist, dy / dist, dz / dist, dist - 0.05, true);
     return !hit;
   }
 
@@ -494,12 +499,13 @@ export class Match {
     s.vy -= GRAVITY * dt;
 
     // Integrate & resolve collisions
-    const prevX = s.x, prevZ = s.z, landedSpeed = s.grounded ? 0 : -s.vy;
+    s.prevX = s.x; s.prevY = s.y; s.prevZ = s.z;
+    const landedSpeed = s.grounded ? 0 : -s.vy;
     const h = s.crouched ? CROUCH_H : STAND_H;
     this.moveSoldier(s, h, dt);
 
     // Distance-measured footsteps (Afterlight principle: stops when pushing into a wall!)
-    const moved = Math.hypot(s.x - prevX, s.z - prevZ);
+    const moved = Math.hypot(s.x - s.prevX, s.z - s.prevZ);
     s.lastSurface = surfaceAt(this.arena, s.x, s.y, s.z);
     if (s.grounded && landedSpeed > 3) {
       s.stepDist = 0;

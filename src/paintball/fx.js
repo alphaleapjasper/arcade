@@ -165,8 +165,6 @@ export class PaintFX {
     });
     this.splatCursor = this.splatCount = this.permanentCount = 0;
     this.spreading = new Map();
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
-
 
     // .68 inch gelatin shells. The short, tapered blur is lit by the
     // same environment as the shell and never adds light to the scene.
@@ -191,10 +189,8 @@ export class PaintFX {
     const grenMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.65 });
     this.grenMeshes = new THREE.InstancedMesh(grenGeo, grenMat, MAX_GRENS);
     this.grenMeshes.frustumCulled = false;
-    for (let i = 0; i < MAX_GRENS; i++) {
-      this.grenMeshes.setMatrixAt(i, zero);
-      this.grenMeshes.setColorAt(i, this.teamCol[0]);
-    }
+    this.grenMeshes.setColorAt(0, this.teamCol[0]);
+    this.grenMeshes.count = 0;
     scene.add(this.grenMeshes);
 
     // Droplets and embers share a bounded particle pool.
@@ -206,13 +202,11 @@ export class PaintFX {
     this.partMesh.frustumCulled = false;
     this.parts = Array.from({ length: MAX_PARTS }, () => ({
       active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
-      life: 0, maxLife: 1, size: 1, grav: 13,
+      life: 0, maxLife: 1, size: 1, grav: 13, color: new THREE.Color(),
     }));
     this.partCursor = 0;
-    for (let i = 0; i < MAX_PARTS; i++) {
-      this.partMesh.setMatrixAt(i, zero);
-      this.partMesh.setColorAt(i, this.teamCol[0]);
-    }
+    this.partMesh.setColorAt(0, this.teamCol[0]);
+    this.partMesh.count = 0;
     scene.add(this.partMesh);
 
     // 5. Battlefield 6 Volumetric Smoke Plumes & Smoldering Barrel Fires!
@@ -377,9 +371,8 @@ export class PaintFX {
       p.life = p.maxLife;
       p.size = (.25 + Math.random() * .62) * (flow ? 1 : 1.4);
       p.grav = 9.81;
-      this.partMesh.setColorAt(idx, baseCol);
+      p.color.copy(baseCol);
     }
-    if (this.partMesh.instanceColor) this.partMesh.instanceColor.needsUpdate = true;
   }
 
   spawnEmber(x, y, z) {
@@ -398,8 +391,7 @@ export class PaintFX {
     p.size = 0.45 + Math.random() * 0.45;
     p.grav = -0.6;
     _col.setRGB(3.2, 1.35 + Math.random() * 0.8, 0.25); // triggers subtle HDR ember bloom!
-    this.partMesh.setColorAt(idx, _col);
-    if (this.partMesh.instanceColor) this.partMesh.instanceColor.needsUpdate = true;
+    p.color.copy(_col);
   }
 
   launch(shot, muzzle, visible) {
@@ -427,7 +419,6 @@ export class PaintFX {
 
   update(dt, match, camera, alpha = 1) {
     this.t += dt;
-    const zero = this.zeroMatrix ??= new THREE.Matrix4().makeScale(0,0,0);
 
     for (const [idx, mark] of this.spreading) {
       const {batch, slot, position, rotation, size} = mark;
@@ -503,9 +494,8 @@ export class PaintFX {
       this.grenMeshes.setMatrixAt(i, _m4);
       this.grenMeshes.setColorAt(i, this.teamCol[g.team] || this.teamCol[0]);
     }
-    for (let i = ng; i < MAX_GRENS; i++) this.grenMeshes.setMatrixAt(i, zero);
-    this.grenMeshes.instanceMatrix.needsUpdate = true;
-    if (ng > 0 && this.grenMeshes.instanceColor) this.grenMeshes.instanceColor.needsUpdate = true;
+    this.grenMeshes.count = ng;
+    if (ng) this.grenMeshes.instanceMatrix.needsUpdate = this.grenMeshes.instanceColor.needsUpdate = true;
 
     // 3. Smoldering barrel fire flicker & rising ember sparks
     for (let i = 0; i < this.fireLights.length; i++) {
@@ -515,16 +505,15 @@ export class PaintFX {
       if (Math.random() < dt * 10) this.spawnEmber(f.x, f.y, f.z);
     }
 
-    // 4. Droplet & ember particles
-
+    // Keep the ring buffer stable but submit only live droplets and embers.
+    let visible = 0;
     const drag = Math.exp(-5.6 * dt);
     for (let i = 0; i < MAX_PARTS; i++) {
       const p = this.parts[i];
-      if (!p.active) { this.partMesh.setMatrixAt(i, zero); continue; }
+      if (!p.active) continue;
       p.life -= dt;
       if (p.life <= 0 || p.y < 0.01) {
         p.active = false;
-        this.partMesh.setMatrixAt(i, zero);
         continue;
       }
 
@@ -539,9 +528,11 @@ export class PaintFX {
       _sc.set(s, s, s * stretch);
       _q.setFromUnitVectors(_zAxis, _v.normalize());
       _m4.compose(_v2, _q, _sc);
-      this.partMesh.setMatrixAt(i, _m4);
+      this.partMesh.setMatrixAt(visible, _m4);
+      this.partMesh.setColorAt(visible++, p.color);
     }
-    this.partMesh.instanceMatrix.needsUpdate = true;
+    this.partMesh.count = visible;
+    if (visible) this.partMesh.instanceMatrix.needsUpdate = this.partMesh.instanceColor.needsUpdate = true;
 
     // 5. Billboarded Volumetric Battlefield Smoke Plumes & Sunlit Dust Motes!
     if (camera) {

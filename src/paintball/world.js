@@ -224,6 +224,11 @@ export class PaintballWorld {
     this.stage.exposure.value = this.exposure;
 
     Object.assign(this.stage.sun.shadow.camera, { left: -44, right: 44, top: 34, bottom: -34, near: 4, far: 165 });
+    // The sun and its caster layers are identical in the main and reflected
+    // views. Both cameras can sample the same map, refreshed once per frame.
+    const sunShadow = new THREE.ShadowNode(this.stage.sun);
+    sunShadow.updateBeforeType = THREE.NodeUpdateType.FRAME;
+    this.stage.sun.shadow.shadowNode = sunShadow;
     this.stage.sun.shadow.bias = -0.00028;
     this.stage.sun.shadow.normalBias = 0.018;
     this.stage.sun.shadow.radius = 1.8;
@@ -909,21 +914,23 @@ export class PaintballWorld {
     if (p0.alive) {
       const [ex, ey, ez] = this.match.eyePos(p0);
       const breathY = Math.sin(this.t * (2.2 + p0.breath * 2.8)) * (0.006 + p0.breath * 0.012);
+      // Blend translation between physics ticks. Aim still follows the latest
+      // mouse input on every rendered frame, independent of the tick rate.
+      const lag = 1 - alpha;
       this.camera.position.set(
-        ex + (Math.random() - 0.5) * this.shake,
-        ey - this.stepJolt + breathY + (Math.random() - 0.5) * this.shake,
-        ez
+        ex + (p0.prevX - p0.x) * lag + (Math.random() - 0.5) * this.shake,
+        ey + (p0.prevY - p0.y) * lag - this.stepJolt + breathY + (Math.random() - 0.5) * this.shake,
+        ez + (p0.prevZ - p0.z) * lag
       );
       const follow = 1 - Math.exp(-37 * dt);
       this.cameraPitchKick += (p0.recoilPitch * .68 - this.cameraPitchKick) * follow;
       this.cameraYawKick += (p0.recoilYaw * .62 - this.cameraYawKick) * follow;
-      const euler = new THREE.Euler(
+      this.camera.rotation.set(
         p0.pitch + this.cameraPitchKick - this.stepJolt * 0.3,
         p0.yaw + this.cameraYawKick,
         p0.slideTimer > 0 ? 0.075 : 0,
         'YXZ'
       );
-      this.camera.quaternion.setFromEuler(euler);
 
       const wFov = [50, 28, 56][p0.weaponIdx] || 50;
       const targetFov = THREE.MathUtils.lerp(this.baseFov + (p0.sprinting ? 4 : 0), wFov, p0.adsBlend);
@@ -990,7 +997,7 @@ export class PaintballWorld {
       if (!this.match.soldiers[i] || (i === 0 && p0.alive)) {
         this.soldierActors[i].group.visible = false;
       } else {
-        this.soldierActors[i].sync(dt, this.match.soldiers[i]);
+        this.soldierActors[i].sync(dt, this.match.soldiers[i], alpha);
       }
     }
 
@@ -999,6 +1006,7 @@ export class PaintballWorld {
       const fm = this.flagMeshes[i];
       const f = this.match.flags[i];
       fm.g.visible = this.match.mode === 'conquest';
+      if (!fm.g.visible) continue;
       const col = f.owner === 0 ? '#1084be' : (f.owner === 1 ? '#c43b1a' : '#565e66');
       fm.bMat.color.set(col);
       fm.bMat.emissive.set(col);

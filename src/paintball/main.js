@@ -83,21 +83,28 @@ function renderVisor(dt) {
 // ------------------------------------------------------------------ Tactical Minimap
 const mapCanvas = $('#minimap');
 const mapCtx = mapCanvas.getContext('2d');
-function renderMinimap() {
-  const W = mapCanvas.width, H = mapCanvas.height;
-  mapCtx.clearRect(0, 0, W, H);
-  mapCtx.fillStyle = 'rgba(18, 16, 15, 0.9)';
-  mapCtx.fillRect(0, 0, W, H);
-  const toX = (x) => ((x + 38) / 76) * W;
-  const toY = (z) => ((z + 27) / 54) * H;
+const mapBase = document.createElement('canvas');
+const toX = x => ((x + 38) / 76) * mapCanvas.width;
+const toY = z => ((z + 27) / 54) * mapCanvas.height;
 
-  mapCtx.fillStyle = 'rgba(165, 152, 138, 0.34)';
+function buildMapBase() {
+  mapBase.width = mapCanvas.width;
+  mapBase.height = mapCanvas.height;
+  const ctx = mapBase.getContext('2d');
+  ctx.fillStyle = 'rgba(18, 16, 15, 0.9)';
+  ctx.fillRect(0, 0, mapBase.width, mapBase.height);
+  ctx.fillStyle = 'rgba(165, 152, 138, 0.34)';
   for (const b of match.boxes) {
     if (b.max[1] < 0.5 || b.min[1] > 4.0) continue;
     const x0 = toX(b.min[0]), y0 = toY(b.min[2]);
     const x1 = toX(b.max[0]), y1 = toY(b.max[2]);
-    mapCtx.fillRect(x0, y0, Math.max(1.5, x1 - x0), Math.max(1.5, y1 - y0));
+    ctx.fillRect(x0, y0, Math.max(1.5, x1 - x0), Math.max(1.5, y1 - y0));
   }
+}
+
+function renderMinimap() {
+  mapCtx.clearRect(0, 0, mapCanvas.width, mapCanvas.height);
+  mapCtx.drawImage(mapBase, 0, 0);
   if (match.mode === 'conquest') for (const f of match.flags) {
     const fx = toX(f.x), fy = toY(f.z);
     mapCtx.strokeStyle = f.owner === 0 ? TEAM_COLORS[0] : (f.owner === 1 ? TEAM_COLORS[1] : '#cbd5e1');
@@ -370,7 +377,12 @@ function startNewMatch(opts = {}) {
   const seed = opts.seed ?? ((Math.random() * 1e6) | 0);
   match = new Match({ seed, mode, diff, weapon, arena: world.arena });
   ai = new SquadAI(match, seed + 77);
+  if (mode !== 'roam') buildMapBase();
   world.match = match;
+  // In free roam the only operator is the first-person rig, which never casts
+  // into the arena. Refresh once to remove the previous match's shadows.
+  stage.sun.shadow.autoUpdate = mode !== 'roam';
+  stage.sun.shadow.needsUpdate = true;
   world.fx.clear();
   world.viewmodel.resetMotion();
   world.seedAmbientPaint();
@@ -555,6 +567,11 @@ const pins = match.flags.map(f => {
   $('#pins').append(pin);
   return pin;
 });
+function setText(el, value) {
+  const text = String(value);
+  if (el.textContent !== text) el.textContent = text;
+}
+
 function updateObjectives(p0) {
   const board = $('#scoreboard');
   const showBoard = keys.has('Tab') && match.mode !== 'roam';
@@ -575,13 +592,14 @@ function updateObjectives(p0) {
     screenPoint.project(world.camera);
     const {x,y,z} = screenPoint;
     const hidden = match.mode !== 'conquest' || dist < f.radius || !p0.alive || z>1 || z<0 || Math.abs(x)>.94 || y>.78 || y<-.74;
-    pin.hidden = hidden;
+    if (pin.hidden !== hidden) pin.hidden = hidden;
     if (hidden) return;
-    pin.className = f.owner === -1 ? '' : 't'+f.owner;
+    const teamClass = f.owner === -1 ? '' : 't'+f.owner;
+    if (pin.className !== teamClass) pin.className = teamClass;
     pin.style.left = (50 + 50*x) + '%';
     pin.style.top = (50 - 50*y) + '%';
     pin.style.opacity = Math.hypot(x,y)<.16 || p0.ads ? '.28' : '.9';
-    pin.lastElementChild.textContent = Math.round(dist) + ' m';
+    setText(pin.lastElementChild, Math.round(dist) + ' m');
   });
 }
 
@@ -592,43 +610,44 @@ function updateHUD(dt) {
   const maxVal = match.mode === 'conquest' ? 120 : match.targetKills;
   const v0 = match.mode === 'conquest' ? match.tickets[0] : match.kills[0];
   const v1 = match.mode === 'conquest' ? match.tickets[1] : match.kills[1];
-  $('#score-0').textContent = v0; $('#score-1').textContent = v1;
+  setText($('#score-0'), v0); setText($('#score-1'), v1);
   $('#bar-0').style.width = `${Math.max(0, Math.min(100, (v0 / maxVal) * 100))}%`;
   $('#bar-1').style.width = `${Math.max(0, Math.min(100, (v1 / maxVal) * 100))}%`;
   const rem = Math.max(0, Math.ceil(match.timeLimit - match.time));
-  $('#clock').textContent = `${(rem / 60) | 0}:${String(rem % 60).padStart(2, '0')}`;
+  setText($('#clock'), `${(rem / 60) | 0}:${String(rem % 60).padStart(2, '0')}`);
 
   $('#flags-row').style.display = match.mode === 'conquest' ? 'flex' : 'none';
   let nearFlag = null;
   match.flags.forEach((f, i) => {
     const el = $(`#flag-${i}`);
-    el.className = 'flag-pill' + (f.owner === 0 ? ' t0' : f.owner === 1 ? ' t1' : '') + (f.contested ? ' contested' : '');
+    const flagClass = 'flag-pill' + (f.owner === 0 ? ' t0' : f.owner === 1 ? ' t1' : '') + (f.contested ? ' contested' : '');
+    if (el.className !== flagClass) el.className = flagClass;
     if (p0.alive && Math.hypot(p0.x - f.x, p0.z - f.z) <= f.radius) nearFlag = f;
   });
   const capBar = $('#cap-bar');
   if (nearFlag && match.mode === 'conquest') {
     capBar.classList.remove('hidden');
-    $('#cap-label').textContent = nearFlag.contested
+    setText($('#cap-label'), nearFlag.contested
       ? `CONTESTED · ${nearFlag.id} ${nearFlag.name.toUpperCase()}`
-      : (nearFlag.owner === 0 ? `SECURED · ${nearFlag.id} ${nearFlag.name.toUpperCase()}` : `CAPTURING · ${nearFlag.id} ${nearFlag.name.toUpperCase()}`);
+      : (nearFlag.owner === 0 ? `SECURED · ${nearFlag.id} ${nearFlag.name.toUpperCase()}` : `CAPTURING · ${nearFlag.id} ${nearFlag.name.toUpperCase()}`));
     const fill = $('#cap-fill');
     fill.style.width = `${Math.round(Math.abs(nearFlag.progress) * 100)}%`;
     fill.style.background = nearFlag.progress <= 0 ? TEAM_COLORS[0] : TEAM_COLORS[1];
   } else capBar.classList.add('hidden');
 
-  $('#zone-name').textContent = p0.x < -12 ? 'TURBINE HALL [A]' : (p0.x > 12 ? 'LOADING DOCK [C]' : 'FOUNDRY YARD [B]');
-  $('#hp-val').textContent = Math.ceil(p0.hp);
+  setText($('#zone-name'), p0.x < -12 ? 'TURBINE HALL [A]' : (p0.x > 12 ? 'LOADING DOCK [C]' : 'FOUNDRY YARD [B]'));
+  setText($('#hp-val'), Math.ceil(p0.hp));
   $('#hp-fill').style.width = `${Math.max(0, p0.hp)}%`;
   $('#hp-fill').style.background = p0.hp < 35 ? '#ff4d2e' : '#f3f6f4';
   $('#stam-fill').style.width = `${Math.round(p0.stamina * 100)}%`;
 
   const w = WEAPONS[p0.weaponIdx];
-  $('#ammo-cur').textContent = p0.ammo;
+  setText($('#ammo-cur'), p0.ammo);
   $('#reload-status').classList.toggle('hidden', p0.reloadTimer <= 0);
-  if (p0.reloadTimer > 0) $('#reload-status').textContent = 'Reloading · ' + p0.reloadTimer.toFixed(1) + 's';
+  if (p0.reloadTimer > 0) setText($('#reload-status'), 'Reloading · ' + p0.reloadTimer.toFixed(1) + 's');
   syncWeaponTabs(p0.weaponIdx);
-  $('#ammo-max').textContent = `/ ${w.mag}`;
-  $('#gren-cnt').textContent = p0.grenades;
+  setText($('#ammo-max'), `/ ${w.mag}`);
+  setText($('#gren-cnt'), p0.grenades);
 
   const ch = $('#crosshair');
   const scopeOn = p0.alive && p0.weaponIdx === 1 && p0.adsBlend > 0.65;
@@ -644,7 +663,7 @@ function updateHUD(dt) {
   if (hitmarkTimer > 0) { hitmarkTimer -= dt; if (hitmarkTimer <= 0) $('#hitmark').classList.remove('show'); }
   const rb = $('#respawn-bar');
   rb.classList.toggle('hidden', p0.alive);
-  if (!p0.alive) $('#respawn-text').textContent = `Redeploying in ${Math.max(0, p0.respawnTimer).toFixed(1)}s…`;
+  if (!p0.alive) setText($('#respawn-text'), `Redeploying in ${Math.max(0, p0.respawnTimer).toFixed(1)}s…`);
 
   const feed = $('#killfeed');
   const recent = match.killFeed.slice(0,4);
@@ -654,7 +673,7 @@ function updateHUD(dt) {
     `<div class="kf-row"><span class="t${k.killerTeam}">${k.killer}</span><span>${k.via === 'grenade' ? '✹' : '▸'}</span>${k.headshot ? '<span class="hs">HS</span>' : ''}<span class="t${k.victimTeam}">${k.victim}</span></div>`
     ).join('');
   }
-  renderMinimap();
+  if (match.mode !== 'roam' && !document.body.classList.contains('clean')) renderMinimap();
 }
 
 function finishMatch() {
@@ -717,8 +736,14 @@ quality.onChange(resize);
 
 // ------------------------------------------------------------------ Main Loop
 let lastT = performance.now(), acc = 0;
+// Keep at most two WebGPU frames in flight. If the GPU is busy, sample the
+// mouse on the next available frame instead of queuing stale camera poses.
+let lastSubmission;
+function nextFrame() { requestAnimationFrame(loop); }
 function loop(now) {
-  requestAnimationFrame(loop);
+  if (lastSubmission) lastSubmission.then(nextFrame, nextFrame);
+  else nextFrame();
+  lastSubmission = null;
   if (state !== 'play') { lastT = now; return; }
   const dt = Math.min(0.1, (now - lastT) / 1000);
   lastT = now;
@@ -773,6 +798,7 @@ function loop(now) {
   sfx.update(match);
   world.update(dt, acc / STEP);
   stage.render();
+  lastSubmission = stage.renderer.backend.device?.queue.onSubmittedWorkDone();
   const rInfo = stage.renderer.info.render;
   recordDraw({ render: { calls: rInfo.drawCalls || rInfo.frameCalls || 0, triangles: rInfo.triangles } });
   stage.renderer.info.reset();
