@@ -19,6 +19,8 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
+import { showStopped } from '../shared/loaderror.js';
+import { plainShadows, showAll, warm } from './warm.js';
 
 const PIXEL_CAP = [1.0, 1.0, 1.25];          // drawing-buffer pixels per CSS pixel; temporal AA hides the rest
 const SHADOW_SIZE = [1024, 2048, 4096];
@@ -78,7 +80,8 @@ export class Stage {
   }
 
   async init() {
-    await this.renderer.init();
+    await this.renderer.init(); plainShadows(this.renderer);
+    const stopped = this.renderer.onDeviceLost; this.renderer.onDeviceLost = (info) => { stopped.call(this.renderer, info); showStopped(); };
     this.webgpu = this.renderer.backend.isWebGPUBackend === true;
     return this;
   }
@@ -108,9 +111,6 @@ export class Stage {
     this.sun.position.set(x, 0, z).addScaledVector(this.sunDir, 95);
     this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
   }
-
-  /** While loading: draw everything, seen or not, so no shader is built in the middle of play. @returns {() => void} puts it back */
-  drawAll() { const was = []; for (const s of [this.scene, this.fx]) s.traverse((o) => { if (o.geometry?.drawRange.count === 0) return; was.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; }); return () => { for (const [o, f, v] of was) { o.frustumCulled = f; o.visible = v; } }; }
 
   /**
    * mirror: trace reflections on wet and polished surfaces ({far, thick, power}).
@@ -226,5 +226,24 @@ export class Stage {
     this.camera.updateProjectionMatrix();
   }
 
-  render() { this.pipeline.render(); }
+  render() {
+    if (this.spare) { const s = this.sun.shadow; s.autoUpdate = false; s.needsUpdate = (this.turns = (this.turns || 0) + 1) % 2 === 0; }
+    this.pipeline.render();
+  }
+
+  /**
+   * Behind the loading screen: build every shader the game will need (warm.js). Show one of everything first.
+   * @param {{draw?: () => void, views?: (() => void)[], step?: (k: number) => void}} [o] draw: a frame, when it takes more than render()
+   */
+  async warm({ draw = () => this.render(), views, step } = {}) { const scenes = [this.scene, this.fx], back = showAll(scenes); try { await warm(this.renderer, draw, { scenes, views, step }); } finally { back(); } }
+
+  /** Follow the device (src/shared/quality.js): fewer pixels first, then bounce light and sun shafts worked out more coarsely and shadows drawn every other frame. Builds no shaders. */
+  ease({ scale, tier }) {
+    const down = Math.max(0, this.tier - tier);
+    this.scale = Math.min(scale, [1, 0.85, 0.7][down]);
+    if (!down) return;
+    this.spare = true;
+    if (this.gi) { this.gi.resolutionScale = 0.5; this.gi.sliceCount.value = 1; this.gi.stepCount.value = down > 1 ? 4 : 6; }
+    if (this.rays) this.rays.raymarchSteps.value = down > 1 ? 10 : 16;
+  }
 }

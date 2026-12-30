@@ -4,7 +4,7 @@ import {
   Fn, attribute, cameraPosition, cos, float, max, mix, mrt, normalLocal, normalWorld, output, positionGeometry, positionLocal, positionPrevious, positionWorld, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { parts, progress } from '../realm/assets.js';
+import { parts, progress, uploadOnce } from '../realm/assets.js';
 import { SPEC } from './car.js';
 import { GLASS_ONLY, SHADOW_ONLY } from './film.js';
 
@@ -47,7 +47,7 @@ export class Garage {
   async load(teams) {
     const [full, near, distant] = await Promise.all([parts('gt/gt.glb'), parts('gt/gt_near.glb'), parts('gt/gt_far.glb')]);
     const bin = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    await Promise.all(teams.map((i) => progress.track(bin.loadAsync(new URL(`car${String(i).padStart(2, '0')}.webp`, ROOT).href)).then((im) => { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; this.liveries[i] = t; })));
+    await Promise.all(teams.map((i) => progress.track(bin.loadAsync(new URL(`car${String(i).padStart(2, '0')}.webp`, ROOT).href)).then((im) => { const t = new THREE.Texture(im); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; this.liveries[i] = uploadOnce(t); })));
     this.mats();
     const wheels = /^(wheel|brake)_([fr])/, own = new Set(['steer', 'glove_l', 'glove_r', 'forearm', 'upperarm', 'driver']);
     const level = (set, tail) => {

@@ -25,7 +25,8 @@ function gpuName() {
 const WEAK_GPU = /Mali-(4|T|G3\d|G5[0-2]|G7[0-2]\b)|Adreno \(TM\) ([345]\d\d|6[0-3]\d)\b|PowerVR/i;
 
 export const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const mobileUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1100);
+// An iPad calls itself a Mac, and no Mac has a touch screen. Its width can't tell: sideways it is as wide as a laptop.
+const mobileUA = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && (navigator.platform === 'MacIntel' || innerWidth < 1100));
 
 function guess() {
   const cores = navigator.hardwareConcurrency || 4;

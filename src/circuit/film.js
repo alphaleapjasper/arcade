@@ -14,6 +14,9 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { plainShadows, showAll, warm } from '../realm/warm.js';
+import { showStopped } from '../shared/loaderror.js';
+import { coarse } from '../shared/quality.js';
 
 const PIXEL_CAP = [1, 1, 1.25];
 const CASCADES = [2, 3, 4], SHADOW = [1024, 2048, 2048], REACH = [110, 190, 260];
@@ -41,7 +44,8 @@ export class Film {
     this.scene.add(this.sun, this.sun.target);
   }
 
-  async init() { await this.renderer.init(); this.webgpu = this.renderer.backend.isWebGPUBackend === true; this.rich = this.tier >= 1 && this.webgpu; return this; }
+  /** An iPad from before iPadOS 26 has no WebGPU, and over a minute of shaders to build at the middle tier: it gets the light one. */
+  async init() { await this.renderer.init(); plainShadows(this.renderer); const stopped = this.renderer.onDeviceLost; this.renderer.onDeviceLost = (info) => { stopped.call(this.renderer, info); showStopped(); }; this.webgpu = this.renderer.backend.isWebGPUBackend === true; if (!this.webgpu && coarse) this.tier = 0; this.rich = this.tier >= 1 && this.webgpu; return this; }
 
   /**
    * @param {string} name evening | rain | day
@@ -90,9 +94,6 @@ export class Film {
     csm._setupStandard = () => { const live = std(); return Fn(() => { const away = positionWorld.sub(uniform(this.camera.position)).length(), baked = texture(far.tex, far.uv(positionWorld), 0)[ch]; return mix(float(live.r ?? live), baked, smoothstep(limit * 0.72, limit * 0.95, away)); })(); };
     s.shadowNode = csm;
   }
-
-  /** While loading: draw everything once so no shader is built in the middle of play. */
-  drawAll() { const was = []; for (const s of [this.scene, this.fx]) s.traverse((o) => { if (o.geometry?.drawRange.count === 0) return; was.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; }); return () => { for (const [o, f, v] of was) { o.frustumCulled = f; o.visible = v; } }; }
 
   build() {
     const { scene, camera, tier, rich, print: P } = this, wet = this.wet.value > 0;
@@ -183,6 +184,9 @@ export class Film {
 
   /** Hold the shutter open the same moment whatever the frame rate. */
   shutter(dt, open = 0.0065) { this.smear.value = this.rich ? Math.min(0.9, open / Math.max(0.004, dt)) : 0; }
+
+  /** Behind the loading screen: build every shader the race will need (src/realm/warm.js). */
+  async warm(draw, step) { const scenes = [this.scene, this.fx], back = showAll(scenes); try { await warm(this.renderer, draw, { scenes, step }); } finally { back(); } }
 
   render() { this.dome.position.copy(this.camera.position); this.pipeline.render(); }
 }

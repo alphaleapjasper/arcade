@@ -6,7 +6,7 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadSky, materialsReady, parts as loadRealmParts, progress } from '../realm/assets.js';
+import { loadSky, materialsReady, parts as loadRealmParts, progress, uploadModelOnce, uploadOnce } from '../realm/assets.js';
 import { hewn, scanned } from '../realm/materials.js';
 import { SUN_DIR } from './arena.js';
 import { buildMaterials, createGIUniforms, loadLightMaps, ProbeVolume, albedoColorFor } from './materials.js';
@@ -44,7 +44,7 @@ async function loadRingTex(name, srgb = false) {
   t.wrapT = THREE.ClampToEdgeWrapping;
   t.anisotropy = 4;
   t.needsUpdate = true;
-  return t;
+  return uploadOnce(t);
 }
 
 /** Glowguard & Skyline Rush's Cycles path-traced 12-angle tree impostor shader (1 draw call for 380 trees!). */
@@ -204,6 +204,8 @@ export class PaintballWorld {
       this.viewmodel.load('mesh/markers.glb'),
       this.fx.splatTextures,
     ]);
+
+    for (const g of [foundryGltf, barrierGltf, airconGltf, floodGltf]) if (g) uploadModelOnce(g.scene);
 
     // 1. Calibrated Golden-Hour Sun, Luminous Daylight-Golden Sky Dome & Razor-Sharp WebGPU Post-Processing!
     this.stage.setMood('golden', skyHdr, 145);

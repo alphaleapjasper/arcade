@@ -61,7 +61,7 @@ function hear(list) {
 
 // ------------------------------------------------------------------ each frame
 function frame(now) {
-  if (!quality.pace(now, screen === 'paused' ? 10 : screen === 'play' ? 0 : quality.menuFps)) return; const real = Math.min(0.1, last ? (now - last) / 1000 : 0.016); last = now; if (screen === 'paused') { stage.render(); return; } let dt = Math.min(0.05, real); if (theatre.hold > 0) { theatre.hold -= real; dt *= 0.08; } const speed = rate * (fast ? 4 : 1);
+  if (!quality.pace(now, screen === 'paused' ? 10 : screen === 'play' ? 0 : quality.menuFps)) return; const real = Math.min(0.1, last ? (now - last) / 1000 : 0.016); last = now; if (screen === 'play') quality.sample(); if (screen === 'paused') { stage.render(); return; } let dt = Math.min(0.05, real); if (theatre.hold > 0) { theatre.hold -= real; dt *= 0.08; } const speed = rate * (fast ? 4 : 1);
   if (screen === 'play') { if (phase === 'play') { left += dt * speed; const evs = []; while (left >= STEP && phase === 'play') { left -= STEP; const wish = AUTO ? foes[ME].input() : input.read(bout, ME); evs.push(...bout.step(bout.players.map((_, i) => (i === ME ? wish : foes[i].input())))); if (bout.over) break; } if (evs.length) { theatre.events(evs); hear(evs); } } else if (phase === 'after') { after -= real * (AUTO ? rate : 1); if (after <= 0) { if (Math.max(...match.wins) >= match.target) over(); else next(); } } if (match) draw(); }
   theatre.update(dt * Math.min(speed, 3), { running: phase === 'play' }); stage.render();
 }
@@ -83,7 +83,7 @@ function wire() {
 
 (async () => {
   try { stage = await new Stage(canvas, { tier: quality.tier, fov: 34 }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
-  theatre = new Theatre(stage, quality.tier); const sounds = loadSounds().catch((err) => console.warn('sounds:', err)); await theatre.load(); addEventListener('resize', fit); fit(); document.body.classList.toggle('touch', input.touch); round({ quiet: true }); loading.step(0.35); await Promise.all([theatre.warm().then(() => loading.step(0.8)), sounds]); wire(); stage.renderer.setAnimationLoop(frame); if (AUTO) begin(); else title(); loading.done();
+  theatre = new Theatre(stage, quality.tier); const sounds = loadSounds().catch((err) => console.warn('sounds:', err)); await theatre.load(); addEventListener('resize', fit); fit(); document.body.classList.toggle('touch', input.touch); round({ quiet: true }); loading.step(0.1); await Promise.all([theatre.warm((k) => loading.step(0.1 + 0.85 * k)), sounds]); quality.onChange(() => { stage.ease(quality); fit(); }); wire(); stage.renderer.setAnimationLoop(frame); if (AUTO) begin(); else title(); loading.done();
 })().catch((err) => { console.error(err); showLoadError('Something went wrong while loading. Check your connection and try again.'); });
 
 window.fuse = {

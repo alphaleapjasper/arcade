@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, cameraPosition, float, max, mix, normalView, normalWorld, normalWorldGeometry, positionPrevious, positionWorld, pow, select, sin, smoothstep, texture, time, transformNormalToView, uniform, uniformArray, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
-import { material as scan, parts, progress } from '../realm/assets.js';
+import { material as scan, parts, progress, uploadOnce } from '../realm/assets.js';
 import { noiseTexture } from '../circuit/ground.js';
 import { at, fbm, many, rng, smooth } from '../realm/place.js';
 import { brass, crystal, foliage, hewn, leaves, scanned, tiles, timber, world } from '../realm/materials.js';
@@ -29,7 +29,7 @@ let kit = null;
 /** Every model the groves use, loaded once. */
 export const loadGarden = () => (kit ||= Promise.all([...PROPS.map(async (n) => [n, await parts(`props/${n}.glb`)]), ...RUINS.map(async (n) => [`arch_${n}`, await parts(`arch/${n}.glb`)]), (async () => ['elder', await parts('elder/elder.glb')])(), (async () => ['shrine', await parts('garden/shrine.glb')])()]).then(Object.fromEntries));
 const file = (n) => new URL(n, ROOT).href, bitmaps = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-const picture = (n) => progress.track(bitmaps.loadAsync(file(n))).then((i) => { const t = new THREE.Texture(i); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; return t; });
+const picture = (n) => progress.track(bitmaps.loadAsync(file(n))).then((i) => { const t = new THREE.Texture(i); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; return uploadOnce(t); });
 const sheets = new Map();
 /** The forest's pictures (tools/forge/groves.py), shared with the race circuit. */
 const loadSheet = (name) => { if (!sheets.has(name)) sheets.set(name, Promise.all([fetch(file(`${name}_trees.json`)).then((r) => r.json()), picture(`${name}_trees.webp`), name === 'rain' ? null : picture(`${name}_trees_sun.webp`)]).then(([j, sky, sun]) => { const cells = new Float32Array(13 * 7 * 4); j.kinds.forEach((k, r) => { k.cells.forEach((c, i) => cells.set(c, (r * 13 + i) * 4)); cells.set([k.w, k.h, 0, 0], (r * 13 + 12) * 4); }); const table = new THREE.DataTexture(cells, 13, 7, THREE.RGBAFormat, THREE.FloatType); table.needsUpdate = true; return { sky, sun, table, gain: j.gain }; })); return sheets.get(name); };

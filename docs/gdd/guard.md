@@ -54,5 +54,6 @@ build → call wave (early for gold) → watch, upgrade, retarget → income →
 | D-003 | 2026-12 | Intro cards never pause the game | A modal card | Co-op runs in lockstep and can't pause for one player | UI |
 
 ## Change log
+- 2026-12-30: the rebuilt version no longer freezes while loading on an iPad, or at the first sword stroke, and eases its graphics when a device is slow.
 - 2026-12-30: loading poster; the rebuilt version is for computers and tablets, phones play this one.
 - 2026-12-17: next-wave preview and first-time enemy cards.

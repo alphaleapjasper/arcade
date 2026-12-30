@@ -7,6 +7,7 @@ import { pageFor, runsHere, sendLink } from '../shared/device.js';
 import { loading } from '../shared/loading.js';
 import { clamp, el } from './draw.js';
 
+const LONG = 7;             // seconds before a load needs explaining: a browser builds a game's shaders on the first visit, and Safari takes its time
 const make = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const caps = (keys) => keys.map((k) => (k === 'to' ? '<i>to</i>' : `<kbd>${k}</kbd>`)).join('');
@@ -32,7 +33,7 @@ export function open(id, o) {
   } else { document.body.replaceChildren(root); foot.append(tooSmall(game)); }      // the game's own page is no use here
 
   // ---------------------------------------------------------------- the picture
-  const scene = o.scene(svg, calm); let shown = here ? 0 : 0.62, last = 0, t = 0, leaving = 0, stop = false, said = -1;
+  const scene = o.scene(svg, calm); let shown = here ? 0 : 0.62, last = 0, t = 0, leaving = 0, stop = false, said = -1, slow = null;
   function fit() { const w = innerWidth, h = innerHeight; svg.setAttribute('viewBox', `0 0 ${w} ${h}`); scene.layout(w, h, foot.getBoundingClientRect().top - (o.names ? Math.max(34, h * 0.047) : h * 0.028)); scene.draw(shown, t, 0); }
   function words() { const [n, u] = o.count(shown); if (big.textContent !== n) big.textContent = n; if (unit.textContent !== u) unit.textContent = u; const pc = Math.floor(shown * 20) * 5; if (pc !== said) { said = pc; count.setAttribute('aria-valuenow', pc); } }
   function frame(now) {
@@ -45,6 +46,7 @@ export function open(id, o) {
       else if (shown > 0.996) { shown = 1; leaving += dt / (calm ? 0.35 : 0.75); }
     }
     if (here) words();
+    if (here && held == null && t > LONG && !slow && loading.state === 'loading') { slow = make('p', 'p-wait', 'First time here, so this device is building the graphics. It’s much quicker after this.'); slow.setAttribute('role', 'status'); root.append(slow); }
     if (!leaving || !calm) scene.draw(shown, t, dt);
     if (leaving) { if (calm) root.style.opacity = 1 - leaving; else root.style.clipPath = `path(evenodd, "${scene.leave(Math.min(1, leaving))}")`; if (leaving >= 1) close(); }
   }
@@ -54,7 +56,7 @@ export function open(id, o) {
   loading.listeners.add((l) => {
     if (l.state === 'done') { root.classList.add('done'); for (const n of behind) n.inert = false; }
     if (l.state !== 'failed') return;
-    root.classList.add('failed'); root.setAttribute('role', 'alert');
+    slow?.remove(); root.classList.add('failed'); root.setAttribute('role', 'alert');
     const box = make('div', 'p-note', '<h2>It didn’t load</h2><p></p><div class="p-act"><button type="button" class="p-go">Try again</button><a href="../">Back to the Arcade</a></div>');
     box.querySelector('p').textContent = l.text; box.querySelector('button').onclick = () => location.reload(); foot.replaceChildren(box); fit();
   });

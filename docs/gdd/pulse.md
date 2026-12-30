@@ -60,5 +60,6 @@ pick song and difficulty → play → grade, best, XP → retry or a harder char
 - **Risk:** five songs is a small library. Adding one takes an mp3 plus two scripts (README).
 
 ## Change log
+- 2026-12-30: the rebuilt version no longer freezes while loading on an iPad, and eases its graphics when a device is slow.
 - 2026-12-30: loading poster. The rebuilt version stays on phones.
 - 2026-12-17: song covers on the select and results.

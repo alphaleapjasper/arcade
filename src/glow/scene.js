@@ -40,23 +40,23 @@ export class Theatre {
     this.pad = ring(0.90, 0.045); this.reach = ring(0.975, 0.014); void abs; void vec2;
   }
 
-  /** Grow a map and set its hour. */
+  /** Grow a map and set its hour. Says whether there is anything new to draw. */
   async plant(game, index) {
-    const map = MAPS[index];
+    const map = MAPS[index], fresh = this.place?.map !== map;
     if (this.place?.map !== map) {
       this.place?.dispose(); const p = new Place(map, { tier: this.tier }), [sky] = await Promise.all([loadSky(p.look.sky), p.build()]); this.place = p;
       this.stage.scene.add(p.group); this.stage.setMood(p.look.mood, sky); p.sun(this.stage.sunDir); this.shrine.color.set(p.look.core); this.shrine.position.set(p.core.x, 2.6, p.core.z); await materialsReady();
     }
     game.solid = this.place.solids.filter((s) => s.h !== 1.8); this.game = game; this.bodies.clear(); this.falling = []; this.lamps.clear(); this.cutFor = null; Object.assign(this, { trauma: 0, hold: 0, locked: null, pose: null, over: 0, panX: 0, panZ: 0, zoom: 1 });
-    const k = game.keeper; if (k) { this.kx = k.x; this.kz = k.z; this.cam.yaw = k.yaw; } this.cape.fresh = true; this.stage.hurt.value = this.stage.cold.value = 0; this.keeper.gait = null; this.keeper.locomotion(GAIT.calm, 0, 0); this.keeper.root.visible = this.cape.mesh.visible = !!k;
+    const k = game.keeper; if (k) { this.kx = k.x; this.kz = k.z; this.cam.yaw = k.yaw; } this.cape.fresh = true; this.stage.hurt.value = this.stage.cold.value = 0; this.keeper.gait = null; this.keeper.locomotion(GAIT.calm, 0, 0); this.keeper.root.visible = this.cape.mesh.visible = !!k; return fresh;
   }
 
   /** Draw one of everything, so no shader compiles in the middle of a fight. */
-  async warm() {
+  async warm(step) {
     const w = Object.keys(LAMPS).map((k, i) => { const g = this.lamps.make(k, 2); g.position.set(this.place.core.x + i * 3 - 6, 0, this.place.core.z + 4); this.stage.scene.add(g); return g; }), list = Object.keys(KIN).map((kind, i) => ({ kind, x: this.place.core.x + i * 2 - 6, y: 0, z: this.place.core.z - 3, yaw: 0, walked: 0, pace: 1, blow: 0, hit: 0, cold: 0, gone: 0, seed: 0.3 }));
     this.sparks.add({ kind: KIND.smoke, pos: [0, 1, 0], life: 0.3, size: 0.1 }); this.bolts.add([V(0, 1, 0), V(1, 1, 0)], {}, V(0, 2, 5)); this.pad.visible = this.reach.visible = true; this.stage.camera.position.set(this.place.core.x, 22, this.place.core.z + 20); this.stage.camera.lookAt(this.place.core.x, 0, this.place.core.z);
-    const back = this.stage.drawAll(); for (let i = 0; i < 3; i++) { this.herd.draw(list, 0); this.stage.render(); await new Promise((r) => requestAnimationFrame(r)); }
-    back(); w.forEach((g) => this.stage.scene.remove(g)); this.pad.visible = this.reach.visible = false; this.herd.draw([], 0);
+    this.herd.draw(list, 0); await this.stage.warm({ step, draw: () => { this.herd.draw(list, 0); this.stage.render(); } });
+    w.forEach((g) => this.stage.scene.remove(g)); this.pad.visible = this.reach.visible = false; this.herd.draw([], 0);
   }
 
   // ---------------------------------------------------------------- what happened

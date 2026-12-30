@@ -23,6 +23,20 @@ export const progress = {
 };
 
 // ------------------------------------------------------------------ textures
+/**
+ * Let go of a picture once the GPU has it. The browser keeps the decoded copy otherwise, as big as the texture itself:
+ * hundreds of megabytes a game, which an iPad doesn't have. For pictures drawn by one renderer and never changed.
+ */
+export function uploadOnce(tex) {
+  tex.onUpdate = () => { const image = tex.image; if (!(image instanceof ImageBitmap)) return; tex.image = { width: image.width, height: image.height }; image.close(); };
+  return tex;
+}
+/** The same for every picture inside a model. One that two textures share is left alone: the second still has to upload it. */
+export function uploadModelOnce(root) {
+  const bySource = new Map();
+  root.traverse((o) => { for (const m of [o.material].flat()) for (const t of Object.values(m || {})) if (t?.isTexture) bySource.set(t.source, (bySource.get(t.source) || new Set()).add(t)); });
+  for (const set of bySource.values()) if (set.size === 1) uploadOnce([...set][0]);
+}
 const bitmaps = new THREE.ImageBitmapLoader();
 // the packed files keep data in alpha, so it must not be multiplied into the colour
 bitmaps.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
@@ -34,6 +48,7 @@ function loadTexture(path, srgb, anisotropy) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = anisotropy;
   tex.flipY = false;
+  uploadOnce(tex);
   const ready = progress.track(bitmaps.loadAsync(url(path))).then((img) => { tex.image = img; tex.needsUpdate = true; return tex; });
   return { tex, ready };
 }
@@ -61,7 +76,7 @@ const modelCache = new Map();
 
 /** The raw glTF (for skinned characters). */
 export function loadGltf(path) {
-  if (!modelCache.has(path)) modelCache.set(path, progress.track(gltf.loadAsync(url(path))));
+  if (!modelCache.has(path)) modelCache.set(path, progress.track(gltf.loadAsync(url(path))).then((g) => { uploadModelOnce(g.scene); return g; }));
   return modelCache.get(path);
 }
 

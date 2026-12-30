@@ -118,6 +118,7 @@ node tests/mobile.cjs  http://localhost:5173/  # phone audit: iPhone SE, iPhone 
 Against the built site (`npm run build && npm run preview`):
 
 ```sh
+node tests/ready.cjs http://localhost:4173/    # each rebuilt game as an iPad: tablet quality, no shader left for play, starts with and without WebGPU
 node tests/loading.cjs http://localhost:4173/  # loading screens: up before the game, only forward, fit every screen, a lost connection, phones
 node tests/offline.cjs http://localhost:4173/  # worker installs, "Save for offline" (src/pwa/needs.js), then races with the network cut
 node tests/load.cjs    http://localhost:4173/  # first visit on Fast 3G and CPU x4: first paint, ready time, bytes

@@ -50,6 +50,7 @@ pick Fuseling and bots → round: bomb, collect, trap → last one standing → 
 - **Idea:** the 3D bots could show the same expressions as the portraits (blink, squint before a blast, cheer).
 
 ## Change log
+- 2026-12-30: the rebuilt version no longer freezes while loading on an iPad, eases its graphics when a device is slow, and draws only the blocks on the board.
 - 2026-12-30: loading poster; the rebuilt version is for computers and tablets, phones play this one.
 - 2026-12-17: character select portraits, result portraits, turn buffer for keys and gamepad.
 - 2026-12-17: setup screen redesign for phones: square portraits on cards in each bot's colour, even option grids, full-width Play online, one-line hint.

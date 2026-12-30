@@ -48,5 +48,6 @@ drive → dodge and near-miss → cells → boost → faster zone → crash → 
 | D-002 | 2026 | Online races run each player's own copy from the shared seed | A server-run race | No server simulation; the free plan holds | online |
 
 ## Change log
+- 2026-12-30: the rebuilt version no longer freezes while loading on an iPad; an iPad without WebGPU gets the light graphics.
 - 2026-12-30: loading poster; the rebuilt version is for computers and tablets, phones play this one.
 - 2026-12-17: key art on the loading screen and share image.

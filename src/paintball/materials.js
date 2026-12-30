@@ -5,7 +5,7 @@ import {
   length, max, mix, mx_noise_float, normalize, normalWorldGeometry,
   positionWorld, sin, smoothstep, sqrt, texture, time, uniform, vec2, vec3, vec4,
 } from 'three/tsl';
-import { material as scan } from '../realm/assets.js';
+import { material as scan, uploadOnce } from '../realm/assets.js';
 import { MAT_ALBEDO, PROBE_GRID } from './arena.js';
 
 // The coarse scan supplies variation without evaluating dozens of octaves
@@ -114,7 +114,7 @@ export async function loadLightMaps(giU, baseUrl = 'gi/') {
       tex.magFilter = THREE.LinearFilter;
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.needsUpdate = true;
-      return tex;
+      return uploadOnce(tex);
     } catch { return null; }
   };
   const [sky, bounce] = await Promise.all([loadOne('lm_sky.png'), loadOne('lm_bounce.png')]);

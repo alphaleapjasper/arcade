@@ -52,7 +52,7 @@ export class Theatre {
   play(game) { this.game = game; this.shake = 0; show.flash.array.fill(0); show.press.array.fill(0); show.strobe.value = show.dead.value = 0; this.stage.cold.value = this.stage.hurt.value = 0; }
 
   look(view) { this.view = view; }
-  async warm() { this.camera(0.016); const back = this.stage.drawAll(); for (let i = 0; i < 3; i++) { this.arena.update(0.016, 0); this.pyro.add({ pos: [0, 0, -5], life: 0.3 }); this.pyro.update(0.02, this.stage.camera.position); this.posts.forEach((b) => { b.visible = true; }); this.sparks.add({ kind: KIND.smoke, pos: [0, 1, -4], life: 0.2 }); this.stage.render(); await new Promise((r) => requestAnimationFrame(r)); } back(); }
+  async warm(step) { this.camera(0.016); await this.stage.warm({ step, draw: () => { this.arena.update(0.016, 0); this.pyro.add({ pos: [0, 0, -5], life: 0.3 }); this.pyro.update(0.02, this.stage.camera.position); this.posts.forEach((b) => { b.visible = true; }); this.sparks.add({ kind: KIND.smoke, pos: [0, 1, -4], life: 0.2 }); this.stage.render(); } }); }
 
   // ---------------------------------------------------------------- what happened
   events(list) { for (const e of list) switch (e.type) {

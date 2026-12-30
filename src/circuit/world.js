@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, mix, mrt, output, smoothstep, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { parts, progress } from '../realm/assets.js';
+import { parts, progress, uploadOnce } from '../realm/assets.js';
 import { SHADOW_ONLY } from './film.js';
 import { Ground } from './ground.js';
 import { KERB_W, SHOULDER, Track } from './track.js';
@@ -18,7 +18,7 @@ const bitmaps = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'no
 export function picture(n, { wrap = false, aniso = 8, mips = true } = {}) {
   const t = new THREE.Texture(); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.anisotropy = aniso; t.generateMipmaps = mips; if (!mips) t.minFilter = THREE.LinearFilter;
   t.wrapS = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
-  return progress.track(bitmaps.loadAsync(file(n))).then((i) => { t.image = i; t.needsUpdate = true; return t; });
+  return progress.track(bitmaps.loadAsync(file(n))).then((i) => { t.image = i; t.needsUpdate = true; return uploadOnce(t); });
 }
 
 export async function loadWorld(mood) {
@@ -230,7 +230,7 @@ export class World {
     const ahead = at.sub(this.guideAt).add(lap).mod(lap), may = top.mul(0.97).pow(2).add(ahead.sub(this.guideV.mul(0.22)).max(0).mul(27)).sqrt(), over = this.guideV.sub(may), hot = smoothstep(-0.5, 2.6, over), warm = smoothstep(-5, -0.8, over), arrow = smoothstep(0.62, 0.5, at.div(3.2).fract().sub(0.5).abs().mul(2));
     m.colorNode = mix(mix(vec3(0.10, 1.0, 0.34), vec3(1.5, 0.85, 0.05), warm), vec3(2.2, 0.10, 0.06), hot); m.opacityNode = smoothstep(4, 12, ahead).mul(smoothstep(150, 60, ahead)).mul(arrow).mul(0.62).mul(smoothstep(0, 0.22, uv().x).mul(smoothstep(1, 0.78, uv().x))); m.mrtNode = mrt({ output, normal: vec4(0), velocity: vec4(0) });
     const n = this.group.children.length, p = [0, 0], line = T.line; this.ribbon((i, c) => { const d = line[i] + (c ? 0.24 : -0.24); this.spot(i, d, p); return [p[0], p[1], this.made(i, d) + 0.012]; }, 2, m, { receive: false, flip: true, extra: { uv: { size: 2, of: (i, c) => [c, 0] }, aS: { size: 1, of: (i, c, r) => r * T.ds }, aV: { size: 1, of: (i) => T.speed[i] } } });
-    this.guides = this.group.children.slice(n); for (const g of this.guides) { g.renderOrder = 2; g.visible = false; }
+    this.guides = this.group.children.slice(n); this.guideOn = false; for (const g of this.guides) { g.renderOrder = 2; g.visible = false; }
   }
   guide(car, on) { this.guideAt.value = car.at.s; this.guideV.value = Math.max(0, car.vx); if (this.guideOn !== on) { this.guideOn = on; for (const g of this.guides) g.visible = on; } }
 

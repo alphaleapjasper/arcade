@@ -45,7 +45,11 @@ Playwright is not a dependency in `package.json`: the tests `require('playwright
 - Games report through `src/shared/loading.js`: files count themselves (`src/realm/assets.js`), then `loading.step(0..1)`, then `loading.done()`. `files` in each scene is how many the game asks for; correct it when that changes a lot.
 - `src/loading/art/` is generated (`tools/art/posters.cjs`, then `posters.py`); don't hand-edit it.
 - `heavy: true` in `src/gallery/games.js` keeps a game off phones. `pageFor(game)` is the page to open for this device: use it instead of `game.href` for links.
-- Tests: `tests/device.test.js`, `tests/loading.cjs`. `?poster=0.6` holds a poster still; `?device=phone|tablet|computer` overrides the check.
+- **Safari builds shaders one at a time, and the page stands still if it touches the GPU meanwhile.** So every shader is asked for and built behind the poster by `src/realm/warm.js` (`stage.warm()`, `film.warm()`): show one of everything there, including what a game only shows later (another room, an empty effect), or play will freeze on it. It leans on three.js internals; run `tests/ready.cjs` after updating three. A cold first visit in Safari takes 20 to 60 s, later ones a few; check cold and warm.
+- An iPad says it is a Mac: `quality.js` goes by touch, never width. A game's stylesheet belongs in the page's `<head>`, or its unstyled menu makes an iPad zoom out for good.
+- Pictures loaded for one renderer go through `uploadOnce()` (`src/realm/assets.js`), which frees the decoded copy after upload: don't read `tex.image` or reuse the picture afterwards.
+- Slow devices: `quality.sample()` while playing, `quality.onChange(() => { stage.ease(quality); fit(); })`.
+- Tests: `tests/device.test.js`, `tests/loading.cjs`, `tests/ready.cjs` (each game as an iPad, with and without WebGPU). `?poster=0.6` holds a poster still; `?device=phone|tablet|computer` overrides the check.
 
 ## Online play
 

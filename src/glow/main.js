@@ -21,7 +21,7 @@ import { Theatre } from './scene.js';
 const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search), KINDS = Object.keys(TOWERS), auto = q.has('autoplay'), rate = Math.min(20, Math.max(0.1, +q.get('timescale') || 1));
 const canvas = $('stage'), sound = new Sound(), input = new Input(canvas), pace = new Pace(STEP), NAMES = { swarm: 'Mote', runner: 'Dart', crawler: 'Crawler', wisp: 'Wisp', warden: 'Warden', brute: 'Brute', titan: 'Titan' };
 const MEET = { crawler: 'Slow and stubborn. It stops to fight if you stand in its way.', runner: 'Too quick for a mortar. Cut it off, or let Pulse chase it.', swarm: 'They come in clouds. Mortars and lightning thin them.', wisp: 'It flies over your sword. Your blaze reaches it, and so do Pulse, Arc, Frost and Lance.', brute: 'It lifts both arms before it strikes. Roll, or guard just as they fall.', warden: 'Its shell turns light blows. Lance cuts through, and so does a riposte.', titan: 'It does not stop for anyone. Freeze it, shatter it, and stay out from under its fists.' };
-let stage, theatre, game, screen = 'loading', planner = null, bot = null, index = 0, tick = 0, last = 0, speed = 1, armed = null, picked = null, hover = null, busy = false, result = null, seen = {}, met = new Set(load('guard.met', { list: [] }).list), prefs = { sound: true, calm: false, sense: 1, ...load('guard.garden', {}) };
+let stage, theatre, game, screen = 'loading', planner = null, bot = null, index = 0, tick = 0, last = 0, speed = 1, armed = null, picked = null, hover = null, busy = false, result = null, warmed = false, seen = {}, met = new Set(load('guard.met', { list: [] }).list), prefs = { sound: true, calm: false, sense: 1, ...load('guard.garden', {}) };
 
 const show = (name) => { screen = name; document.body.dataset.screen = name; input.live = name === 'play'; if (name !== 'play') input.release(); };
 const text = (id, v) => { if (seen[id] !== v) { seen[id] = v; $(id).textContent = v; } }, cls = (id, c, on) => { const k = `${id}.${c}`; if (seen[k] !== !!on) { seen[k] = !!on; $(id).classList.toggle(c, !!on); } }, fill = (id, v) => { const s = Math.max(0, Math.min(1, v)).toFixed(3); if (seen[id] !== s) { seen[id] = s; $(id).style.transform = `scaleX(${s})`; } };
@@ -29,7 +29,7 @@ const say = (small, big, hold = 2400) => { $('says-small').textContent = small; 
 const hint = (t) => { $('hint').textContent = t; $('hint').classList.remove('flash'); void $('hint').offsetWidth; $('hint').classList.add('flash'); };
 
 // ------------------------------------------------------------------ screens and games
-async function grow(i, opts = {}) { busy = true; document.body.classList.add('growing'); await new Promise((r) => setTimeout(r, 60)); const g = new Garden({ map: i, ...opts }); await theatre.plant(g, i); game = g; index = i; busy = false; document.body.classList.remove('growing'); return g; }
+async function grow(i, opts = {}) { busy = true; document.body.classList.add('growing'); await new Promise((r) => setTimeout(r, 60)); const g = new Garden({ map: i, ...opts }); if (await theatre.plant(g, i) && warmed) await theatre.warm(); game = g; index = i; busy = false; document.body.classList.remove('growing'); return g; }
 async function title() { theatre.look('title'); show('title'); await demo(0); }
 async function demo(i) { await grow(i, { gold: 520 }); planner = new Planner(game, { eager: true }); bot = null; for (let k = 0; k < 260; k++) { planner.act(); game.tick({}); } theatre.look(screen === 'maps' ? 'garden' : 'title'); }
 async function begin(i) {
@@ -106,7 +106,7 @@ function draw() {
 function bars() { const box = $('bars'), list = (theatre.shown || []).filter((c) => c.e && c.hp < 1 && c.gone === 0).slice(0, 40); while (box.children.length < list.length) box.append(Object.assign(document.createElement('i'), { innerHTML: '<b></b>' })); [...box.children].forEach((el, i) => { const c = list[i], p = c && theatre.toScreen(c.x, { swarm: 1.0, runner: 1.9, crawler: 1.6, wisp: 5.2, warden: 2.5, brute: 3.1, titan: 6.6 }[c.kind], c.z); el.hidden = !p; if (p) { el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`; el.className = c.kind === 'titan' ? 'big' : ''; el.firstChild.style.transform = `scaleX(${Math.max(0, c.hp).toFixed(3)})`; } }); }
 
 function frame(now) {
-  const real = Math.min(0.1, last ? (now - last) / 1000 : 0.016); last = now; if (busy) return; if (screen === 'paused') { stage.render(); return; }
+  const real = Math.min(0.1, last ? (now - last) / 1000 : 0.016); last = now; if (busy) return; if (screen === 'play') quality.sample(); if (screen === 'paused') { stage.render(); return; }
   let dt = Math.min(0.05, real); if (theatre.hold > 0) { theatre.hold -= real; dt *= 0.06; } if (game.over) dt *= 0.55; const raw = input.read(real); if (raw.pressed.has('pause') && screen === 'play') { pause(); return; }
   if (screen === 'play' || screen === 'over') {
     const want = screen === 'play' ? intent(raw) : {}, slow = theatre.view === 'garden' && game.keeper && game.wave > 0 && !auto ? 0.4 : 1;       // the garden view gives you time to think
@@ -136,7 +136,7 @@ function fit() { stage.setSize(innerWidth, innerHeight); const small = innerHeig
 (async () => {
   const tier = quality.tier;
   try { stage = await new Stage(canvas, { tier, fov: 50 }).init(); } catch (err) { showLoadError('This game needs 3D graphics, and this browser can\'t start them. Turn on hardware acceleration, or try another browser.'); throw err; }
-  theatre = new Theatre(stage, sound, tier); await theatre.load(); addEventListener('resize', fit); fit(); await grow(auto ? +(q.get('map') || 0) : 0, { gold: 520 }); loading.step(0.35); await theatre.warm(); loading.step(0.9); wire(); document.body.classList.toggle('touch', input.touch); stage.renderer.setAnimationLoop(frame); if (auto) await begin(+(q.get('map') || 0)); else await title(); loading.done();
+  theatre = new Theatre(stage, sound, tier); await theatre.load(); addEventListener('resize', fit); fit(); await grow(auto ? +(q.get('map') || 0) : 0, { gold: 520 }); loading.step(0.1); await theatre.warm((k) => loading.step(0.1 + 0.85 * k)); warmed = true; quality.onChange(() => { stage.ease(quality); fit(); }); wire(); document.body.classList.toggle('touch', input.touch); stage.renderer.setAnimationLoop(frame); if (auto) await begin(+(q.get('map') || 0)); else await title(); loading.done();
 })().catch((err) => { console.error(err); showLoadError('Something went wrong while loading. Check your connection and try again.'); });
 
 window.guard = {

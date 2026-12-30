@@ -1,5 +1,4 @@
 // Chromafront · match lifecycle, input and display.
-import './paintball.css';
 import '../shared/pwa.js';
 import { quality, coarse } from '../shared/quality.js';
 import { recordDraw } from '../shared/perf.js';
@@ -721,10 +720,10 @@ function processEvents(evs) {
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   if (!stage.renderer.hasInitialized()) return;
-  stage.scale = quality.scale;
+  stage.ease(quality);
   stage.setSize(w, h);
   if (saveData.nativeRes === true) {
-    const nativeDpr = Math.min(window.devicePixelRatio || 1, 2.0) * (quality.scale || 1);
+    const nativeDpr = Math.min(window.devicePixelRatio || 1, 2.0) * stage.scale;
     stage.renderer.setPixelRatio(nativeDpr);
     stage.renderer.setSize(w, h, false);
   }
@@ -821,42 +820,8 @@ const CAM_PRESETS = {
   ads2:     { x:  18.8, y: 0,   z: -12.5, yaw: -2.82, pitch: -0.03, weapon: 2, ads: true },
 };
 
-// Compile against the same render targets and attachment formats as the
-// first frame. Asynchronous pipeline creation keeps the menu interactive.
-async function prepareFrame() {
-  const { renderer, scene, camera, scenePass } = stage;
-  const restore = stage.drawAll();
-  try {
-    if (stage.webgpu) {
-      const target = renderer.getRenderTarget();
-      const mrt = renderer.getMRT();
-      try {
-        const mirror = world.giU.mirror?.reflector;
-        if (mirror) {
-          const virtual = mirror.getVirtualCamera(camera);
-          renderer.setRenderTarget(mirror.getRenderTarget(virtual));
-          await renderer.compileAsync(scene,virtual,null,event => {
-            loading.step(.04 + .36*event.loaded/event.total);
-          });
-        }
-        renderer.setRenderTarget(scenePass.renderTarget);
-        renderer.setMRT(scenePass.getMRT());
-        await renderer.compileAsync(scene,camera,null,event => {
-          loading.step(.4 + .52*event.loaded/event.total);
-        });
-      } finally {
-        renderer.setMRT(mrt);
-        renderer.setRenderTarget(target);
-      }
-    }
-    loading.step(.94);
-    stage.render();
-    stage.renderer.info.reset();
-    await stage.renderer.backend.device?.queue.onSubmittedWorkDone();
-  } finally {
-    restore();
-  }
-}
+// Everything play can show, built behind the poster: the reflected yard, the squads' shadows, paint, smoke and markers.
+const prepareFrame = () => stage.warm({ step: (k) => loading.step(.04 + .94 * k), draw: () => { stage.render(); stage.renderer.info.reset(); } });
 
 showScreen('title');
 (async () => {
