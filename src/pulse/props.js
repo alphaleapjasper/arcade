@@ -81,7 +81,7 @@ export function beamMaterial() {
       void main() {
         vec3 v = normalize(cameraPosition - vW);
         float edge = pow(abs(dot(normalize(vN), v)), 1.6);          // soft sides: thick in the middle
-        float along = pow(1.0 - vV, 1.4) * smoothstep(0.0, 0.05, vV);
+        float along = pow(max(1.0 - vV, 0.0), 1.4) * smoothstep(0.0, 0.05, vV);   // at the rim vV can pass 1: a root of less than nothing is a black square once it blooms
         float dust = 0.85 + 0.15 * sin(vW.y * 9.0 + vW.x * 3.0);
         float a = edge * along * dust * (0.2 + uBeat * 0.25);
         gl_FragColor = vec4(vC * a * 1.6, 1.0);   // blended as src * alpha(1) + dst
@@ -151,7 +151,7 @@ export function towerMaterial() {
         vec3 hot = mix(vC, vec3(1.0, 0.95, 0.9), peak * 0.7);
         vec3 body = vec3(0.025, 0.025, 0.04) * (0.6 + 0.4 * max(vN.y, 0.0));
         float face = 1.0 - step(0.5, abs(vN.y));
-        vec3 c = body + face * led * (lit * hot * (1.6 + uBeat * 0.6) + (1.0 - lit) * vC * 0.05);
+        vec3 c = body + face * led * (lit * hot * (1.0 + uBeat * 0.4) + (1.0 - lit) * vC * 0.03);
         c += vC * step(0.5, vN.y) * 0.25;
         c *= exp(-max(0.0, vD - 25.0) * 0.012);
         gl_FragColor = vec4(c, 1.0);
@@ -185,14 +185,14 @@ export function capsuleMaterial(far) {
       uniform float uTime; varying vec3 vN; varying vec3 vC; varying vec3 vW; varying vec3 vP;
       void main() {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
-        float nv = max(dot(n, v), 0.0);
+        float nv = clamp(dot(n, v), 0.0, 1.0);
         float fres = pow(1.0 - nv, 2.2);
         // a bright filament inside the glass, seen through the facing side
         float core = pow(nv, 2.5) * (0.6 + 0.4 * smoothstep(0.4, 0.0, abs(vP.x)));
         float caps = smoothstep(0.012, 0.0, abs(abs(vP.x) - 0.3));    // metal bands near the ends
         vec3 l = normalize(vec3(0.3, 1.0, 0.5));
         float spec = pow(max(dot(reflect(-v, n), l), 0.0), 50.0);
-        vec3 col = vC * 0.18 + vC * core * 1.7 + mix(vC, vec3(1.0), 0.45) * fres * 1.6;
+        vec3 col = vC * 0.18 + vC * core * 1.35 + mix(vC, vec3(1.0), 0.45) * fres * 1.0;
         col += vec3(1.0) * spec * 1.4 + mix(vC, vec3(1.0), 0.7) * caps * 1.2;
         float d = -vW.z;
         float fade = 1.0 - smoothstep(${(far * 0.75).toFixed(1)}, ${far.toFixed(1)}, d);

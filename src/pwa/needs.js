@@ -26,7 +26,8 @@ export const NEEDS = {
   ],
 };
 // A phone plays the earlier, lighter versions of the heavy games (src/shared/device.js), so it saves those.
-for (const g of ['racer', 'guard', 'fuse']) NEEDS[`${g}-phone`] = [`${g}/`];
+const light = { racer: ['evening', 'rain'], guard: ['day', 'evening', 'rain'], fuse: ['workshop', 'patio', 'kitchen', 'lounge'] };
+for (const g of ['racer', 'guard', 'fuse']) NEEDS[`${g}-phone`] = [`${g}/`, ...light[g].map((n) => `realm/light/${n}.hdr`)];
 
 /** The files of one game, out of all there are. The hall comes along with whichever game is saved first. */
 export const filesOf = (game, all) => all.filter((r) => ['realm/hall/', ...(NEEDS[game] || [`${game}/`])].some((n) => (n.endsWith('/') ? r.startsWith(n) : r === n)));

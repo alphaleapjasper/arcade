@@ -11,6 +11,7 @@ export class Cams {
 
   /** @param {string} view @param {import('./carview.js').CarView} v @param {import('./car.js').Car} car */
   update(view, v, car, dt, { calm = false, back = false } = {}) {
+    this.film.blur.value = 0;                                  // pixels of lens blur: none where you drive by what is far off
     if (back) return this.behind(v);
     const c = this.cam; this.t += dt; const speed = Math.abs(car.vx), L = this.lag, s = 1 - Math.exp(-dt * 7), bump = calm ? 0.25 : 1;
     // the head is thrown about by the car
@@ -39,7 +40,7 @@ export class Cams {
       const floor = this.world.height(c.position.x, -c.position.z) + 0.35; if (c.position.y < floor) c.position.y = floor;
       c.position.y += (jy * 3 + rough * Math.sin(this.t * 57)) * 1.2; c.position.x += jx * 3;
       b.set(r.position.x + a.x * 3.4, this.lift + 0.86, r.position.z + a.z * 3.4); c.up.set(Math.sin(L.x) * 0.5 * a.z, 1, 0).normalize(); c.lookAt(b); c.up.set(0, 1, 0);
-      this.film.lens((far ? 48 : 50) + Math.min(9, speed * 0.11)); this.film.focus.value = this.far; return;
+      this.film.lens((far ? 48 : 50) + Math.min(9, speed * 0.11)); this.film.focus.value = this.far; this.film.blur.value = Math.max(0, 0.8 - speed * 0.04); return;
     }
     this.trackside(v, car, dt);
   }
@@ -55,10 +56,10 @@ export class Cams {
       const d = (side ? 1 : -1) * (T.wall[side][i] + (k % 3 === 0 ? -1.6 : 1.4)); T.point(at, d, p); this.pos.set(p.x, this.world.made(p.i, d) + (k % 3 === 0 ? 0.75 : 1 + (k * 37 % 5) * 0.9), -p.y); this.look.copy(v.root.position); this.zoom = 30;
     }
     a.copy(v.root.position); a.y += 0.55; this.look.lerp(a, 1 - Math.exp(-dt * 16)); c.position.copy(this.pos); c.position.y += Math.sin(this.t * 1.3) * 0.01; c.up.set(0, 1, 0); c.lookAt(this.look);
-    const dist = c.position.distanceTo(a); this.zoom += (THREE.MathUtils.clamp(2 * Math.atan(3.6 / dist) * 57.3, 6, 46) - this.zoom) * (1 - Math.exp(-dt * 3)); this.film.lens(this.zoom, 0.3); this.film.focus.value = dist;
+    const dist = c.position.distanceTo(a); this.zoom += (THREE.MathUtils.clamp(2 * Math.atan(3.6 / dist) * 57.3, 6, 46) - this.zoom) * (1 - Math.exp(-dt * 3)); this.film.lens(this.zoom, 0.3); this.film.focus.value = dist; this.film.blur.value = 2;
   }
 
   /** Circling a standing car, for the garage and the title. */
-  orbit(v, ang, { r = 5.6, h = 1.05, aim = 0.62, fov = 34 } = {}) { const p = v.root.position, w = v.root.rotation.y + ang; this.cam.position.set(p.x + Math.sin(w) * r, p.y + h, p.z + Math.cos(w) * r); this.cam.up.set(0, 1, 0); this.cam.lookAt(p.x, p.y + aim, p.z); this.film.lens(fov); this.film.focus.value = r; this.fresh = true; }
+  orbit(v, ang, { r = 5.6, h = 1.05, aim = 0.62, fov = 34 } = {}) { const p = v.root.position, w = v.root.rotation.y + ang; this.cam.position.set(p.x + Math.sin(w) * r, p.y + h, p.z + Math.cos(w) * r); this.cam.up.set(0, 1, 0); this.cam.lookAt(p.x, p.y + aim, p.z); this.film.lens(fov); this.film.focus.value = r; this.film.blur.value = 2.4; this.fresh = true; }
 }
 void q;

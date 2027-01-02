@@ -42,7 +42,10 @@ ui.hydrateIcons();
 const canvas = $('#stage');
 const renderer = makeRenderer(canvas);
 const world = new World(renderer, { tier: quality.tier });
-const post = makeComposer(renderer, world.scene, world.camera, { bloom: { intensity: 1.05, threshold: 0.82, radius: 0.65 }, vignette: 0.5, noise: 0.035 });
+const post = makeComposer(renderer, world.scene, world.camera, {
+  bloom: { intensity: 0.45, threshold: 0.92, radius: 0.6 }, vignette: 0.5, noise: 0.03, sun: world.key, contact: { reach: 0.34, thick: 0.4, power: 0.6 }, lens: true,
+  ao: { tier: 2, radius: 0.7, intensity: 2.2, falloff: 0.8 }, grade: { saturation: -0.06, contrast: 0.04 },
+});
 
 let touch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', touch);
@@ -847,7 +850,7 @@ function frame(now) {
     if (screen === 'hud' || screen === 'paused') renderClock();
     if ((screen === 'hud' || screen === 'paused') && closeView() && (miniT -= dt) <= 0) { miniT = 0.1; drawMini(); }
     if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
-    post.render(dt);
+    post.focus(world.camera.position.distanceTo(world.target), 1.8); post.render(dt);
     return;
   }
   if (screen === 'paused') { post.render(0); return; }
@@ -875,7 +878,7 @@ function frame(now) {
   // minimap (close-up view): the whole board, about 10 times a second
   if (screen === 'hud' && closeView() && (miniT -= dt) <= 0) { miniT = 0.1; drawMini(); }
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
-  post.render(dt);
+  post.focus(world.camera.position.distanceTo(world.target), 1.8); post.render(dt);
 }
 
 // ------------------------------------------------------------------ minimap

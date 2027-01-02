@@ -18,8 +18,8 @@ The hall opens the rebuilt games. Their earlier versions are still in each folde
 |---|---|---|
 | **Skyline Rush** (`racer/circuit.html`) | A circuit-racing sim: twelve GT cars on one 3.3 km circuit, tyre and suspension physics at 400 steps a second, evening, day and rain. | `racer/`: an endless hover-car runner |
 | **Glowguard** (`guard/garden.html`) | Build five kinds of stone lantern along a forest road and fight among them yourself. Four groves, up to three stars each. | `guard/`: tower defence from above |
-| **Fuse** (`fuse/arena.html`) | Vinyl toys and bombs on four real tabletops, against three bots. Throw bombs, set off chains, use your toy's own move. | `fuse/`: the same battle in a neon arena |
-| **Pulse** (`pulse/live.html`) | A rhythm game on a stadium stage: five original songs, three levels each, with the Drop. | `pulse/`: the same charts on a neon highway |
+| **Fuse** (`fuse/arena.html`) | Vinyl toys and bombs on four real tabletops, against three bots. Throw bombs, set off chains, use your toy's own move. | `fuse/`: the same battle from above, in stone and timber |
+| **Pulse** (`pulse/live.html`) | A rhythm game on a stadium stage: five original songs, three levels each, with the Drop. | `pulse/`: the same charts on a stage deck |
 
 The hall (`index.html`) is a concrete gallery with an exhibit for each game, built and path traced in Blender (`tools/forge/museum.py`) and relit live in the browser. A still paints at once and the live hall (about 1 MB for the first view) fades in over it. Click an exhibit or a card to walk up to it, then Play.
 
@@ -201,8 +201,11 @@ The 3D worlds are not downloaded: every game builds its look at load time from t
 - `textures.js` bakes tileable noise recipes (grass, cobble, stone, bark, planks, metal, asphalt, ice and more) on the GPU into colour, normal and roughness maps sized by quality tier.
 - `sky.js` draws a sky dome and turns it into image-based lighting with PMREM.
 - `shapes.js` makes bevelled parts, lathes, rocks, trees and instanced grass with wind.
+- `photo.js` lights a scene from a photograph (`public/realm/light/`, 128 kB each, made by `tools/forge/lights.mjs`) and weathers any standard material in its shader: worn edges, grime, dust, relief, panel gaps, light that soaks through.
 - `fx.js` provides particles, ribbon trails, shockwaves, fireballs, scorch decals and pooled flash lights.
 
 The hall is photographs, not a 3D scene. `tools/forge/museum.sh` renders each view in Cycles as two layers (the exhibit, and what is behind it) with every lamp on its own; `museum_pack.py` packs them as light, not as finished pictures. `src/gallery/photo.js` (plain WebGL 2, no library) mixes the lamps live, moves the camera by how near each point is, and adds the big screen, beams, smoke, dust and sparks in the same space; `src/gallery/hall.js` decides what is lit and where you stand; `src/gallery/lobby.js` is the interface, and works without either.
+
+The rebuilt games share their camera in `src/realm/lens.js`: ACES film curve, contact shadows, rim light, light through soft things, lens blur and film grain. `src/shared/post.js` does the same for the earlier versions.
 
 Sharpness comes from `src/shared/post.js` and `quality.js`: MSAA ×4/×2 plus SMAA, pixel density up to 2, and dynamic resolution that lowers render scale before it ever drops a quality tier.

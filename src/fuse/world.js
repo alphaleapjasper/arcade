@@ -6,9 +6,10 @@ import { W, H, WALL, CRATE, FLAME, STEP, FUSE } from './rules.js';
 import { dangerMap } from './ai.js';
 import { Particles, dotTexture, glowTexture } from '../shared/particles.js';
 import { bake } from '../shared/proc/textures.js';
+import { photoEnvironment, weather } from '../shared/proc/photo.js';
 import { FX, Blasts, Decals, Flashes, SPRITE } from '../shared/proc/fx.js';
 import {
-  PALETTES, FUSELINGS, GEO, col, gx, gz, floorTextures, crateTextures, itemTexture, ITEM_LOOK,
+  PALETTES, FUSELINGS, GEO, col, gx, gz, floorTextures, itemTexture, ITEM_LOOK,
   makeFuseling, skyMaterial, fuseEnvironment, capTexture,
 } from './look.js';
 
@@ -63,20 +64,20 @@ export class World {
     this.base.position.y = -0.41;
     this.base.receiveShadow = true;
     s.add(this.base);
-    this.rim = new THREE.Mesh(new THREE.BoxGeometry(W + 0.75, 0.06, H + 0.75), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    this.rim = new THREE.Mesh(new RoundedBoxGeometry(W + 0.78, 0.12, H + 0.78, 2, 0.03), new THREE.MeshStandardMaterial({ metalness: 0.95, roughness: 0.34 }));
+    weather(this.rim.material, { scale: 1.2, wear: 0.4, bare: '#d8d2c6', shine: 1, grime: 0.4, rough: 0.2 });
     this.rim.position.y = -0.62;
     s.add(this.rim);
-    this.underglow = new THREE.Mesh(new THREE.PlaneGeometry(W + 14, H + 14), new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, map: glowTexture(),
-    }));
-    this.underglow.rotation.x = -Math.PI / 2;
-    this.underglow.position.y = -1.2;
-    s.add(this.underglow);
+    // the table it all stands on, going out of reach of the light
+    this.table = new THREE.Mesh(new THREE.CircleGeometry(60, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial());
+    const tuv = this.table.geometry.attributes.uv; for (let i = 0; i < tuv.count; i++) tuv.setXY(i, tuv.getX(i) * 9, tuv.getY(i) * 9);
+    this.table.position.y = -0.82; this.table.receiveShadow = true; s.add(this.table);
+    s.fog = new THREE.Fog(0x17110b, 22, 62);
 
     const fg = new THREE.PlaneGeometry(W, H);
     const fuv = fg.attributes.uv;
     for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) * W / 2, fuv.getY(i) * H / 2);   // one baked tile per cell
-    this.floor = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveIntensity: 0.55 }));
+    this.floor = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveIntensity: 0.05 }));
     this.floor.rotation.x = -Math.PI / 2;
     this.floor.receiveShadow = true;
     s.add(this.floor);
@@ -87,15 +88,20 @@ export class World {
     this.steel = new THREE.MeshStandardMaterial();
     this.plates = new THREE.InstancedMesh(GEO.plate, this.steel, N);
     this.plates.castShadow = true;
-    this.caps = new THREE.InstancedMesh(GEO.cap, new THREE.MeshBasicMaterial({ color: 0xffffff, map: capTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), N);
-    this.crates = new THREE.InstancedMesh(GEO.crate, new THREE.MeshStandardMaterial({ emissive: 0xffffff, emissiveIntensity: 0.45 }), N);
+    this.caps = new THREE.InstancedMesh(GEO.cap, new THREE.MeshStandardMaterial({ alphaMap: capTexture(), transparent: true, depthWrite: false, metalness: 0.55, roughness: 0.42 }), N);   // enamel let into the plate
+    this.caps.receiveShadow = true;
+    this.crates = new THREE.InstancedMesh(GEO.crate, new THREE.MeshStandardMaterial(), N);
+    weather(this.walls.material, { scale: 1.6, wear: 0.5, bare: '#c9c2b4', grime: 0.45, dirt: '#2a241c', dust: 0.4, bump: 0.006, grain: 26, rough: 0.12 });
+    weather(this.steel, { scale: 2.4, wear: 0.8, bare: '#cfccc4', shine: 1, grime: 0.6, dirt: '#4a2714', rough: 0.22, bump: 0.003 });
+    weather(this.crates.material, { scale: 2.1, wear: 0.7, bare: '#c9a06c', grime: 0.5, dirt: '#2b1a0e', dust: 0.35, bump: 0.005, grain: 34, rough: 0.12 });
+    weather(this.floor.material, { scale: 0.7, grime: 0.5, dirt: '#1f1a15', dust: 0.3, rough: 0.2, bump: 0.003 });
     this.crates.castShadow = this.crates.receiveShadow = true;
     this.crateFrames = new THREE.InstancedMesh(GEO.crateFrame, this.steel, N);
     this.crateFrames.castShadow = true;
     for (const m of [this.walls, this.plates, this.caps, this.crates, this.crateFrames]) { m.count = 0; m.frustumCulled = false; s.add(m); }
 
     // flames: an outer glow and a hot core per burning cell
-    const flameMat = (c, o) => new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(o), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flameMat = (c, o) => new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(o), transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false });
     this.flames = new THREE.InstancedMesh(GEO.flame, flameMat('#ff4a12', 1.7), N);
     this.cores = new THREE.InstancedMesh(GEO.flame, flameMat('#ffc45c', 1.9), N);
     for (const m of [this.flames, this.cores]) { m.count = 0; m.frustumCulled = false; s.add(m); }
@@ -111,8 +117,9 @@ export class World {
     // bombs (pooled), items (pooled per kind), players
     this.bombMeshes = new Map();
     this.bombPool = [];
-    this.bombBody = new THREE.MeshPhysicalMaterial({ color: '#15102a', roughness: 0.25, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1 });
-    this.bandMats = FUSELINGS.map((f) => new THREE.MeshBasicMaterial({ color: col(f.color).multiplyScalar(2) }));
+    this.bombBody = new THREE.MeshPhysicalMaterial({ color: '#2b2a2c', roughness: 0.5, metalness: 0.75, clearcoat: 0.15, clearcoatRoughness: 0.4 });      // sand-cast iron
+    weather(this.bombBody, { scale: 5, wear: 0.3, grime: 0.5, dirt: '#4a2413', bump: 0.012, grain: 30, rough: 0.2, rim: 0.3 });
+    this.bandMats = FUSELINGS.map((f) => weather(new THREE.MeshStandardMaterial({ color: f.color, roughness: 0.4, emissive: col(f.color), emissiveIntensity: 0.35 }), { scale: 6, rough: 0.15 }));
     this.sparkMat = new THREE.SpriteMaterial({ map: dotTexture(), color: col('#ffd27a').multiplyScalar(3), blending: THREE.AdditiveBlending, depthWrite: false });
     this.itemTex = Object.fromEntries(Object.keys(ITEM_LOOK).map((k) => [k, itemTexture(k)]));
     this.itemMeshes = new Array(N).fill(null);
@@ -194,11 +201,11 @@ export class World {
       floor.emissive.repeat.set(2 / W, 2 / H);
       this.mats[id] = {
         floor,
-        crate: crateTextures(pal),
         tiles: bake(R, 'tiles', { a: mix(pal.floor2, '#8a8496', 0.45), b: mix(pal.floor, '#4a4656', 0.45), c: c(mix(pal.floor, '#000000', 0.5)), d: mix(pal.line, '#202020', 0.7), p: [2, 2, 0.02, 0], seed: 3 }),
         stone: bake(R, 'stone', { a: mix(pal.wall, '#9a94a8', 0.4), b: mix(pal.wall, '#5a5466', 0.4), c: mix(pal.wall, '#000000', 0.6), d: mix(pal.cap, '#303030', 0.75), p: [2, 3, 0.012, 0], seed: 7 }),
         wood: bake(R, 'planks', { a: '#9a6a3e', b: '#6a4224', c: '#2a1a10', p: [1, 4, 0.012, 0], seed: 5 }),
         steel: bake(R, 'metal', { a: mix(pal.wall, '#3a3a44', 0.6), b: '#b8bcc8', c: '#6a3a22', p: [0.5, 0.9, 0.7, 0.35], seed: 2 }),
+        table: bake(R, id === 'plaza' || id === 'orbit' ? 'planks' : 'concrete', { a: mix(pal.ground, '#8a6a4c', 0.25), b: pal.ground, c: mix(pal.ground, '#000000', 0.6), p: id === 'plaza' || id === 'orbit' ? [1, 5, 0.006, 0] : [4, 4, 0.01, 0], seed: 9 }),
         base: bake(R, 'concrete', { a: mix(pal.floor, '#3a3842', 0.5), b: mix(pal.floor, '#1a1a20', 0.5), seed: 6 }),
       };
     }
@@ -208,21 +215,30 @@ export class World {
     const apply = (mat, set, extra = {}) => { Object.assign(mat, set.params({ envMap: env, ...extra })); mat.needsUpdate = true; };
     apply(this.floor.material, m.tiles, { emissiveMap: m.floor.emissive, emissive: new THREE.Color(0xffffff), envMapIntensity: 0.6 });
     apply(this.walls.material, m.stone, { envMapIntensity: 0.5 });
-    apply(this.crates.material, m.wood, { emissiveMap: m.crate.emissive, emissive: new THREE.Color(0xffffff), envMapIntensity: 0.7 });
+    apply(this.crates.material, m.wood, { envMapIntensity: 0.8 });
     apply(this.steel, m.steel, { envMapIntensity: 1.2 });
-    apply(this.base.material, m.base, { envMapIntensity: 0.3 });
+    apply(this.base.material, m.base, { envMapIntensity: 0.6 }); apply(this.table.material, m.table, { envMapIntensity: 0.5 });
     this.bombBody.envMap = env; this.bombBody.envMapIntensity = 1.2; this.bombBody.needsUpdate = true;
-    this.rim.material.color.copy(col(pal.rim).multiplyScalar(2.2));
-    this.underglow.material.color.copy(col(pal.rim)).multiplyScalar(0.6);
-    this.hemi.color.copy(col(pal.line)).lerp(new THREE.Color(0xffffff), 0.6);
-    this.hemi.groundColor.set(pal.floor);
+    this.rim.material.color.copy(col(pal.rim)); this.rim.material.envMap = this.caps.material.envMap = env; this.rim.material.needsUpdate = this.caps.material.needsUpdate = true;
+    this.scene.fog.color.set(pal.sky[1]).lerp(col(pal.ground), 0.35); this.key.color.set(pal.sun);
+    this.hemi.color.copy(col(pal.sky[0])).lerp(new THREE.Color(0xffffff), 0.5);
+    this.hemi.groundColor.set(pal.ground);
+    this.photograph(id, pal);
+  }
+
+  /** Once its picture is here, light the place with the real room it stands in. */
+  photograph(id, pal) {
+    if (this.preview || this.lit?.has(id)) return; (this.lit ||= new Set()).add(id); const old = this.envs[id];
+    photoEnvironment(this.renderer, pal.light.from, { gain: pal.light.gain, panels: [{ color: pal.sun, pos: [-5, 9, 6], size: [5, 5], power: 3 }] }).then((env) => {
+      this.envs[id] = env; this.scene.traverse((o) => { for (const m of [o.material].flat()) if (m?.envMap === old) m.envMap = env; }); if (this.bombBody.envMap === old) this.bombBody.envMap = env; old.dispose?.();
+    }).catch((err) => { this.lit.delete(id); console.warn('light:', err); });                  // it stays as it was, lit by the painted sky
   }
 
   /** Walls, caps and crates from the grid (and blocks still falling). */
   syncBlocks() {
     const r = this.round;
     let w = 0, c = 0, cap = 0;
-    const capEdge = col(this.pal.line).multiplyScalar(1.1), capIn = col(this.pal.cap).multiplyScalar(1.6), capDrop = col('#ff2a4a').multiplyScalar(1.6);
+    const capEdge = col(this.pal.line).multiplyScalar(0.8), capIn = col(this.pal.cap), capDrop = col('#d3202c');
     const falling = new Map(this.drops.map((d) => [d.y * W + d.x, d]));
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
@@ -388,7 +404,7 @@ export class World {
         tmp.position.set(gx(k % W), 0.012, gz(Math.floor(k / W))); tmp.rotation.set(0, 0, 0); tmp.scale.setScalar(1);
         tmp.updateMatrix();
         this.danger.setMatrixAt(dn, tmp.matrix);
-        this.danger.setColorAt(dn++, c.setRGB(1.6 * a, 0.35 * a, 0.18 * a));
+        this.danger.setColorAt(dn++, c.setRGB(1.25 * a, 0.16 * a, 0.05 * a));
       }
     }
     this.danger.count = dn;
@@ -703,6 +719,7 @@ export class World {
   placeCam(dist, yaw, at = null) {
     const e = this.elev, tx = at ? at.x : 0, tz = at ? at.z : 0;
     this.camera.position.set(tx + Math.sin(yaw) * Math.cos(e) * dist, Math.sin(e) * dist, tz + Math.cos(yaw) * Math.cos(e) * dist);
+    this.scene.fog.near = dist * 1.35; this.scene.fog.far = dist * 1.9 + 34;                  // the air thins the table beyond the board, never the board, however far back the camera stands
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(tx, 0, tz);
   }

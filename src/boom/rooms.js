@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { equirectUV, positionWorld, pow, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { loadSky, material, parts, picture } from '../realm/assets.js';
+import { litter } from './litter.js';
 import { H, W } from './rules.js';
 import { abcLetter, board, can, clay, enamelPaint, graphite, rawWood, steel, sugar } from './surfaces.js';
 
@@ -17,7 +18,7 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
  */
 export const ROOMS = {
   plaza: {
-    photo: 'workshop', light: 'lamp', back: { gain: 0.52, turn: -128 }, sky: 0.105, wall: 'nut', fall: 'tin', edge: 'rule',
+    photo: 'workshop', light: 'lamp', back: { gain: 0.52, turn: -128 }, sky: 0.145, wall: 'nut', fall: 'tin', edge: 'rule',
     floor: { tex: 'wood_table_worn', scale: 0.085, tint: [1.25, 1.12, 1.0], line: 'chalk', shine: 0.92 },
     things: [
       ['bench_vice_01', -7.2, -12.2, 24], ['metal_toolbox', 7.6, -12.6, -16], ['cross_pein_hammer', 9.7, -1.5, 8], ['screwdrivers_02', -9.2, -1.6, 14, { part: 0 }], ['screwdrivers_02', -10.6, 0.2, 32, { part: 1 }],
@@ -81,7 +82,7 @@ export class Rooms {
       if (!chosen.length) throw new Error(`${name} has no part called ${o.part}`);
       for (const [, list] of chosen) for (const p of list) { const m = new THREE.Mesh(p.geometry, p.material); m.applyMatrix4(at); m.castShadow = m.receiveShadow = true; g.add(m); }
     }
-    this.edge(R.edge).forEach((m) => g.add(m)); const wall = this.pieces(R.wall, W * H, g), fall = this.pieces(R.fall, W * H, g); this.stage.scene.add(g); return { g, wall, fall, R };
+    this.edge(R.edge).forEach((m) => g.add(m)); litter(Object.keys(ROOMS).find((id) => ROOMS[id] === R), this.stage.tier).forEach((m) => g.add(m)); const wall = this.pieces(R.wall, W * H, g), fall = this.pieces(R.fall, W * H, g); this.stage.scene.add(g); return { g, wall, fall, R };
   }
 
   pieces(name, n, g) { return Object.entries(this.kit[name]).map(([part, [p]]) => { const o = new THREE.InstancedMesh(p.geometry, name === 'tin' ? this.skins.tin : this.skins[part], n); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; for (let i = 0; i < n; i++) o.setMatrixAt(i, HIDE); g.add(o); return o; }); }

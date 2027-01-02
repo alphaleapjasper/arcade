@@ -179,8 +179,48 @@ export function dressFoundry(scene, mats, tier) {
   }
   stencil(0,-35.98,4.3,12.7,3.4,3.4,PI/2);
   stencil(0,-35.98,4.3,-12.7,3.4,3.4,PI/2);
+  stains(scene, rand, tier);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace=THREE.SRGBColorSpace;
   map.anisotropy=4;
   batch(labels,new THREE.MeshStandardMaterial({map,transparent:true,opacity:0.78,roughness:0.94,depthWrite:false}),false);
+}
+
+/** What the years have left on the walls and floor: cracks, drips of rust, spilt oil, torn safety posters. All flat, all on existing faces. */
+function stains(scene, rand, tier) {
+  const S = 512, c = document.createElement('canvas'); c.width = S * 4; c.height = S * 2; const g = c.getContext('2d');
+  const at = (i, draw) => { g.save(); g.translate((i % 4) * S, Math.floor(i / 4) * S); g.beginPath(); g.rect(0, 0, S, S); g.clip(); draw(); g.restore(); };
+  const crack = (x, y, a, w, n) => { g.strokeStyle = 'rgba(14,12,11,.85)'; g.lineJoin = 'round'; for (let i = 0; i < n && w > 0.5; i++) { const nx = x + Math.cos(a) * 16, ny = y + Math.sin(a) * 16; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; a += (rand() - 0.5) * 1.0; w *= 0.965; if (rand() < 0.12) crack(x, y, a + (rand() < 0.5 ? 1 : -1) * (0.6 + rand() * 0.6), w * 0.65, n - i - 4); } };
+  at(0, () => { crack(20, 250, 0.1, 6, 34); }); at(1, () => { crack(250, 12, 1.5, 7, 34); });
+  // rust that has run down from a bolt or a bracket
+  at(2, () => { for (let i = 0; i < 46; i++) { const x = 70 + rand() * 372, l = 110 + rand() ** 2 * 390, k = g.createLinearGradient(0, 0, 0, l); k.addColorStop(0, `rgba(112,48,18,${0.20 + rand() * 0.4})`); k.addColorStop(1, 'rgba(88,42,20,0)'); g.fillStyle = k; g.fillRect(x, 0, 2 + rand() * 11, l); } });
+  // oil soaked into the floor: a dark heart, a wide faint edge, and drops flung round it
+  at(3, () => { for (let i = 0; i < 30; i++) { const r = 40 + rand() * 120, x = 256 + (rand() - 0.5) * 170, y = 256 + (rand() - 0.5) * 170, k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, 'rgba(9,8,8,.30)'); k.addColorStop(0.7, 'rgba(12,10,9,.12)'); k.addColorStop(1, 'rgba(12,10,9,0)'); g.fillStyle = k; g.fillRect(0, 0, S, S); } g.fillStyle = 'rgba(10,9,8,.6)'; for (let i = 0; i < 40; i++) { const a = rand() * 6.3, d = 130 + rand() * 115; g.beginPath(); g.arc(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 1 + rand() * 4, 0, 7); g.fill(); } });
+  const poster = (i, paper, ink, head, lines) => at(i, () => {
+    g.fillStyle = paper; g.fillRect(76, 20, 360, 472); g.fillStyle = ink; g.fillRect(92, 36, 328, 96); g.fillStyle = paper; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '74px Anton'; g.fillText(head, 256, 88, 300); g.fillStyle = ink; g.font = '42px Anton'; lines.forEach((t, k) => g.fillText(t, 256, 330 + k * 56, 310)); g.lineWidth = 13; g.strokeStyle = ink;
+    g.beginPath(); g.moveTo(256, 156); g.lineTo(330, 284); g.lineTo(182, 284); g.closePath(); g.stroke(); g.fillRect(249, 196, 14, 46); g.fillRect(249, 252, 14, 14);
+    // sun, damp, and someone who tried to pull it down
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${rand() < 0.5 ? '70,58,40' : '226,216,192'},${rand() * 0.16})`; g.fillRect(76 + rand() * 360, 20 + rand() * 472, 2 + rand() * 30, 1 + rand() * 7); }
+    g.globalCompositeOperation = 'destination-out'; for (const [x, y, dx, dy] of [[76, 492, 1, -1], [436, 20, -1, 1], [436, 492, -1, -1]]) { const r = 30 + rand() * 120; g.beginPath(); g.moveTo(x - dx * 9, y - dy * 9); for (let k = 0; k <= 9; k++) { const a = (k / 9) * Math.PI / 2, q = r * (0.7 + rand() * 0.5); g.lineTo(x + dx * Math.cos(a) * q, y + dy * Math.sin(a) * q); } g.fill(); } g.globalCompositeOperation = 'source-over';
+  });
+  poster(4, '#c9bd9c', '#8e2a1c', 'DANGER', ['HOT METAL', 'EYES ON']); poster(5, '#c8c4b4', '#25445c', 'NOTICE', ['HELMETS', 'PAST HERE']); poster(6, '#cbb46a', '#1c1a17', 'CAUTION', ['CRANE', 'OVERHEAD']);
+  // soot and damp
+  at(7, () => { for (let i = 0; i < 60; i++) { const r = 50 + rand() * 120, x = 110 + rand() * 292, y = 110 + rand() * 292, k = g.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, 'rgba(18,16,14,.10)'); k.addColorStop(1, 'rgba(18,16,14,0)'); g.fillStyle = k; g.fillRect(0, 0, S, S); } });
+
+  const faces = [];
+  const put = (i, x, y, z, w, h, turn, floor = false, roll = 0) => {
+    const p = new THREE.PlaneGeometry(w, h).rotateZ(roll), u = p.attributes.uv; for (let j = 0; j < u.count; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, ((i < 4 ? 1 : 0) + u.getY(j)) / 2);
+    faces.push((floor ? p.rotateX(-Math.PI / 2) : p.rotateY(turn)).translate(x, y, z));
+  };
+  const many = [0.5, 0.8, 1][tier];
+  for (const side of [-1, 1]) {
+    const walls = [[side * 11.975, -side * PI / 2], [side * 35.975, -side * PI / 2]];
+    for (const [x, turn] of walls) for (let z = -23; z < 24; z += 2.6 / many) {
+      const r = rand(), zz = z + (rand() - 0.5) * 1.4; if (Math.abs(x) < 20 && [0, 14.5, -14.5].some((d) => Math.abs(zz - d) < 5.2)) continue;      // the doorways
+      if (r < 0.24) put(rand() < 0.5 ? 0 : 1, x, 1.2 + rand() * 2.4, zz, 1.5 + rand() * 1.4, 1.5 + rand() * 1.4, turn); else if (r < 0.56) put(2, x, 2.6 + rand() * 1.6, zz, 0.9 + rand() * 0.8, 2.0 + rand() * 1.4, turn); else if (r < 0.68) put(4 + Math.floor(rand() * 3), x, 1.65 + rand() * 0.2, zz, 0.62, 0.62, turn, false, (rand() - 0.5) * 0.08); else if (r < 0.84) put(7, x, 0.8 + rand() * 1.4, zz, 2.2 + rand() * 1.5, 2 + rand(), turn);
+    }
+  }
+  for (let i = 0; i < 26 * many; i++) { const s = 0.9 + rand() * 1.9; put(rand() < 0.62 ? 3 : rand() < 0.5 ? 0 : 1, (rand() - 0.5) * 66, 0.011 + i * 0.00012, (rand() - 0.5) * 44, s, s, 0, true, rand() * 6.3); }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const mesh = new THREE.Mesh(mergeGeometries(faces), new THREE.MeshStandardMaterial({ map, transparent: true, opacity: 0.86, roughness: 0.82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); mesh.receiveShadow = true; mesh.renderOrder = 1; scene.add(mesh); faces.forEach((f) => f.dispose());
 }

@@ -39,8 +39,8 @@ const canvas = $('#stage');
 const renderer = makeRenderer(canvas);
 const world = new World(renderer, { tier: quality.tier });
 const post = makeComposer(renderer, world.scene, world.camera, {
-  bloom: { intensity: 0.75, threshold: 1.0, smoothing: 0.3, radius: 0.55 }, vignette: 0.32, noise: 0.02,
-  ao: { radius: 0.8, intensity: 2.4, falloff: 0.8 }, grade: { saturation: 0.1, contrast: 0.06 },
+  bloom: { intensity: 0.45, threshold: 1.0, smoothing: 0.3, radius: 0.55 }, vignette: 0.4, noise: 0.03, sun: world.sun, contact: { reach: 0.3, thick: 0.3, power: 0.55 }, lens: true,
+  ao: { radius: 0.8, intensity: 2.4, falloff: 0.8 }, grade: { saturation: -0.06, contrast: 0.05 },
 });
 
 let touch = matchMedia('(pointer: coarse)').matches;
@@ -925,7 +925,7 @@ function frame(now) {
   last = now;
   quality.sample();
   if (screen === 'loading') return;
-  if (screen === 'paused') { post.render(0); return; }
+  if (screen === 'paused') { post.focus(world.camera.position.length(), 2.4); post.render(0); return; }
 
   if (co) { if (!window.guard.hold) co.ls.run(dt); }
   else if (game && !game.over && !window.guard.hold && (phase === 'play' || phase === 'demo')) {
@@ -942,7 +942,7 @@ function frame(now) {
   world.update(dt);
   updateHud();
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 5); post.setChroma(v < 0.02 ? 0 : v); }
-  post.render(dt);
+  post.focus(world.camera.position.length(), 2.4); post.render(dt);
 }
 
 // ------------------------------------------------------------------ test hooks

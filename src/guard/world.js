@@ -12,6 +12,7 @@ import { PALETTES, TOWER_LOOK, ENEMY_LOOK, col, glow, mats, makeTower, makeGate,
 import { dotTexture } from '../shared/particles.js';
 import { bake } from '../shared/proc/textures.js';
 import { makeSkyDome, bakeEnvironment } from '../shared/proc/sky.js';
+import { photoEnvironment, weather } from '../shared/proc/photo.js';
 import { rock, tree, grassField, addWind, wind, bevelBox, lathe } from '../shared/proc/shapes.js';
 import { FX, Blasts, Decals, Trails, Flashes, SPRITE } from '../shared/proc/fx.js';
 
@@ -148,7 +149,7 @@ export class World {
     this.sky = makeSkyDome(pal.sky);
     this.scene.add(this.sky.mesh);
     if (!envCache.has(game.map.id)) envCache.set(game.map.id, bakeEnvironment(this.renderer, pal.sky, { ground: pal.cloud[1] }));
-    this.scene.environment = envCache.get(game.map.id);
+    this.scene.environment = envCache.get(game.map.id); if (!this.preview) this.photograph(game.map.id, pal);
     this.scene.environmentIntensity = pal.env;
     this.sun.color.set(pal.sun);
     this.sun.intensity = pal.sunI;
@@ -207,6 +208,12 @@ export class World {
     this.setHover(null);
   }
 
+  /** Once its picture is here, light the map with a real sky. */
+  photograph(id, pal) {
+    if (this.lit?.has(id)) return; (this.lit ||= new Set()).add(id);
+    photoEnvironment(this.renderer, pal.light[0], { gain: pal.light[1], tint: pal.sun }).then((env) => { envCache.get(id)?.dispose(); envCache.set(id, env); if (this.pal === pal) this.scene.environment = env; }).catch((err) => { this.lit.delete(id); console.warn('light:', err); });
+  }
+
   /** Rocks and crystals on the blocked cells; trees, bushes, grass, rocks and camp props around the edge. */
   dress(m, game, pal) {
     const rnd = rng(hash(game.map.id) + 7);
@@ -236,6 +243,8 @@ export class World {
     const trunkMat = new THREE.MeshStandardMaterial(bark.params({ metalness: 0 }));
     const lset = bake(this.renderer, 'leaves', { a: pal.leaf[0], b: pal.leaf[1], scale: 0.5 });
     const leafMat = addWind(new THREE.MeshStandardMaterial(lset.params({ metalness: 0, side: THREE.DoubleSide, roughness: 0.85 })), { amount: this.tier >= 1 ? 0.07 : 0 });
+    weather(leafMat, { scale: 1.1, grime: 0.25, dirt: '#2c2a14', rough: 0.1, soft: 0.9 }); weather(rockMat, { scale: 1.6, wear: 0.35, bare: '#b9b0a0', grime: 0.5, dirt: '#3a4228', dust: 0.25, bump: 0.006, grain: 20 });
+    weather(this.groundMesh.material, { scale: 0.45, grime: 0.35, dirt: '#3a3322', rough: 0.1 }); weather(this.roadMesh.material, { scale: 0.8, grime: 0.45, dirt: '#3b382a', dust: 0.25, rough: 0.16 });
     const lists = [[], [], []], bushes = [];
     spots.forEach(([x, z], i) => {
       tmp.position.set(x, 0, z); tmp.rotation.set(0, rnd() * 6.28, 0); tmp.scale.setScalar(0.8 + rnd() * 0.5); tmp.updateMatrix();
@@ -288,7 +297,7 @@ export class World {
     // the crystals
     if (crystals.length) {
       const geo = new THREE.OctahedronGeometry(0.09, 0).scale(1, 2.6, 1).translate(0, 0.12, 0);
-      const mat = new THREE.MeshPhysicalMaterial({ color: col(pal.crystal).multiplyScalar(0.6), emissive: col(pal.crystal), emissiveIntensity: 1.6, roughness: 0.08, metalness: 0, clearcoat: 1, flatShading: true });
+      const mat = new THREE.MeshPhysicalMaterial({ color: col(pal.crystal).multiplyScalar(0.6), emissive: col(pal.crystal), emissiveIntensity: 0.4, roughness: 0.08, metalness: 0, clearcoat: 1, flatShading: true });
       const o = new THREE.InstancedMesh(geo, mat, crystals.length);
       crystals.forEach(([x, z, s, a, b], i) => { tmp.position.set(x, 0, z); tmp.rotation.set(a * 0.7, rnd() * 6, b * 0.7); tmp.scale.setScalar(s); tmp.updateMatrix(); o.setMatrixAt(i, tmp.matrix); });
       o.castShadow = true;
@@ -647,7 +656,7 @@ export class World {
       tmp.updateMatrix();
       M.body.setMatrixAt(i, tmp.matrix);
       M.eyes.setMatrixAt(i, tmp.matrix);
-      c.set(L.color).lerp(e2.set('#34363e'), 0.42);
+      c.set(L.color).lerp(e2.set('#3a3229'), 0.66);
       if (e.slow > 0) c.lerp(e2.set('#bfeaff'), 0.3);
       if (e.hitT > 0) c.setRGB(3, 3, 3);
       M.body.setColorAt(i, c);
@@ -663,11 +672,11 @@ export class World {
           M.body.getMatrixAt(i, mB);
           mB.multiply(mA);
           M.limbs.setMatrixAt(j, mB);
-          M.limbs.setColorAt(j, L.wings ? e2.set(L.color).lerp(c.set('#ffffff'), 0.5) : c.set(L.color).lerp(e2.set('#34363e'), 0.62));
+          M.limbs.setColorAt(j, L.wings ? e2.set(L.color).lerp(c.set('#ffffff'), 0.5) : c.set(L.color).lerp(e2.set('#2c261f'), 0.76));
         });
         if (e.hitT > 0) for (let j = limbCounts[e.type] - L.limbs.length; j < limbCounts[e.type]; j++) M.limbs.setColorAt(j, c.setRGB(3, 3, 3));
       }
-      c.set(L.color).multiplyScalar(e.hitT > 0 ? 4 : 2.8);
+      c.set(L.color).multiplyScalar(e.hitT > 0 ? 4 : 1.9);
       M.eyes.setColorAt(i, c);
       // health bar
       if (e.hp < e.maxHp && b < MAXE) {
@@ -1059,10 +1068,13 @@ function makeClouds() {
         vec2 p = vW.xz * 0.06 + vec2(uTime * 0.012, uTime * 0.004);
         float c = fbm(p) * 0.7 + fbm(p * 2.7 - uTime * 0.01) * 0.3;
         float puff = smoothstep(0.38, 0.72, c);
-        vec3 col = mix(uDeep * 0.8, uTop * 1.15, puff);
-        float d = length(vW.xz);
-        float a = smoothstep(150.0, 60.0, d) * (0.55 + puff * 0.45);
-        gl_FragColor = vec4(col * 1.05, a); }`,
+        // a wooded valley a long way down, with the morning's mist still lying in it
+        vec2 q = vW.xz * 1.7; float crown = n(q) * 0.6 + n(q * 2.3) * 0.4, stand = fbm(vW.xz * 0.11 + 7.0);
+        vec3 wood = mix(vec3(0.020, 0.034, 0.014), vec3(0.085, 0.110, 0.042), crown * crown * 1.5) * (0.6 + stand * 0.9); wood = mix(wood, vec3(0.16, 0.15, 0.075), smoothstep(0.60, 0.68, stand));
+        float d = length(vW.xz); vec3 mist = mix(uDeep, uTop, 0.35 + puff * 0.4) * 0.62;
+        vec3 col = mix(wood, mist, clamp(puff * puff * 0.55 + 0.06 + smoothstep(22.0, 120.0, d) * 0.8, 0.0, 1.0));
+        float a = smoothstep(190.0, 110.0, d);
+        gl_FragColor = vec4(col, a); }`,
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), mat);
   m.position.y = -9;

@@ -2,19 +2,23 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, attribute, cameraPosition, float, max, mix, positionPrevious, positionWorld, pow,
-  select, smoothstep, texture, uniform, vec2, vec3,
+  select, smoothstep, texture, uniform, vec2, vec3, materialColor, materialEmissive, uv,
 } from 'three/tsl';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadSky, materialsReady, parts as loadRealmParts, progress, uploadModelOnce, uploadOnce } from '../realm/assets.js';
+import { loadSky, material as scan, materialsReady, parts as loadRealmParts, progress, uploadModelOnce, uploadOnce } from '../realm/assets.js';
 import { hewn, scanned } from '../realm/materials.js';
 import { SUN_DIR } from './arena.js';
 import { buildMaterials, createGIUniforms, loadLightMaps, ProbeVolume, albedoColorFor } from './materials.js';
 import { dressFoundry } from './detail.js';
 import { PaintFX } from './fx.js';
+import { through } from '../realm/lens.js';
 import { MarkerViewmodel, SoldierActor, loadOperator } from './viewmodel.js';
 
 const TAU = Math.PI * 2;
+/** A block as anything cast, sawn or rolled really is: its edges are a centimetre or two round, and catch the light. */
+const bevelled = (w, h, d) => new RoundedBoxGeometry(w, h, d, 1, Math.min(0.018, Math.min(w, h, d) * 0.16));
 const _sunVec = new THREE.Vector3(...SUN_DIR).normalize();
 const _vA = new THREE.Vector3();
 const _probeOut = { sky: new THREE.Color(), bounceTop: new THREE.Color(), bounceBot: new THREE.Color(), sunVis: 0.65 };
@@ -338,7 +342,7 @@ export class PaintballWorld {
     for (const s of this.arena.solids) {
       if (s.lm || s.tag === 'prop' || s.kind !== 'box' || REPLACED_BY_GLB.has(s.id)) continue;
       const [x0, y0, z0] = s.min, [x1, y1, z1] = s.max;
-      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
+      const g = bevelled(x1 - x0, y1 - y0, z1 - z0);
       g.translate((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
       const nVerts = g.attributes.position.count;
       g.setAttribute('aLmUv', new THREE.BufferAttribute(new Float32Array(nVerts * 2), 2));
@@ -386,19 +390,19 @@ export class PaintballWorld {
       spandrelGeos.push(spNi);
 
       // Stone window sill ledge
-      const sill = new THREE.BoxGeometry(1.26, 0.18, 6.2);
+      const sill = bevelled(1.26, 0.18, 6.2);
       sill.translate(-36.5, 2.22, wz);
-      concreteGeos.push(sill.toNonIndexed());
+      concreteGeos.push(sill);
 
       for (const dz of [-1.45, 0.0, 1.45]) {
-        const bar = new THREE.BoxGeometry(0.12, 6.4, 0.065);
+        const bar = bevelled(0.12, 6.4, 0.065);
         bar.translate(-36.48, 5.3, wz + dz);
-        frameGeos.push(bar.toNonIndexed());
+        frameGeos.push(bar);
       }
       for (const hy of [3.75, 5.75, 7.15]) {
-        const hbar = new THREE.BoxGeometry(0.12, 0.065, 5.85);
+        const hbar = bevelled(0.12, 0.065, 5.85);
         hbar.translate(-36.48, hy, wz);
-        frameGeos.push(hbar.toNonIndexed());
+        frameGeos.push(hbar);
       }
     }
     baseSp.dispose();
@@ -409,37 +413,37 @@ export class PaintballWorld {
 
     // Coffered concrete ceiling ribs & courtyard wall pilasters + coping ledges (breaks up flat walls!)
     for (const cz of [-21, -14, -7, 0, 7, 14, 21]) {
-      const beam = new THREE.BoxGeometry(23.6, 0.42, 0.48);
+      const beam = bevelled(23.6, 0.42, 0.48);
       beam.translate(-24.2, 9.78, cz);
-      concreteGeos.push(beam.toNonIndexed());
+      concreteGeos.push(beam);
     }
     for (const px of [-9.5, -3.2, 3.2, 9.5]) {
       for (const sz of [-25.9, 25.9]) {
-        const pil = new THREE.BoxGeometry(0.65, 5.6, 0.36);
+        const pil = bevelled(0.65, 5.6, 0.36);
         pil.translate(px, 2.8, sz);
-        concreteGeos.push(pil.toNonIndexed());
+        concreteGeos.push(pil);
       }
     }
     for (const sz of [-26.0, 26.0]) {
-      const cap = new THREE.BoxGeometry(25.2, 0.28, 1.24);
+      const cap = bevelled(25.2, 0.28, 1.24);
       cap.translate(0, 5.67, sz);
-      concreteGeos.push(cap.toNonIndexed());
+      concreteGeos.push(cap);
     }
     // Roofline concrete parapet coping & doorway steel lintels/jambs along Hall (-12.5) and Dock (+12.5) Courtyard facades!
     for (const wx of [-12.5, 12.5]) {
-      const parapet = new THREE.BoxGeometry(1.28, 0.34, 53.0);
+      const parapet = bevelled(1.28, 0.34, 53.0);
       parapet.translate(wx, wx < 0 ? 10.05 : 8.45, 0);
-      concreteGeos.push(parapet.toNonIndexed());
+      concreteGeos.push(parapet);
       for (const dz of (wx<0 ? [-14.5,0,14.5] : [-14,0,14])) {
         const h = wx<0 ? (dz===0?6.4:5.6) : (dz===0?5.2:4.8);
         const half = dz===0 ? (wx<0?4.5:4.8) : 3.5;
-        const lintel = new THREE.BoxGeometry(1.26, 0.32, 2*half+0.35);
+        const lintel = bevelled(1.26, 0.32, 2*half+0.35);
         lintel.translate(wx, h, dz);
-        frameGeos.push(lintel.toNonIndexed());
+        frameGeos.push(lintel);
         for (const jz of [dz - half, dz + half]) {
-          const jamb = new THREE.BoxGeometry(1.20, h, 0.20);
+          const jamb = bevelled(1.20, h, 0.20);
           jamb.translate(wx, h/2, jz);
-          frameGeos.push(jamb.toNonIndexed());
+          frameGeos.push(jamb);
         }
       }
       // Vertical steel rainwater downspouts along brick/steel courtyard facades
@@ -457,14 +461,14 @@ export class PaintballWorld {
 
     // Steel roof trusses, overhead industrial pipes, pendant shades & catwalk posts
     for (const tz of [-15, -5.5, 5.5, 15]) {
-      const chord = new THREE.BoxGeometry(23.2, 0.22, 0.22);
+      const chord = bevelled(23.2, 0.22, 0.22);
       chord.translate(-24.2, 9.38, tz);
-      frameGeos.push(chord.toNonIndexed());
+      frameGeos.push(chord);
       for (let k = -9; k <= 9; k += 3) {
-        const strut = new THREE.BoxGeometry(0.11, 1.10, 0.11);
+        const strut = bevelled(0.11, 1.10, 0.11);
         strut.rotateZ(k % 2 === 0 ? 0.45 : -0.45);
         strut.translate(-24.2 + k, 9.85, tz);
-        frameGeos.push(strut.toNonIndexed());
+        frameGeos.push(strut);
       }
     }
     // Dual industrial steam pipes running along Turbine Hall & Courtyard eaves
@@ -475,9 +479,9 @@ export class PaintballWorld {
       frameGeos.push(pipe.toNonIndexed());
     }
     for (const pz of [-12.5, -6.2, 0, 6.2, 12.5]) {
-      const post = new THREE.BoxGeometry(0.24, 3.45, 0.24);
+      const post = bevelled(0.24, 3.45, 0.24);
       post.translate(-16.8, 1.72, pz);
-      frameGeos.push(post.toNonIndexed());
+      frameGeos.push(post);
     }
     const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffcf88' });
     for (const lz of [-16, 0, 16]) {
@@ -794,11 +798,15 @@ export class PaintballWorld {
       pole.position.y = 2.5; pole.castShadow = true;
       g.add(pole);
 
-      const bMat = new THREE.MeshStandardMaterial({
+      const bMat = new THREE.MeshStandardNodeMaterial({
         color: '#3e444c', roughness: 0.88, metalness: 0.02, side: THREE.DoubleSide,
         emissive: '#0c0e10', emissiveIntensity: 0.05,
       });
-      const bGeo = new THREE.PlaneGeometry(1.30, 0.72, 10, 3);
+      // Coarse bunting: a weave, a stitched hem, weather along the fly, and the sun showing through it.
+      const weave = scan('rough_linen'), cu = uv(), yarn = texture(weave.a, cu.mul(vec2(3.2, 1.8))), hem = smoothstep(0.035, 0.028, cu.x.min(cu.x.oneMinus()).mul(1.8).min(cu.y.min(cu.y.oneMinus()))), soil = smoothstep(0.35, 1, cu.x.add(yarn.a.mul(0.5))).mul(0.4);
+      const dyed = materialColor.mul(yarn.a.mul(0.9).add(0.5)).mul(hem.mul(-0.28).add(1)).mul(soil.oneMinus());
+      bMat.colorNode = dyed; bMat.emissiveNode = materialEmissive.add(through(dyed, { thin: 0.55, wrap: 0.5, tight: 2 }));
+      const bGeo = new THREE.PlaneGeometry(1.30, 0.72, 26, 10);
       // Taper & drape flag cloth vertices naturally so it never looks like a stiff floating UI rectangle!
       const bp = bGeo.attributes.position;
       for (let k = 0; k < bp.count; k++) {

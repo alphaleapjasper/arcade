@@ -54,6 +54,8 @@ In free roam, walk through the puddle in Turbine Hall, climb the steel ramp and 
 
 The lighting workflow draws on [Building Afterlight with Astra](https://developers.openai.com/blog/building-afterlight-with-astra). The static architecture uses separate sky and indirect lightmaps. A probe volume supplies local lighting for the first-person marker and exposure estimates. The direct sun and shadows are rendered live. On higher tiers a reflected camera renders wet floors. Layer 2 excludes the floors and first-person model from that pass. WebGPU adds temporal anti-aliasing and screen-space indirect lighting at those tiers. Low quality skips these passes.
 
+The picture is printed through an ACES film curve with contact shadows and rim light (`src/realm/lens.js`, shared with the other rebuilt games). Blocks have rounded edges, and cracks, rust, oil and torn posters are flat decals on existing faces (`stains()` in `src/paintball/detail.js`), so cover and collisions are unchanged.
+
 For a repeatable view, open `/paintball/?mode=roam&cam=hall&tier=2`. Click to capture the mouse, then press H to hide the HUD. Other camera presets include `yard`, `dock`, `catwalk` and `puddle`. Add `&exp=fixed` for comparisons with G. The first launch on a new graphics driver may take longer while rendering pipelines compile.
 
 See [art sources and generation prompts](paintball-art.md). To rebuild the meshes use `blender -b -P tools/forge/paintball_forge.py` and `blender -b -P tools/forge/paintball_operator.py` with the existing forge inputs.

@@ -2,16 +2,18 @@
 // roll while the physics stays straight), procedural models and the reflection environment.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { photoEnvironment, weather } from '../shared/proc/photo.js';
 import { bevelBox, boxUV } from '../shared/proc/shapes.js';
 import { ROAD_HALF, TILE, SIZE } from './course.js';
 
 export const ZONE_LEN = 1500;
 export const ZONES = [
-  { name: 'Neon Mile', sky: ['#14012e', '#5a0b6e', '#ff3d8b'], a: '#ff3df2', b: '#29e7ff', sun: '#ffb13b', win: '#ff9be6', fog: '#2a0838' },
-  { name: 'Ion Harbor', sky: ['#010b24', '#0a3a6e', '#2ee6ff'], a: '#29e7ff', b: '#6c5bff', sun: '#9ff3ff', win: '#8fd8ff', fog: '#061a38' },
-  { name: 'Ember Ridge', sky: ['#1c0303', '#6e1a0a', '#ff7a2e'], a: '#ff6a2e', b: '#ffd23d', sun: '#ffd08a', win: '#ffc48a', fog: '#2e0c06' },
-  { name: 'Viridian', sky: ['#02140f', '#0b5546', '#3dffb8'], a: '#3dffb8', b: '#c4ff3d', sun: '#d9fff0', win: '#a8ffd9', fog: '#06241c' },
-  { name: 'Ultraviolet', sky: ['#07021c', '#2b0b6e', '#b85cff'], a: '#b85cff', b: '#ff5cd6', sun: '#ffd6ff', win: '#d6b3ff', fog: '#140a32' },
+  // the same city at five hours of the evening. light: the photograph that lights it, how bright, and its tint
+  { name: 'Neon Mile', sky: ['#101d38', '#4d5577', '#f0905c'], a: '#f4588f', b: '#62c4dd', sun: '#ffcf9a', win: '#ffd6ac', fog: '#584b5c', light: ['evening', 0.72, '#ffe4d2'] },
+  { name: 'Ion Harbor', sky: ['#0a1624', '#34495f', '#8fb2c8'], a: '#55b6da', b: '#8292dc', sun: '#dceaf4', win: '#d2e2f0', fog: '#3a4b5a', light: ['rain', 0.46, '#d6e6f6'] },
+  { name: 'Ember Ridge', sky: ['#1d1a26', '#70504b', '#f2934e'], a: '#f27a3c', b: '#eac253', sun: '#ffdba6', win: '#ffcf9c', fog: '#5d463e', light: ['evening', 0.80, '#ffd8b0'] },
+  { name: 'Viridian', sky: ['#0b1b1d', '#3c5957', '#bcd0ab'], a: '#57c79c', b: '#b6cb5c', sun: '#f0f2d8', win: '#e7edc9', fog: '#3c524f', light: ['rain', 0.48, '#dcf0e0'] },
+  { name: 'Ultraviolet', sky: ['#12122b', '#4a4468', '#c99cc2'], a: '#ab8ce4', b: '#e38ec6', sun: '#ffe6ee', win: '#e5d4f3', fog: '#453f58', light: ['evening', 0.62, '#e8dcff'] },
 ];
 export const zoneAt = (s) => Math.floor(Math.max(0, s) / ZONE_LEN) % ZONES.length;
 
@@ -102,6 +104,15 @@ export function neonEnvironment(renderer, zone) {
   return tex;
 }
 
+const lit = new Map();
+/** The zone's light from a photograph, with its street lamps and signs in front; the painted one until that is here. */
+export function cityLight(renderer, zone, done) {
+  if (lit.has(zone.name)) return lit.get(zone.name);
+  const [name, gain, tint] = zone.light, lamps = [-2, -1, 0, 1, 2].map((i) => ({ color: '#ffdcae', pos: [i * 5, 12, -4], size: [1.6, 0.5], power: 9 }));
+  photoEnvironment(renderer, name, { gain, tint, panels: [...lamps, { color: zone.a, pos: [-13, 3, -8], size: [3, 7], power: 1.1 }, { color: zone.b, pos: [13, 4, -6], size: [3, 7], power: 1.1 }] }).then((env) => { lit.set(zone.name, env); done(env); }).catch((err) => console.warn('light:', err));
+  return neonEnvironment(renderer, zone);
+}
+
 // ---------------------------------------------------------------- models
 function profileShape(pts) {
   const s = new THREE.Shape();
@@ -164,12 +175,15 @@ export function makeCar(skin, env) {
   const group = new THREE.Group();
   const bodyMat = bent(new THREE.MeshPhysicalMaterial({
     color: col(skin.body), metalness: 0.7, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, envMap: env, envMapIntensity: 1.5,
-    iridescence: skin.rainbow ? 1 : 0.15, iridescenceIOR: 1.6,
+    iridescence: skin.rainbow ? 1 : 0, iridescenceIOR: 1.6,
   }), 'car');
+  // panel gaps: round the bonnet, behind the doors, and along the sills; then the dust of the road on all of it
+  weather(bodyMat, { scale: 1.3, grime: 0.22, dirt: '#2a251f', dust: 0.22, rough: 0.10, wear: 0.35, bare: '#a9a7a2', shine: 0.8, rim: 0.45, lines: 'min(min(abs(vPhP.z + 0.66 + vPhP.x * vPhP.x * 0.12), abs(vPhP.z - 0.98)), min(abs(abs(vPhP.x) - 0.52 - vPhP.z * 0.05), abs(vPhP.y - 0.235) + step(0.9, abs(vPhP.z)) * 9.0))' });
   const trimMat = bent(new THREE.MeshPhysicalMaterial({ color: col('#0b0c12'), metalness: 0.6, roughness: 0.42, clearcoat: 0.5, envMap: env, envMapIntensity: 1 }), 'trim');
+  weather(trimMat, { scale: 2, rough: 0.18, dust: 0.4, bump: 0.003 });
   const chromeMat = bent(new THREE.MeshStandardMaterial({ color: col('#c8ccd8'), metalness: 1, roughness: 0.14, envMap: env, envMapIntensity: 1.6 }), 'chrome');
   const glassMat = bent(new THREE.MeshPhysicalMaterial({ color: col('#05070f'), metalness: 0.1, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0, envMap: env, envMapIntensity: 2.4, specularIntensity: 1 }), 'glass');
-  const neonMat = bent(new THREE.MeshBasicMaterial({ color: col(skin.neon).multiplyScalar(2.6) }), 'neon');
+  const neonMat = bent(new THREE.MeshBasicMaterial({ color: col(skin.neon).multiplyScalar(1.1) }), 'neon');
   const tailMat = bent(new THREE.MeshBasicMaterial({ color: col('#ff2a4d').multiplyScalar(3) }), 'tail');
   const headMat = bent(new THREE.MeshBasicMaterial({ color: col('#dff4ff').multiplyScalar(3.2) }), 'head');
   const jetMat = bent(new THREE.MeshBasicMaterial({ color: col(skin.neon).lerp(col('#ffffff'), 0.4).multiplyScalar(3.2) }), 'jet');
@@ -333,8 +347,8 @@ export function signMaterial(time) {
         // a lit row sweeps down the sign; some signs flicker
         float sweep = 0.6 + 0.4 * smoothstep(0.0, 0.2, abs(fract(uT * 0.25 + SEED) - vUv.y));
         float flick = step(0.82, SEED) * step(0.92, h(vec2(floor(uT * 12.0), SEED))) ;
-        vec3 back = vCol * 0.05;
-        vec3 col = back + vCol * frame * 2.4 + mix(vCol, vec3(1.0), 0.35) * min(glyph, 1.0) * 2.0 * sweep;
+        vec3 back = vCol * 0.03 + 0.012;                 // a box of smoked acrylic, lit from inside
+        vec3 col = back + vCol * frame * 0.9 + mix(vCol, vec3(1.0), 0.45) * min(glyph, 1.0) * 1.15 * sweep;
         col *= 1.0 - flick * 0.85;
         gl_FragColor = vec4(col, 1.0);
       }`,

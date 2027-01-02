@@ -1,6 +1,6 @@
 # Fuse: Game Design Document
 
-**Version:** 1.0 · **Updated:** 2026-12-30 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 1.0 · **Updated:** 2027-01-02 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
 
 ## Summary
 A bomb-arena battle for four Fuselings, the toy robots Blip, Ember, Moss and Pip. You drop bombs to blast crates, find power-ups and trap rivals.
@@ -50,6 +50,7 @@ pick Fuseling and bots → round: bomb, collect, trap → last one standing → 
 - **Idea:** the 3D bots could show the same expressions as the portraits (blink, squint before a blast, cheer).
 
 ## Change log
+- 2027-01-02: photographic look. This version: real stone, timber and iron in place of the neon, each arena lit by a photographed room. Rebuilt version: wood grain, rust and stencils on the crates, light through the vinyl, and loose debris on every table.
 - 2026-12-30: the rebuilt version no longer freezes while loading on an iPad, eases its graphics when a device is slow, and draws only the blocks on the board.
 - 2026-12-30: loading poster; the rebuilt version is for computers and tablets, phones play this one.
 - 2026-12-17: character select portraits, result portraits, turn buffer for keys and gamepad.

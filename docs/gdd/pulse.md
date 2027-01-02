@@ -1,9 +1,9 @@
 # Pulse: Game Design Document
 
-**Version:** 1.0 · **Updated:** 2026-12-30 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 1.0 · **Updated:** 2027-01-02 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
 
 ## Summary
-A four-lane rhythm game in a neon synthwave world. Notes ride down lanes toward a hit line, and you tap (or press D F J K) as each arrives.
+A four-lane rhythm game on a concert stage. Notes ride down lanes toward a hit line, and you tap (or press D F J K) as each arrives.
 
 The fun is landing a hard chart cleanly. Timing is judged against the audio clock, so a good run feels earned, never lucky.
 
@@ -16,7 +16,7 @@ A run is one song; it ends when the song ends or the life gauge runs out.
 | Platforms and input | Browser, phone and desktop; touch lanes or D F J K |
 | Session | One song, 1.5 to 2.5 minutes |
 | Engine | three.js r187, Web Audio |
-| References | Lane rhythm games in general; the look is 80s synthwave album art |
+| References | Lane rhythm games in general; the look is a real stage and its lights, in the songs' synthwave colours |
 
 ## Pillars
 1. **The music is the clock.**
@@ -60,6 +60,7 @@ pick song and difficulty → play → grade, best, XP → retry or a harder char
 - **Risk:** five songs is a small library. Adding one takes an mp3 plus two scripts (README).
 
 ## Change log
+- 2027-01-02: photographic look. This version: a worn stage deck on a concrete hall floor. Rebuilt version: cables, tape, set lists and bottles along the runway, and pads that glow through like silicone.
 - 2026-12-30: the rebuilt version no longer freezes while loading on an iPad, and eases its graphics when a device is slow.
 - 2026-12-30: loading poster. The rebuilt version stays on phones.
 - 2026-12-17: song covers on the select and results.

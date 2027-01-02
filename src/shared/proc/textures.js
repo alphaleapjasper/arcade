@@ -80,7 +80,7 @@ export const RECIPES = {
     s.albedo *= 0.72 + fine * 0.22 + blades * 0.5 + clump * 0.12;
     float dirt = sat((fbm(uv + 0.71, 3.0, 6) - 0.2) * 4.0);
     s.albedo = mix(s.albedo, uD * (0.8 + fine * 0.4), dirt * 0.8);
-    float flower = step(0.985, h1(floor(uv * 160.0))) * (1.0 - dirt);
+    float flower = step(0.994, h1(floor(uv * 160.0))) * (1.0 - dirt);
     s.albedo = mix(s.albedo, mix(vec3(0.95, 0.9, 0.6), vec3(0.9, 0.95, 1.0), h1(floor(uv * 160.0) + 3.0)), flower * 0.8);
     s.height = 0.4 + blades * 0.5 + clump * 0.3 + fine * 0.2 - dirt * 0.3;
     s.rough = 0.9 - fine * 0.1; s.ao = 0.6 + 0.4 * sat(s.height);` },
@@ -179,7 +179,7 @@ export const RECIPES = {
     s.height = seam * 0.6 + rivet * 0.4 - wear * 0.05; s.ao = mix(0.4, 1.0, seam);` },
   asphalt: { bump: 0.01, glsl: `
     float g = vnoise(uv * 900.0, vec2(900.0)), g2 = vnoise(uv * 300.0 + 7.0, vec2(300.0));
-    float n = fbm(uv, 4.0, 6), crack = 1.0 - smoothstep(0.0, 0.012, abs(fbm(uv + 0.4, 6.0, 5)));
+    float n = fbm(uv, 4.0, 6), crack = (1.0 - smoothstep(0.0, 0.007, abs(fbm(uv + 0.4, 6.0, 5)))) * sat(fbm(uv + 0.13, 2.0, 3) * 4.0);   // only where the ground has moved
     float wet = sat((fbm(uv + 0.9, 3.0, 5) - uP.x) * 4.0);
     s.albedo = lerp3(uA, uB, n + 0.5) * (0.75 + g * 0.35 + step(0.93, g2) * 0.5);
     s.albedo *= 1.0 - crack * 0.5 - wet * 0.35;

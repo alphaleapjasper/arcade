@@ -1,7 +1,7 @@
 // The race car on screen: one set of geometry for the whole field, a livery each, and a cockpit for yours.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, attribute, cameraPosition, cos, float, max, mix, mrt, normalLocal, normalWorld, output, positionGeometry, positionLocal, positionPrevious, positionWorld, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4,
+  Fn, attribute, cameraPosition, cos, float, fract, fwidth, max, mix, mrt, normalLocal, normalView, normalWorld, output, positionGeometry, positionLocal, positionPrevious, positionWorld, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parts, progress, uploadOnce } from '../realm/assets.js';
@@ -24,6 +24,19 @@ const LOWER = 0.035, FRONT = 1.560, REAR = -1.400, AHEAD = 0.095;
 const lamps = uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.lamps || ZERO);
 const heat = uniform(0).onObjectUpdate(({ object }) => object.userData.heat || 0);
 const ZERO = new THREE.Vector4();
+// quarter-turn fasteners that hold the bodywork on, metres from the middle of the car: [x, y, z], and the same again on the left
+const PINS = [[0.60, 0.84, 1.66], [0.30, 0.82, 1.86], [0.72, 0.72, 1.98], [0.66, 0.66, -1.98], [0.80, 0.56, -1.86], [0.30, 0.94, -1.74], [0.98, 0.40, 0.62], [0.98, 0.40, -0.42]];
+/** A gap this wide, never thinner on screen than it can be drawn: it pales instead. */
+const gap = (d, wide = 0.0021) => { const px = fwidth(d).max(1e-5); return float(wide).add(px.mul(0.5)).sub(d.abs()).div(px).clamp(0, 1); };
+/** Bodywork: shut lines round the bonnet and the bumpers, and the pins in them. x: how much of a gap, y: a pin's head, z: its slot. */
+const joints = Fn(([p, n]) => {
+  const x = p.x.abs(), top = smoothstep(0.35, 0.6, n.y), nose = smoothstep(1.52, 1.54, p.z), tail = smoothstep(-1.62, -1.64, p.z);
+  const bonnet = max(gap(x.sub(0.66).add(p.z.sub(1.55).mul(0.22))).mul(nose), gap(p.z.sub(1.53).add(x.mul(x).mul(0.12))).mul(smoothstep(0.67, 0.66, x))).mul(top);
+  const bumper = max(gap(p.y.sub(0.585)).mul(smoothstep(0.64, 0.65, x)), gap(x.sub(0.645)).mul(smoothstep(0.59, 0.58, p.y))).mul(tail), fender = gap(p.z.sub(1.93).sub(p.y.sub(0.6).mul(0.35))).mul(smoothstep(0.55, 0.3, n.y)).mul(smoothstep(0.74, 0.76, x)).mul(smoothstep(0.30, 0.32, p.y));
+  let head = float(0), slot = float(0);
+  for (const [a, b, c] of PINS) { const d = vec3(x, p.y, p.z).sub(vec3(a, b, c)), flat = d.sub(n.mul(d.dot(n))), r = flat.length(), on = smoothstep(0.09, 0.07, d.length()); head = max(head, smoothstep(0.0125, 0.0105, r).mul(on)); slot = max(slot, max(smoothstep(0.0022, 0.0012, flat.z.add(flat.x).abs()).mul(smoothstep(0.0075, 0.0065, r)), smoothstep(0.0022, 0.0008, r.sub(0.0128).abs())).mul(on)); }
+  return vec3(max(bonnet, max(bumper, fender)), head, slot);
+});
 
 /** Give a part its finish in the vertices, so one material dresses them all. */
 function finish(geometry, name) {
@@ -103,7 +116,12 @@ export class Garage {
     this.paint = (livery) => {
       const m = new THREE.MeshPhysicalNodeMaterial(), t = texture(livery, uv()).rgb, ao = attribute('color', 'vec3').r, n = this.noise ||= dust(film.noise);
       const p = positionLocal, road = smoothstep(0.62, 0.10, p.y).mul(0.55).add(smoothstep(-1.7, -2.2, p.z).mul(0.30)), spots = n ? texture(n, vec2(p.z.mul(0.31).add(p.x.mul(0.5)), p.y.mul(0.5).add(p.x.mul(0.2)))).r : float(0.5), dirt = road.mul(smoothstep(0.2, 0.9, spots.add(road.mul(0.3)))).mul(0.42);
-      m.colorNode = mix(t, vec3(0.105, 0.088, 0.070), dirt); m.metalnessNode = float(0.10); m.roughnessNode = mix(float(0.42), float(0.9), dirt); m.clearcoatNode = dirt.mul(0.85).oneMinus(); m.clearcoatRoughnessNode = dirt.mul(0.3).add(0.025);
+      // close up: the gaps between panels, the flake in the paint, the ripple in the lacquer, and what the road has chipped off the nose
+      const near = smoothstep(13, 6, far), fine = smoothstep(4.5, 1.5, far), made = joints(p, normalLocal).mul(near).toVar(), cut = max(made.x, made.z), pin = made.y.mul(made.z.oneMinus());
+      const grit = n ? texture(n, vec2(p.x.mul(5.3).add(p.z), p.y.mul(7.1).add(p.z.mul(2)))).g : float(0), chip = smoothstep(0.80, 0.86, grit.add(smoothstep(0.1, 0.9, normalLocal.z).mul(0.16)).sub(0.10)).mul(smoothstep(0.05, 0.5, normalLocal.z)).mul(smoothstep(1.3, 2.0, p.z)).mul(near);
+      const cell = p.mul(620).floor(), roll = (k) => fract(sin(cell.dot(vec3(12.99 + k, 78.23, 37.72 - k))).mul(43758.55)), flake = vec3(roll(0), roll(1.7), roll(3.3)).sub(0.5).mul(fine), ripple = n ? texture(n, vec2(p.x.mul(2.1).add(p.z.mul(2.9)), p.y.mul(3.1).add(p.z.mul(0.7)))).rg.sub(0.5).mul(0.020) : vec2(0);
+      m.colorNode = mix(mix(mix(mix(t.mul(flake.x.mul(0.35).add(1)), vec3(0.34, 0.34, 0.33), chip.mul(0.8)), vec3(0.105, 0.088, 0.070), dirt), vec3(0.46, 0.46, 0.47), pin), vec3(0.006), cut); m.metalnessNode = mix(float(0.16), float(0.95), pin); m.roughnessNode = mix(mix(mix(float(0.40), float(0.9), max(dirt, chip)), float(0.30), pin), float(0.9), cut);
+      m.clearcoatNode = max(dirt.mul(0.85), max(chip.mul(0.9), max(pin, cut))).oneMinus(); m.clearcoatRoughnessNode = dirt.mul(0.3).add(0.025); m.normalNode = normalView.add(flake.mul(0.16)).normalize(); m.clearcoatNormalNode = normalView.add(vec3(ripple, 0)).normalize();
       m.aoNode = ao.mul(ao).mul(0.92).add(0.08); m.envNode = env; return m;
     };
     const glass = (tint, a, rough = 0.02) => { const m = new THREE.MeshPhysicalNodeMaterial({ transparent: true, depthWrite: false, side: THREE.FrontSide }); const f = normalWorld.dot(positionWorld.sub(cameraPosition).normalize().negate()).clamp(0, 1).oneMinus().pow(5); m.colorNode = vec3(...tint); m.roughnessNode = float(rough); m.metalnessNode = float(0); m.opacityNode = f.mul(0.85).add(a).min(1); if (env) m.envNode = env.mul(2.2); m.mrtNode = mrt({ output, normal: vec4(0), velocity: vec4(0) }); return m; };

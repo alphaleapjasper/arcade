@@ -4,6 +4,7 @@
 // drawn brighter than 1.0 so the bloom pass picks it up.
 import * as THREE from 'three';
 import { bakeEnvironment } from '../shared/proc/sky.js';
+import { weather } from '../shared/proc/photo.js';
 import {
   archGeometry, headGeometry, beamGeometry, beamMaterial, cabinetGeometry, coneGeometry, surroundGeometry,
   barrierGeometry, tubeGeometry, towerMaterial, capsuleGeometry, capsuleMaterial,
@@ -32,32 +33,39 @@ const roadFrag = `
   void main(){
     float x = vW.x, z = vW.z;
     float dist = clamp(-z / ${FAR.toFixed(1)}, 0.0, 1.0);
-    // dark glossy asphalt that streams toward the camera with the song
+    // a touring stage deck: black-stained plywood in steel trays, walked on for years, that streams by with the song
     vec2 ap = vec2(x, z - uNow * uSpeed);
     float grain = vn(ap * 9.0) * 0.6 + vn(ap * 31.0) * 0.4;
     float fadeGrain = 1.0 - smoothstep(4.0, 30.0, -z);
-    vec3 col = vec3(0.018, 0.016, 0.03) * (0.75 + 0.5 * grain * fadeGrain + 0.25 * (1.0 - fadeGrain));
+    vec2 tray = vec2(x / ${LANE_W.toFixed(2)} + 2.0, ap.y / 2.4), inTray = fract(tray); float sheet = h21(floor(tray));
+    float ply = vn(vec2(ap.x * 34.0, ap.y * 2.2) + sheet * 31.0) * 0.6 + vn(vec2(ap.x * 90.0, ap.y * 5.0)) * 0.4;
+    float walked = smoothstep(0.42, 0.78, vn(ap * vec2(1.3, 0.55) + 3.0) * 0.6 + vn(ap * 5.2) * 0.4), scrape = smoothstep(0.90, 0.97, vn(vec2(ap.x * 26.0 + ap.y * 3.0, ap.y * 0.8))) * fadeGrain;
+    vec2 rim = min(inTray, 1.0 - inTray) * vec2(${LANE_W.toFixed(2)}, 2.4); float joint = (1.0 - smoothstep(0.004, 0.010 + fwidth(ap.y), min(rim.x, rim.y))) * fadeGrain;
+    vec2 bolt = abs(rim - vec2(0.06)); float head = (1.0 - smoothstep(0.010, 0.016, length(bolt))) * fadeGrain;
+    vec3 col = vec3(0.021, 0.020, 0.021) * (0.55 + ply * 0.65 * fadeGrain + 0.35 * grain) * (0.85 + sheet * 0.3);
+    col = mix(col, vec3(0.060, 0.054, 0.047) * (0.6 + ply * 0.6), walked * 0.55 + scrape * 0.5); col = mix(col, vec3(0.16), head * 0.8); col *= 1.0 - joint * 0.85;
+    float shine = (1.0 - walked * 0.55) * (1.0 - joint);
     // wet reflections: the sun down the middle, the sky toward the horizon, the neon rails at the edges
     float wob = 0.8 + 0.4 * vn(vec2(x * 3.0, (z - uNow * uSpeed) * 0.6));
-    col += uSun * exp(-x * x * 0.7) * smoothstep(0.05, 0.9, dist) * 0.32 * wob;
-    col += uSky * smoothstep(0.2, 1.0, dist) * 0.5;
-    col += uA * exp(-pow(x + ${(LANES * LANE_W / 2).toFixed(2)}, 2.0) * 9.0) * 0.18 * wob;
-    col += uB * exp(-pow(x - ${(LANES * LANE_W / 2).toFixed(2)}, 2.0) * 9.0) * 0.18 * wob;
+    col += uSun * exp(-x * x * 0.55) * smoothstep(0.05, 0.9, dist) * 0.26 * wob * shine;
+    col += uSky * smoothstep(0.2, 1.0, dist) * 0.4;
+    col += uA * exp(-pow(x + ${(LANES * LANE_W / 2).toFixed(2)}, 2.0) * 5.0) * 0.10 * wob * shine;
+    col += uB * exp(-pow(x - ${(LANES * LANE_W / 2).toFixed(2)}, 2.0) * 5.0) * 0.10 * wob * shine;
     // lane dividers and edges, crisp at any distance
     float lanes = 0.0;
     for (int i = 0; i <= 4; i++) {
       float lx = (float(i) - 2.0) * ${LANE_W.toFixed(2)};
       bool edge = (i == 0 || i == 4);
-      lanes += aline(x - lx, edge ? 0.035 : 0.012) * (edge ? 2.0 : 0.8);
+      lanes += aline(x - lx, edge ? 0.022 : 0.012) * (edge ? 1.3 : 0.8);
     }
-    vec3 laneCol = mix(uA, uB, smoothstep(-2.0, 2.0, x));
-    col += laneCol * lanes * 1.2;
+    vec3 laneCol = mix(mix(uA, uB, smoothstep(-2.0, 2.0, x)), vec3(1.0), 0.22);
+    col += laneCol * lanes * 0.55;                         // LED tape let into the joints
     // beat lines rolling toward the camera, exactly on the song's beats
     float songT = uNow + (-z) / uSpeed;
     float ph = (songT - uOffset) / uPeriod;
     float beatLine = aline((fract(ph + 0.5) - 0.5) * uPeriod * uSpeed, 0.03);
     float bar = step(0.5, 1.0 - abs(mod(floor(ph + 0.5), 4.0)));
-    col += laneCol * beatLine * (0.3 + 0.7 * bar) * (0.6 + uBeat * 0.8);
+    col += laneCol * beatLine * (0.2 + 0.5 * bar) * (0.5 + uBeat * 0.6);
     // pressed lanes light up from the hit line
     int li = int(clamp(floor(x / ${LANE_W.toFixed(2)} + 2.0), 0.0, 3.0));
     float press = uLanes[li];
@@ -66,24 +74,31 @@ const roadFrag = `
     vec3 rb = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + ph * 0.25 + x * 0.08));
     col += rb * uFever * (0.05 + beatLine * 0.6);
     col *= 1.0 - dist * 0.7;
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(clamp(col, 0.0, 32.0), 1.0);                // one bad pixel would spread to a black square in the bloom
   }`;
 
 const floorFrag = `
   uniform float uNow, uSpeed, uBeat, uFever, uPeriod, uOffset; uniform vec3 uA, uB, uSky;
   varying vec3 vW;
+  float fh(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float fn(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), u.x), mix(fh(i + vec2(0, 1)), fh(i + vec2(1, 1)), u.x), u.y); }
   void main(){
     vec2 p = vW.xz; p.y += uNow * uSpeed;
-    vec2 g = abs(fract(p / 2.0 - 0.5) - 0.5) / fwidth(p / 2.0);
-    float grid = 1.0 - min(min(g.x, g.y), 1.0);
     float fade = exp(-max(0.0, -vW.z) * 0.028) * smoothstep(2.4, 5.0, abs(vW.x));
     vec3 c = mix(uB, uA, clamp(-vW.z / 80.0, 0.0, 1.0));
     float ph = (uNow - uOffset) / uPeriod;
     vec3 rb = 0.5 + 0.5 * cos(6.2831 * (vec3(0.0, 0.33, 0.67) + ph * 0.25 + vW.z * 0.01));
     c = mix(c, rb * 1.4, uFever * 0.7);
-    vec3 col = uSky * 0.35 + c * grid * fade * (0.55 + uBeat * 1.2);
+    // the hall's floor: sealed concrete, sawn into bays, in the pools of the lights overhead
+    float mott = fn(p * 0.5) * 0.5 + fn(p * 2.1 + 3.0) * 0.3 + fn(p * 9.0) * 0.2, bay = 1.0 - smoothstep(0.0, 1.4, min(abs(fract(p.x / 6.0) - 0.5) / max(fwidth(p.x / 6.0), 1e-4), abs(fract(p.y / 6.0) - 0.5) / max(fwidth(p.y / 6.0), 1e-4)));
+    vec3 slab = vec3(0.050, 0.048, 0.047) * (0.55 + mott * 0.9) * (1.0 - bay * 0.6);
+    vec2 a1 = vec2(vW.x - 9.0 * sign(vW.x), mod(vW.z + 14.0, 28.0) - 14.0), a2 = vec2(vW.x - 17.0 * sign(vW.x), mod(vW.z, 28.0) - 14.0);
+    float pool = exp(-dot(a1, a1) * 0.045), pool2 = exp(-dot(a2, a2) * 0.030), sealed = smoothstep(0.35, 0.7, mott);
+    vec3 left = vW.x < 0.0 ? uA : uB, right = vW.x < 0.0 ? uB : uA;
+    vec3 lamp = (left * pool * 2.2 + right * pool2 * 1.4) * (0.55 + uBeat * 0.55) + vec3(1.0, 0.93, 0.84) * 0.10;
+    vec3 col = uSky * 0.12 + slab * (lamp + 0.5) + lamp * sealed * 0.030 + c * bay * fade * 0.05 * (0.4 + uBeat) + c * uFever * (pool + pool2) * 0.12;
     float horizon = smoothstep(-160.0, -60.0, vW.z);
-    gl_FragColor = vec4(mix(uSky * 0.9, col, horizon), 1.0);
+    gl_FragColor = vec4(clamp(mix(uSky * 0.9, col, horizon), 0.0, 32.0), 1.0);
   }`;
 
 const skyFrag = `
@@ -99,14 +114,14 @@ const skyFrag = `
 const sunFrag = `
   uniform vec3 uSun, uA; uniform float uBeat, uTime; varying vec2 vUv;
   void main(){
-    vec2 p = vUv * 2.0 - 1.0;
+    vec2 p = (vUv * 2.0 - 1.0) * 2.0;      // the sun is the middle half of its card: the rest is room for the glow to die away in
     float r = length(p);
     float disc = smoothstep(1.0, 0.985, r);
-    float y = p.y;
-    float bands = y > 0.0 ? 1.0 : step(0.38 + y * 0.35, fract((y - uTime * 0.04) * 8.0));
-    vec3 col = mix(uA * 1.1, uSun * 1.25, smoothstep(-0.9, 0.8, y));
-    float glow = exp(-max(0.0, r - 1.0) * 6.0) * 0.6;
-    float a = disc * bands;
+    // a low sun through the haze over the hall: dimmer and redder toward the ground, a little darker at its rim
+    float limb = sqrt(max(0.0, 1.0 - min(r * r, 1.0))) * 0.35 + 0.65;
+    vec3 col = mix(mix(uSun, uA, 0.35) * 0.55, mix(uSun, vec3(1.0, 0.93, 0.82), 0.55) * 1.7, smoothstep(-1.0, 0.7, p.y)) * limb;
+    float glow = exp(-max(0.0, r - 1.0) * 5.0) * 0.5 * smoothstep(2.0, 1.4, r);
+    float a = disc;
     gl_FragColor = vec4(col * (a * (1.0 + uBeat * 0.5)) + uSun * glow * (0.6 + uBeat), max(a, glow));
   }`;
 
@@ -208,8 +223,8 @@ export class Stage {
       uniforms: this.u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: sunFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     }));
-    this.sun.scale.set(70, 70, 1);
-    this.sun.position.set(0, 16, -190);
+    this.sun.scale.set(80, 80, 1);
+    this.sun.position.set(0, 13, -190);
     S.add(this.sun);
     // floor grid
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShaderMaterial({
@@ -227,7 +242,8 @@ export class Stage {
     S.add(road);
     // barriers along both edges, a neon tube on each
     const RL = FAR + 40, RZ = -(FAR + 40) / 2 + 26;
-    this.metal = new THREE.MeshStandardMaterial({ color: 0x2a2c36, metalness: 0.85, roughness: 0.3 });
+    this.metal = new THREE.MeshStandardMaterial({ color: 0x8b8d90, metalness: 0.95, roughness: 0.36 });                 // aluminium, as trusses and crash barriers are
+    weather(this.metal, { scale: 2.5, wear: 0.3, grime: 0.5, dirt: '#1f1d1b', rough: 0.25, bump: 0.002, moving: true });
     const walls = barrierGeometry(RL);
     for (const side of [-1, 1]) {
       const w = new THREE.Mesh(walls, this.metal);
@@ -359,8 +375,10 @@ export class Stage {
 
   // Speaker stacks beside the road and lighting trusses over it (moving with the song).
   _buildRig(S) {
-    const dark = new THREE.MeshStandardMaterial({ color: 0x15151c, metalness: 0.3, roughness: 0.55 });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x0c0c10, metalness: 0.1, roughness: 0.7, side: THREE.DoubleSide });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x17171a, metalness: 0.0, roughness: 0.62 });
+    weather(dark, { scale: 2.2, wear: 0.8, bare: '#6d6252', grime: 0.3, dirt: '#2a2622', dust: 0.35, bump: 0.005, grain: 46, rough: 0.15, rim: 0.3, moving: true });     // textured cabinet paint, knocked on the corners
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x121214, metalness: 0.0, roughness: 0.72, side: THREE.DoubleSide });
+    weather(rubber, { scale: 3, dust: 0.6, rough: 0.15, bump: 0.002, moving: true });
     this.rigMats = [dark, rubber];
     // speakers: two stacks a side, 2 x 3 cabinets each
     this.cabs = [];
@@ -416,8 +434,8 @@ export class Stage {
 
   setTheme(t) {
     for (const k of ['a', 'b', 'sky', 'sun']) this.theme[k].set(t[k]);
-    this.rails[0].material.color.copy(this.theme.a).multiplyScalar(2.2);
-    this.rails[1].material.color.copy(this.theme.b).multiplyScalar(2.2);
+    this.rails[0].material.color.copy(this.theme.a).multiplyScalar(1.1);
+    this.rails[1].material.color.copy(this.theme.b).multiplyScalar(1.1);
     this.hitLine.material.color.set(0xffffff).multiplyScalar(2.4);
     this.receptors.forEach((r, l) => {
       const c = this.laneColor(l);

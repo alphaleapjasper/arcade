@@ -1,19 +1,20 @@
 // Skyline Rush's camera and film: a WebGPU renderer (WebGL 2 where there is none), sun shadows in cascades, and the
-// picture pipeline: scene -> occlusion -> wet reflections -> haze -> effects -> temporal AA -> motion blur -> glare -> film.
+// picture pipeline: scene -> occlusion, contact shadows and rim -> wet reflections -> haze -> effects -> temporal AA -> lens blur
+// -> motion blur -> glare -> ACES film.
 // Light is in real proportions: sun and sky come from the same photograph the trees were rendered under.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, agxToneMapping, convertToTexture, exp, float, getViewPosition, int, interleavedGradientNoise, luminance, max, mix, mrt, normalView, output, packNormalToRGB,
+  Fn, If, Loop, convertToTexture, exp, float, getViewPosition, int, interleavedGradientNoise, luminance, max, mix, mrt, normalView, output, packNormalToRGB,
   pass, positionWorld, pow, renderOutput, roughness, sample, screenCoordinate, screenSize, screenUV, smoothstep, texture, time, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { sharpen } from 'three/addons/tsl/display/SharpenNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { aces, contactShadows, grain, rim, setKey, shaded, softLens } from '../realm/lens.js';
 import { plainShadows, showAll, warm } from '../realm/warm.js';
 import { showStopped } from '../shared/loaderror.js';
 import { coarse } from '../shared/quality.js';
@@ -56,7 +57,7 @@ export class Film {
     const p = this.print = PRINT[name], m = sky.info, a = THREE.MathUtils.degToRad(m.az), e = THREE.MathUtils.degToRad(m.el);
     const d = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), -Math.sin(a) * Math.cos(e));
     this.mood = name; this.sunDir.value.copy(d); this.sunColor.value.setRGB(...m.sun).multiplyScalar(m.power);
-    this.sun.color.setRGB(...m.sun); this.sun.intensity = m.power; this.sun.visible = m.power > 0;
+    this.sun.color.setRGB(...m.sun); this.sun.intensity = m.power; this.sun.visible = m.power > 0; setKey(d, this.sun.color, m.power);
     this.sun.position.copy(d).multiplyScalar(200); this.exposure.value = this.base = p.exposure;
     this.scene.environment = sky.light; this.scene.environmentIntensity = 1;
     // the sky itself: the sharp picture above, haze below the horizon, and the sun's own disc
@@ -117,6 +118,9 @@ export class Film {
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) a = a.add(at.sample(screenUV.add(px.mul(vec2(x, y)))).r);
       a = a.div(10);
       lit = lit.mul(mix(a, float(1), smoothstep(0.5, 2.2, luminance(lit)).mul(0.6)));
+      if (this.sun.visible) { this.contact = contactShadows(depth, camera, this.sunDir, { reach: 0.42, thick: 0.35, power: 0.6, steps: tier >= 2 ? 12 : 7 }); lit = shaded(lit.toVar(), this.contact); }
+      const d = depth.sample(screenUV).r, v = getViewPosition(screenUV, d, invProj).normalize().negate();
+      lit = lit.add(rim({ n: normal.sample(screenUV), v, colour: this.hazeNode(toWorld.transformDirection(v.negate())).mul(0.10), sunDir: this.sunDir, toWorld, d }).mul(a));
       if (wet && tier >= 2) {
         const rough = packed.a, m = this.mirror = ssr(beauty, depth, normal, { metalnessNode: float(0), roughnessNode: rough, reflectNonMetals: true, camera });
         m.maxDistance.value = 60; m.thickness.value = 0.5; m.quality.value = 0.45; m.resolutionScale = 0.5; m.screenEdgeFade.value = 0.2;
@@ -141,9 +145,9 @@ export class Film {
     // smoke, dust, spray and rain are drawn on their own and laid over, dimmed by the same depth
     const fxPass = this.fxPass = pass(this.fx, camera), fx = fxPass.getTextureNode('output');
     this.depth = depth;
-    if (rich) pic = this.aa = traa(misted, depth, scenePass.getTextureNode('velocity'), camera);
+    if (rich) { pic = this.aa = traa(misted, depth, scenePass.getTextureNode('velocity'), camera); pic.useSubpixelCorrection = false; }   // the correction leaves a checkerboard on slow pans
     pic = vec4(pic.rgb.mul(float(1).sub(fx.a.clamp(0, 1))).add(fx.rgb), 1);
-    if (tier >= 2 && this.wantsFocus) pic = dof(pic, scenePass.getViewZNode(), this.focus, this.focus.mul(1.2), this.blur);
+    if (rich && tier >= 2) pic = softLens(pic, depth, camera, this.focus, this.blur);
     if (rich) {
       const pace = scenePass.getTextureNode('velocity').xy.mul(this.smear), quick = pace.length().max(1e-5);
       // samples are staggered from pixel to pixel, so a streak is smooth instead of a row of ghosts
@@ -161,13 +165,12 @@ export class Film {
       // a touch of colour fringing at the corners, as any lens has
       const off = at.mul(r2).mul(0.0030), c = vec3(held.sample(screenUV.sub(off)).r, held.sample(screenUV).g, held.sample(screenUV.add(off)).b).add(glare.rgb).mul(this.exposure).mul(vec3(...P.tint)).toVar();
       c.mulAssign(float(1).sub(smoothstep(0.08, 0.62, r2).mul(0.42)));
-      const s = renderOutput(vec4(agxToneMapping(c, float(1)), 1), THREE.NoToneMapping, THREE.SRGBColorSpace).rgb.toVar();
+      const s = renderOutput(vec4(aces(c), 1), THREE.NoToneMapping, THREE.SRGBColorSpace).rgb.toVar();
       const l = luminance(s).toVar();
-      s.assign(mix(vec3(l), s, float(1.18 * P.colour)));
-      s.assign(mix(s, smoothstep(vec3(0.015), vec3(0.985), s), P.contrast));
+      s.assign(mix(vec3(l), s, float(1.04 * P.colour)));
+      s.assign(mix(s, smoothstep(vec3(0.015), vec3(0.985), s), P.contrast * 0.3));
       s.addAssign(mix(vec3(-0.004, 0.001, 0.008), vec3(0.010, 0.003, -0.008), smoothstep(0.08, 0.8, l)));
-      const grain = interleavedGradientNoise(screenCoordinate.xy.add(time.mul(60).floor().mod(61).mul(7.13))).sub(0.5);
-      return vec4(s.clamp(0, 1).add(grain.mul(0.022)).mul(float(1).sub(this.fade)), 1);
+      return vec4(grain(s.clamp(0, 1), 0.026).mul(float(1).sub(this.fade)), 1);
     })();
     this.pipeline.outputNode = rich ? film : fxaa(convertToTexture(film));
     return this;

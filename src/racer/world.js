@@ -6,11 +6,12 @@ import {
   Course, LANES, ROAD_HALF, TILE, POD_F, CAR, JUMP, SIZE, speedAt, reachE,
 } from './course.js';
 import {
-  ZONES, ZONE_LEN, zoneAt, SKINS, col, BEND, bent, VERT_HEAD, neonEnvironment,
+  ZONES, ZONE_LEN, zoneAt, SKINS, col, BEND, bent, VERT_HEAD, cityLight,
   makeCar, podGeometry, roadGeometry, barrierGeometry, rampGeometry, archGeometry, glowMaterial,
   lampGeometry, signMaterial, JETS,
 } from './look.js';
 import { bake } from '../shared/proc/textures.js';
+import { weather } from '../shared/proc/photo.js';
 import { bevelBox } from '../shared/proc/shapes.js';
 
 const VIEW = 330;                // how far ahead things are drawn (m)
@@ -28,7 +29,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CELL_GLOW = new THREE.Color(0.25, 0.9, 1.0);
 const BEACON = new THREE.Color(2.4, 0.25, 0.2);
-const WHITE = new THREE.Color(1, 1, 1);
+const WHITE = new THREE.Color(1, 1, 1), STEEL = new THREE.Color('#77756f');
 const HEAD = new THREE.Color(1.2, 1.35, 1.6);
 const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -46,7 +47,7 @@ export class World {
     this.camera = new THREE.PerspectiveCamera(64, 1, 0.1, 900);
     this.zone = 0;
     this.pal = this.palette(ZONES[0]);
-    this.env = neonEnvironment(renderer, ZONES[0]);
+    this.env = this.light(ZONES[0]);
     this.scene.environment = this.env;
     this.scene.fog = new THREE.Fog(this.pal.fog.clone(), 70, VIEW);
     this.time = { value: 0 };
@@ -57,17 +58,20 @@ export class World {
     this.buildObstacles();
     this.buildCar(opts.skin || 0);
     this.buildFx();
-    const hemi = new THREE.HemisphereLight(0x8a7cff, 0x120a24, 0.6);
-    const key = new THREE.DirectionalLight(0xffffff, 1.4);
-    key.position.set(-3, 8, -6);
+    const hemi = this.hemi = new THREE.HemisphereLight(col(ZONES[0].sky[1]), 0x1b1a1e, 0.8);
+    const key = this.sunLight = new THREE.DirectionalLight(col(ZONES[0].sun), 2.4);          // the sun, low over the end of the road
+    key.position.set(-1.6, 3.4, -10);
     this.ghosts = new Map();
     this.goal = 0;
-    this.under = new THREE.PointLight(col(this.skin.neon), 6, 7, 1.6);
+    this.under = new THREE.PointLight(col(this.skin.neon), 1.6, 6, 1.8);
     this.scene.add(hemi, key, this.under);
     this.reset(opts.seed ?? ((Math.random() * 2 ** 31) | 0));
   }
 
   // ---------------------------------------------------------------- palette and zones
+  /** The zone's reflections and sky light now; a better one replaces it when its picture has come. */
+  light(zone) { return cityLight(this.renderer, zone, (env) => { if (ZONES[this.zone] === zone) this.relight(env); }); }
+  relight(env) { this.env = env; this.scene.environment = env; const c = this.car; if (c) for (const m of [c.bodyMat, c.glassMat, c.trimMat, c.chromeMat]) m.envMap = env; if (this.sunLight) { this.sunLight.color.set(ZONES[this.zone].sun); this.hemi.color.set(ZONES[this.zone].sky[1]); } }
   palette(z) {
     return { sky0: col(z.sky[0]), sky1: col(z.sky[1]), sky2: col(z.sky[2]), a: col(z.a), b: col(z.b), sun: col(z.sun), win: col(z.win), fog: col(z.fog) };
   }
@@ -90,21 +94,25 @@ export class World {
       fragmentShader: /* glsl */`
         uniform vec3 c0, c1, c2, sun; uniform float uTime; varying vec3 vP;
         float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }
         void main(){
           vec3 d = normalize(vP); float y = d.y;
           vec3 col = mix(c1, c0, smoothstep(0.0, 0.55, y));
-          col += c2 * exp(-abs(y) * 10.0) * 0.55;
-          // a striped sun low over the road
-          vec2 q = vec2(atan(d.x, -d.z), y - 0.12);
-          float r = length(q * vec2(1.0, 1.0));
-          float disc = 1.0 - smoothstep(0.17, 0.175, r);
-          float stripes = step(0.0, sin((y - 0.12) * 120.0 + 1.5) + (y - 0.06) * 18.0);
-          col = mix(col, sun * 1.6, disc * stripes * step(-0.02, y));
-          col += sun * exp(-r * 7.0) * 0.25;
+          col += c2 * exp(-abs(y) * 7.0) * 0.62;
+          // the sun low over the road, and cloud lit from underneath by it
+          vec2 q = vec2(atan(d.x, -d.z), y - 0.115);
+          float r = length(q), near = exp(-r * 3.2);
+          vec2 cp = d.xz / (abs(y) + 0.16) * vec2(1.1, 0.55) + uTime * 0.004;
+          float cl = vn(cp * 1.3) * 0.5 + vn(cp * 2.9 + 4.0) * 0.28 + vn(cp * 6.7 + 9.0) * 0.15 + vn(cp * 14.0) * 0.07;
+          float cloud = smoothstep(0.46, 0.74, cl) * smoothstep(0.015, 0.12, y);
+          vec3 under = mix(c1 * 0.8, c2 * 1.15, near * 0.9 + 0.1) + sun * near * 0.35;
+          col = mix(col, mix(under, c0 * 1.1 + 0.03, smoothstep(0.55, 0.85, cl)), cloud * 0.85);
+          col += sun * (1.0 - smoothstep(0.034, 0.040, r)) * 9.0 * (1.0 - cloud * 0.75);
+          col += sun * (exp(-r * 16.0) * 0.9 + exp(-r * 5.0) * 0.22);
           // stars
           vec2 g = vec2(atan(d.x, d.z) * 60.0, y * 60.0);
           float s = h(floor(g)); float tw = 0.6 + 0.4 * sin(uTime * 2.0 + s * 40.0);
-          col += vec3(0.9, 0.9, 1.0) * step(0.985, s) * smoothstep(0.08, 0.3, y) * tw * (1.0 - smoothstep(0.92, 1.0, length(fract(g) - 0.5) * 3.0));
+          col += vec3(0.9, 0.9, 1.0) * 0.45 * step(0.992, s) * smoothstep(0.35, 0.7, y) * (1.0 - cloud) * tw * (1.0 - smoothstep(0.92, 1.0, length(fract(g) - 0.5) * 3.0));
           gl_FragColor = vec4(col, 1.0);
         }`,
     }));
@@ -113,10 +121,10 @@ export class World {
     // A distant skyline: a ring of procedural towers with lit windows.
     this.skyline = new THREE.Mesh(new THREE.CylinderGeometry(560, 560, 260, 96, 1, true), new THREE.ShaderMaterial({
       side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
-      uniforms: { c: { value: p.sky1 }, w: { value: p.win } },
+      uniforms: { c: { value: p.sky1 }, w: { value: p.win }, haze: { value: p.fog } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */`
-        uniform vec3 c, w; varying vec2 vUv;
+        uniform vec3 c, w, haze; varying vec2 vUv;
         float h(float x){ return fract(sin(x * 91.7) * 43758.5453); }
         void main(){
           float x = vUv.x * 260.0; float id = floor(x);
@@ -125,10 +133,9 @@ export class World {
           if (y > top) discard;
           vec2 win = vec2(fract(x * 3.0), fract(y * 90.0));
           float lit = step(0.72, h(floor(x * 3.0) * 7.3 + floor(y * 90.0) * 1.7)) * step(0.3, win.x) * step(win.y, 0.5);
-          vec3 base = c * 0.18;
-          vec3 col = base + w * lit * 0.8 * smoothstep(0.0, 0.25, top - y + 0.25);
-          float edge = smoothstep(0.004, 0.0, top - y);
-          col += w * edge * 0.6;
+          // kilometres of evening air in front of them
+          vec3 base = mix(c * 0.42, haze * 1.25, 0.45 + 0.35 * (1.0 - y)) * (0.86 + 0.28 * h(id * 1.7));
+          vec3 col = base + w * lit * 0.20 * smoothstep(0.0, 0.25, top - y + 0.25);
           gl_FragColor = vec4(col, 1.0);
         }`,
     }));
@@ -149,8 +156,10 @@ export class World {
           float line = smoothstep(0.47, 0.5, max(f.x, f.y));
           vec2 f2 = abs(fract(g / 12.0) - 0.5);
           float fine = smoothstep(0.485, 0.5, max(f2.x, f2.y)) * 0.25;
-          vec3 col = mix(b, a, step(0.5, fract(floor(g.x / 48.0) * 0.5))) * (line + fine) * 0.9;
-          col = mix(col, fogC * 0.6, smoothstep(120.0, 600.0, vD));
+          // streets seen from above: dark blocks, and lamps and traffic strung along the roads between them
+          float beads = 0.35 + 0.65 * step(0.55, fract((f.x > f.y ? g.y : g.x) / 3.1)), cars = step(0.72, fract(sin(floor((f.x > f.y ? g.y : g.x) / 2.3) * 91.7) * 43758.5));
+          vec3 col = fogC * 0.16 + vec3(1.0, 0.66, 0.34) * (line * beads * 0.55 + fine * beads * 0.5) + vec3(1.0, 0.9, 0.8) * line * cars * 0.25;
+          col = mix(col, fogC * 0.9, smoothstep(90.0, 520.0, vD));
           gl_FragColor = vec4(col, 1.0);
         }`,
       fog: false,
@@ -166,8 +175,8 @@ export class World {
     const p = this.pal;
     this.lineA = p.a; this.lineB = p.b;
     // Wet asphalt: baked colour, normal and roughness (puddles are near-mirror), lane paint in emissive.
-    const asphalt = bake(this.renderer, 'asphalt', { a: '#0b0b0f', b: '#17161c', p: [0.08, 0, 0, 0], seed: 11, bump: 0.6 });
-    const deckMat = bent(new THREE.MeshStandardMaterial(asphalt.params({ roughness: 0.55, envMapIntensity: 0.7, normalScale: new THREE.Vector2(0.4, 0.4) })), 'deck', (sh) => {
+    const asphalt = bake(this.renderer, 'asphalt', { a: '#232326', b: '#343335', p: [0.10, 0, 0, 0], seed: 11, bump: 0.8 });
+    const deckMat = bent(new THREE.MeshStandardMaterial(asphalt.params({ roughness: 0.86, envMapIntensity: 0.9, normalScale: new THREE.Vector2(0.42, 0.42) })), 'deck', (sh) => {
       sh.uniforms.uS = this.carS; sh.uniforms.uA = { value: p.a }; sh.uniforms.uB = { value: p.b };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying float vRS; uniform float uS;')
@@ -182,14 +191,18 @@ export class World {
             float div = (1.0 - smoothstep(0.06 - fw, 0.06 + fw, abs(ax - 1.6))) * dash;
             float edge = 1.0 - smoothstep(0.08 - fw, 0.08 + fw, abs(ax - ${(ROAD_HALF - 0.2).toFixed(2)}));
             float paint = max(div, edge);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), paint * 0.6);
-            totalEmissiveRadiance += uB * div * 1.4 + uA * edge * 2.0;
+            // road paint, scuffed through to the stone, with glass beads that send light back; two polished tracks where tyres run
+            float worn = smoothstep(0.012, 0.055, diffuseColor.g + 0.018);
+            float track = exp(-pow((fract(ax / 3.2 + 0.5) - 0.5) * 3.2 - 0.0, 2.0) * 1.6);
+            diffuseColor.rgb *= 1.0 - track * 0.22;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.61, 0.57), paint * worn * 0.9);
+            totalEmissiveRadiance += (vec3(0.16, 0.16, 0.15) * div + mix(vec3(0.16), uA, 0.5) * edge * 0.35) * worn;
           }`);
     });
     deckMat.extensions = { derivatives: true };
-    const concrete = bake(this.renderer, 'concrete', { a: '#3a3846', b: '#24232e', seed: 4 });
+    const concrete = bake(this.renderer, 'concrete', { a: '#77736c', b: '#55524d', seed: 4 });
     const wallMat = bent(new THREE.MeshStandardMaterial(concrete.params({ envMapIntensity: 0.4 })), 'wall');
-    const steel = bake(this.renderer, 'metal', { a: '#22232c', b: '#8a8e9a', c: '#3a2a22', p: [0.55, 0.92, 0.6, 0.4], seed: 9 });
+    const steel = bake(this.renderer, 'metal', { a: '#5b5d61', b: '#a9abad', c: '#5a3520', p: [0.42, 0.72, 0.7, 0.42], seed: 9 });
     const capMat = bent(new THREE.MeshStandardMaterial(steel.params({ envMapIntensity: 1.2 })), 'cap');
     this.deck = new THREE.InstancedMesh(g.deck, deckMat, TILES);
     this.walls = new THREE.InstancedMesh(g.walls, wallMat, TILES);
@@ -217,7 +230,8 @@ export class World {
     this.lampPool = lampInst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bent(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.2 }), 'pool'));
     this.lampPool.setColorAt(0, new THREE.Color());
 
-    this.arches = new THREE.InstancedMesh(archGeometry(), bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'arch'), 4);
+    this.arches = new THREE.InstancedMesh(archGeometry(), bent(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.42, envMapIntensity: 1.1 }), 'arch'), 4);     // painted steel gantries
+    weather(this.arches.material, { scale: 0.8, wear: 0.5, bare: '#8d8a86', shine: 1, grime: 0.5, dirt: '#35261c', rough: 0.2, moving: true });
     this.arches.frustumCulled = false;
     this.arches.setColorAt(0, new THREE.Color());
     this.scene.add(this.arches);
@@ -230,7 +244,7 @@ export class World {
     for (let i = 0; i < TOWERS; i++) seeds[i] = Math.random();
     // Facades: anti-aliased window grids that fade to their average at a distance (no shimmer);
     // seed < 0.45 are glass curtain walls that mirror the neon sky, the rest are concrete with punched windows.
-    const facade = (key) => bent(new THREE.MeshStandardMaterial({ color: col('#0b0a14'), roughness: 0.8, metalness: 0.3, envMapIntensity: 1 }), key, (sh) => {
+    const facade = (key) => bent(new THREE.MeshStandardMaterial({ color: col('#0b0a14'), roughness: 0.88, metalness: 0, envMapIntensity: 1 }), key, (sh) => {
       sh.uniforms.uWin = { value: p.win }; sh.uniforms.uA = { value: p.a }; sh.uniforms.uB = { value: p.b };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aSeed; varying vec3 vLoc; varying vec3 vN; varying float vSeed; varying float vH;')
@@ -244,6 +258,7 @@ export class World {
           #define SEED (floor(vSeed * 4096.0 + 0.5) / 4096.0)
           float hh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
           float band(float x, float a, float b, float w){ return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
+          float vnb(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + 1.0), f.x), f.y); }
           float gWin, gFar, gGlass, gMid;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           gGlass = step(SEED, 0.45);
@@ -259,8 +274,15 @@ export class World {
             float wy = gGlass > 0.5 ? band(f.y, 0.18, 0.92, fw.y) : band(f.y, 0.34, 0.82, fw.y);
             gWin = mix(wx * wy, gGlass > 0.5 ? 0.66 : 0.3, gFar) * step(abs(vN.y), 0.5);
             // concrete gets floor bands and a little colour per tower; glass is dark and blue-black
-            vec3 conc = mix(vec3(0.07, 0.065, 0.09), vec3(0.11, 0.1, 0.13), hh(vec2(SEED, 2.0)));
-            conc *= 0.85 + 0.15 * band(fract(vLoc.y / cs.y), 0.0, 0.12, fw.y);
+            float tone = hh(vec2(SEED, 2.0));
+            vec3 conc = tone < 0.4 ? vec3(0.24, 0.225, 0.205) : tone < 0.72 ? vec3(0.20, 0.135, 0.105) : vec3(0.165, 0.170, 0.180);
+            conc *= 0.82 + 0.18 * band(fract(vLoc.y / cs.y), 0.0, 0.12, fw.y);
+            // rain has run down it for years, darkest under the sills and along the foot; panel joints every other window
+            float run = vnb(vec2(u * 1.7 + SEED * 40.0, vLoc.y * 0.09)), blot = vnb(vec2(u * 0.16, vLoc.y * 0.11) + SEED * 9.0);
+            conc *= (0.62 + 0.5 * run) * (0.80 + 0.35 * blot) * mix(0.70, 1.0, smoothstep(0.0, 9.0, vLoc.y));
+            conc *= 1.0 - 0.35 * (1.0 - gFar) * (1.0 - smoothstep(0.0, 0.03 + fw.x, abs(fract(g.x * 0.5) - 0.5)));
+            // windows sit back in the wall: the head and one side of each opening are in shade
+            conc *= 1.0 - (1.0 - gMid) * 0.45 * band(f.y, 0.80, 0.90, fw.y) * band(f.x, 0.16, 0.84, fw.x);
             vec3 glass = vec3(0.015, 0.02, 0.035);
             diffuseColor.rgb = mix(conc, mix(conc, glass, gWin), gGlass);
             if (gGlass < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.02), gWin);
@@ -277,7 +299,7 @@ export class World {
             vec2 cs = gGlass > 0.5 ? vec2(1.4, 3.4) : vec2(1.5, 2.7);
             vec2 cell = floor(vec2(u / cs.x, vLoc.y / cs.y));
             float r = hh(cell + SEED * 31.7 + side * 7.0);
-            float lit = step(gGlass > 0.5 ? 0.8 : 0.7, r);
+            float lit = step(gGlass > 0.5 ? 0.84 : 0.76, r);
             float kind = hh(cell * 0.7 + 4.0);
             vec3 tint = kind < 0.45 ? vec3(1.0, 0.72, 0.42) : kind < 0.8 ? vec3(0.62, 0.8, 1.0) : uWin;
             float b = 0.12 + 0.7 * pow(hh(cell * 1.3 + 2.0), 2.0);
@@ -290,7 +312,7 @@ export class World {
             vec3 far = mix(uWin, vec3(1.0, 0.8, 0.6), 0.5) * (gGlass > 0.5 ? 0.06 : 0.09);
             totalEmissiveRadiance += gWin * mix(near, far, gFar);
             float trim = 1.0 - smoothstep(0.0, 0.45, vH - vLoc.y);
-            totalEmissiveRadiance += mix(uA, uB, step(0.5, fract(SEED * 7.0))) * trim * 2.0 * step(0.3, fract(SEED * 3.1));
+            totalEmissiveRadiance += mix(uA, uB, step(0.5, fract(SEED * 7.0))) * trim * 0.55 * step(0.78, fract(SEED * 3.1));
           }`);
     });
     const box = bevelBox(1, 1, 1, 0.012, 1).translate(0, 0.5, 0);
@@ -301,7 +323,7 @@ export class World {
     crown.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds.map((v) => (v * 3.7) % 1), 1));
     this.crowns = new THREE.InstancedMesh(crown, facade('crown'), TOWERS);
     // Rooftop masts with blinking beacons.
-    this.masts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.14, 1, 6).translate(0, 0.5, 0), bent(new THREE.MeshStandardMaterial({ color: col('#20202a'), metalness: 0.8, roughness: 0.4 }), 'mast'), TOWERS);
+    this.masts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.14, 1, 6).translate(0, 0.5, 0), bent(new THREE.MeshStandardMaterial({ color: col('#5c5b5a'), metalness: 0.8, roughness: 0.5 }), 'mast'), TOWERS);
     this.beacons = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), glowMaterial({ soft: 3 }), TOWERS);
     this.beacons.setColorAt(0, new THREE.Color());
     // Neon signs hung on the near towers, facing the road.
@@ -340,8 +362,8 @@ export class World {
       this.scene.add(m);
       return m;
     };
-    // Barriers: dark blocks with glowing hazard chevrons and a neon top bar.
-    const bmat = bent(new THREE.MeshStandardMaterial({ color: col('#15101f'), roughness: 0.4, metalness: 0.4 }), 'barrier', (sh) => {
+    // Barriers: cast concrete with reflective chevrons painted on, and a warning lamp along the top.
+    const bmat = bent(new THREE.MeshStandardMaterial({ color: col('#8f8b84'), roughness: 0.86, metalness: 0 }), 'barrier', (sh) => {
       sh.uniforms.uA = { value: p.a }; sh.uniforms.uT = this.time;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying vec3 vN;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position; vN = normal;');
@@ -350,13 +372,16 @@ export class World {
           float chev = step(0.5, fract((abs(vLoc.x) * 1.1 - vLoc.y * 1.1) + uT * 0.6));
           float band = step(0.25, vLoc.y) * step(vLoc.y, 0.85);
           float face = step(0.5, vN.z);
-          totalEmissiveRadiance += uA * chev * band * face * 1.6;
-          totalEmissiveRadiance += uA * smoothstep(${(SIZE.barrier.h - 0.12).toFixed(2)}, ${SIZE.barrier.h.toFixed(2)}, vLoc.y) * 2.5;`);
+          float sign_ = band * face; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.72, 0.70, 0.66), uA * uA * 0.9, chev), sign_ * 0.94);
+          totalEmissiveRadiance += uA * chev * sign_ * 0.42;
+          totalEmissiveRadiance += uA * smoothstep(${(SIZE.barrier.h - 0.12).toFixed(2)}, ${SIZE.barrier.h.toFixed(2)}, vLoc.y) * 1.5;`);
     });
+    weather(bmat, { scale: 1.4, wear: 0.4, bare: '#b9b4aa', grime: 0.4, dirt: '#33302b', dust: 0.2, bump: 0.006, grain: 22, moving: true });
     this.barriers = inst(barrierGeometry(), bmat, 64);
 
     const pg = podGeometry();
-    const podMat = bent(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.6, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.4 }), 'pod');
+    const podMat = bent(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.6, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.1 }), 'pod');
+    weather(podMat, { scale: 1.2, grime: 0.35, dirt: '#26221d', dust: 0.25, rough: 0.14, wear: 0.3, rim: 0.4, moving: true, lines: 'min(abs(vPhP.z + 0.72), min(abs(vPhP.z - 0.62), abs(vPhP.y - 0.30)))' });
     const podLightMat = bent(new THREE.MeshBasicMaterial({ color: 0xffffff }), 'podlight');
     this.podBodies = pg.bodies.map((g) => inst(g, podMat, 24));
     this.podLights = pg.lights.map((g) => inst(g, podLightMat, 24));
@@ -380,7 +405,8 @@ export class World {
         }`,
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
     }), 8);
-    this.ramps = inst(rampGeometry(), bent(new THREE.MeshStandardMaterial({ color: col('#1a1230'), roughness: 0.35, metalness: 0.5, emissive: p.a, emissiveIntensity: 0.35 }), 'ramp'), 4);
+    this.ramps = inst(rampGeometry(), bent(new THREE.MeshStandardMaterial({ color: col('#6f7073'), roughness: 0.45, metalness: 0.85, emissive: p.a, emissiveIntensity: 0.10 }), 'ramp'), 4);
+    weather(this.ramps.material, { scale: 0.9, wear: 0.6, bare: '#c9c8c4', shine: 1, grime: 0.5, dirt: '#4a2f1c', rough: 0.25, bump: 0.003, moving: true });
   }
 
   // ---------------------------------------------------------------- car
@@ -409,7 +435,7 @@ export class World {
       for (let k = 0; k < 4; k++) this.jets.setColorAt(k, new THREE.Color());
       this.scene.add(this.jets);
     }
-    this.glowUnder.material.color.set(skin.neon).multiplyScalar(0.55);
+    this.glowUnder.material.color.set(skin.neon).multiplyScalar(0.16);
   }
 
   setSkin(i) { this.buildCar(i); }
@@ -692,9 +718,7 @@ export class World {
     if (z !== this.zone) {
       this.zone = z;
       this.targetPal = this.palette(ZONES[z]);
-      this.env = neonEnvironment(this.renderer, ZONES[z]);
-      this.scene.environment = this.env;
-      for (const m of [this.car.bodyMat, this.car.glassMat]) { m.envMap = this.env; m.needsUpdate = true; }
+      this.relight(this.light(ZONES[z]));
       this.on.zone?.(ZONES[z].name);
     }
     this.course.ensure(this.s + VIEW + 40);
@@ -887,7 +911,7 @@ export class World {
 
     // Road tiles (with gaps), rails and pillars.
     const first = Math.floor((s - 16) / TILE);
-    const rc = this.railColor.copy(this.pal.a).multiplyScalar(2.2);
+    const rc = this.railColor.copy(this.pal.a).multiplyScalar(0.85);
     let n = 0, np = 0;
     for (let i = 0; i < TILES; i++) {
       const t = first + i, ts = t * TILE + TILE / 2;
@@ -929,7 +953,7 @@ export class World {
     for (let k = Math.ceil((s - 10) / ARCH_EVERY); k * ARCH_EVERY < s + VIEW && na < 4; k++) {
       m.makeTranslation(0, 0, Z(k * ARCH_EVERY));
       this.arches.setMatrixAt(na, m);
-      this.arches.setColorAt(na, (k % 2 ? this.pal.a : this.pal.b).clone().multiplyScalar(2.4));
+      this.arches.setColorAt(na, (k % 2 ? this.pal.a : this.pal.b).clone().lerp(STEEL, 0.55));
       na++;
     }
     this.arches.count = na; this.arches.instanceMatrix.needsUpdate = true; if (this.arches.instanceColor) this.arches.instanceColor.needsUpdate = true;
@@ -991,7 +1015,7 @@ export class World {
           this.podBodies[v].setMatrixAt(k, m); this.podLights[v].setMatrixAt(k, m);
           const c = col(podCols[it.hue % 4]);
           this.podBodies[v].setColorAt(k, c.clone().multiplyScalar(0.42));
-          this.podLights[v].setColorAt(k, c.lerp(WHITE, 0.25).multiplyScalar(2.8));
+          this.podLights[v].setColorAt(k, c.lerp(WHITE, 0.25).multiplyScalar(1.7));
           npod[v]++;
           break;
         }
@@ -1071,8 +1095,8 @@ export class World {
     this.jets.instanceMatrix.needsUpdate = true; this.jets.instanceColor.needsUpdate = true;
     if (this.skin.rainbow) {
       const h = (T * 0.15) % 1;
-      this.car.neonMat.color.setHSL(h, 1, 0.6).multiplyScalar(2.6);
-      this.glowUnder.material.color.setHSL(h, 1, 0.5).multiplyScalar(0.55);
+      this.car.neonMat.color.setHSL(h, 1, 0.6).multiplyScalar(1.1);
+      this.glowUnder.material.color.setHSL(h, 1, 0.5).multiplyScalar(0.16);
       this.under.color.setHSL(h, 1, 0.6);
     }
 

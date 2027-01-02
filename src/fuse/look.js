@@ -2,23 +2,25 @@
 // crates and power-up tiles, all drawn in code. No model or image files.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { weather } from '../shared/proc/photo.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { W, H } from './rules.js';
 
 export const col = (h) => new THREE.Color(h);
 
 export const PALETTES = {
-  plaza: { floor: '#140a30', floor2: '#1b0f3e', line: '#29e7ff', wall: '#241552', cap: '#ff3df2', crate: '#3a1f6e', seam: '#ffb13b', sky: ['#1a0638', '#05020f', '#ff3df2'], rim: '#29e7ff' },
-  gardens: { floor: '#061f1d', floor2: '#092925', line: '#3dffb8', wall: '#10393a', cap: '#ffd23d', crate: '#1d3d2c', seam: '#ff6b9d', sky: ['#04241f', '#020a0a', '#3dffb8'], rim: '#3dffb8' },
-  foundry: { floor: '#1c0c08', floor2: '#24100a', line: '#ff8a3d', wall: '#3a1a12', cap: '#ffd23d', crate: '#2d1a14', seam: '#29e7ff', sky: ['#2a0b06', '#0a0302', '#ff6a2a'], rim: '#ff8a3d' },
-  orbit: { floor: '#0a0b2c', floor2: '#0f1138', line: '#8a7cff', wall: '#1a1d5a', cap: '#29e7ff', crate: '#2a1648', seam: '#ff3df2', sky: ['#0c0a33', '#02020a', '#8a7cff'], rim: '#b06bff' },
+  // floors, stone and metal as they are in daylight; light: which photograph lights the place, and how bright it is
+  plaza: { floor: '#5d5046', floor2: '#786a5c', line: '#c8a468', wall: '#8b857c', cap: '#b98a3e', crate: '#8a5f36', seam: '#d8b074', sky: ['#4a3a2a', '#17110b', '#a87a48'], rim: '#a8834a', ground: '#3c2a1e', light: { from: 'workshop', gain: 0.16 }, sun: '#ffdcae' },
+  gardens: { floor: '#6c6b5c', floor2: '#858272', line: '#7d8f56', wall: '#8f8672', cap: '#6f8a44', crate: '#85603a', seam: '#c9b27a', sky: ['#5d7188', '#2c3a2c', '#c9c3a0'], rim: '#77805c', ground: '#39402c', light: { from: 'patio', gain: 0.62 }, sun: '#fff0cf' },
+  foundry: { floor: '#4b4642', floor2: '#5f5852', line: '#b06a3c', wall: '#6d5e54', cap: '#b4552c', crate: '#7c5433', seam: '#d08a52', sky: ['#4a3830', '#140e0b', '#b0683c'], rim: '#9a5b36', ground: '#2c2420', light: { from: 'kitchen', gain: 0.62 }, sun: '#ffdcc0' },
+  orbit: { floor: '#454c58', floor2: '#5a6371', line: '#93a4ba', wall: '#727c8a', cap: '#5f8fb4', crate: '#7c6248', seam: '#a9bdd2', sky: ['#46546a', '#12161f', '#8fa6c4'], rim: '#7f93ab', ground: '#262c36', light: { from: 'lounge', gain: 0.80 }, sun: '#fff2e2' },
 };
 
 export const FUSELINGS = [
-  { id: 'blip', name: 'Blip', trait: 'Eager', color: '#29e7ff', glow: '#bff9ff' },
-  { id: 'ember', name: 'Ember', trait: 'Hot-headed', color: '#ff7a2f', glow: '#ffd2a8' },
-  { id: 'moss', name: 'Moss', trait: 'Calm', color: '#4dff8a', glow: '#c8ffd9' },
-  { id: 'pip', name: 'Pip', trait: 'Sneaky', color: '#ff4fd8', glow: '#ffc4f3' },
+  { id: 'blip', name: 'Blip', trait: 'Eager', color: '#1f9fc4', glow: '#bff9ff' },
+  { id: 'ember', name: 'Ember', trait: 'Hot-headed', color: '#e2571c', glow: '#ffd2a8' },
+  { id: 'moss', name: 'Moss', trait: 'Calm', color: '#3a9d45', glow: '#c8ffd9' },
+  { id: 'pip', name: 'Pip', trait: 'Sneaky', color: '#cf3a92', glow: '#ffc4f3' },
 ];
 
 /** A Fuseling's portrait (public/fuse/art/), 'win' or 'lose' face. */
@@ -66,28 +68,6 @@ export function floorTextures(pal) {
     g.globalAlpha = 1;
   };
   return { map: canvasTex(W * px, H * px, draw(false)), emissive: canvasTex(W * px, H * px, draw(true)) };
-}
-
-/** Crate faces: a dark panel with a glowing inset frame and a cross brace. */
-export function crateTextures(pal) {
-  const s = 128;
-  const draw = (glowOnly) => (g) => {
-    g.fillStyle = glowOnly ? '#000' : pal.crate;
-    g.fillRect(0, 0, s, s);
-    if (!glowOnly) {
-      const grad = g.createLinearGradient(0, 0, s, s);
-      grad.addColorStop(0, 'rgba(255,255,255,0.14)'); grad.addColorStop(1, 'rgba(0,0,0,0.25)');
-      g.fillStyle = grad; g.fillRect(0, 0, s, s);
-    }
-    g.strokeStyle = pal.seam;
-    g.lineWidth = 7;
-    g.globalAlpha = glowOnly ? 1 : 0.85;
-    g.strokeRect(16, 16, s - 32, s - 32);
-    g.lineWidth = 5;
-    g.beginPath(); g.moveTo(22, 22); g.lineTo(s - 22, s - 22); g.moveTo(s - 22, 22); g.lineTo(22, s - 22); g.stroke();
-    g.globalAlpha = 1;
-  };
-  return { map: canvasTex(s, s, draw(false)), emissive: canvasTex(s, s, draw(true)) };
 }
 
 export const ITEM_LOOK = {
@@ -179,11 +159,12 @@ GEO.band.rotateX(Math.PI / 2);
 export function makeFuseling(look, env) {
   const g = new THREE.Group();
   const shell = new THREE.MeshPhysicalMaterial({
-    color: look.color, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: 1.1,
-    sheen: 0.4, sheenColor: col(look.glow), sheenRoughness: 0.4, emissive: col(look.color), emissiveIntensity: 0.05,
+    color: look.color, roughness: 0.34, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, envMap: env, envMapIntensity: 1,
   });
-  const metal = new THREE.MeshStandardMaterial({ color: '#d8dbe6', metalness: 1, roughness: 0.22, envMap: env, envMapIntensity: 1.3 });
-  const dark = new THREE.MeshPhysicalMaterial({ color: '#141022', roughness: 0.45, metalness: 0.3, clearcoat: 0.6, envMap: env, envMapIntensity: 0.8 });
+  weather(shell, { scale: 5, rough: 0.10, soft: 0.28, rim: 0.25, grime: 0.12, dust: 0.25 });   // moulded vinyl, handled
+  const metal = new THREE.MeshStandardMaterial({ color: '#b9b7b2', metalness: 1, roughness: 0.28, envMap: env, envMapIntensity: 1.1 });
+  const dark = new THREE.MeshPhysicalMaterial({ color: '#16151a', roughness: 0.62, metalness: 0, clearcoat: 0.15, envMap: env, envMapIntensity: 0.8 });
+  weather(metal, { scale: 9, rough: 0.16, bump: 0.002 }); weather(dark, { scale: 6, rough: 0.14, dust: 0.5, bump: 0.002 });
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 48, 32), shell);
   body.scale.set(1, 0.92, 1);
   body.position.y = 0.42;
@@ -201,7 +182,7 @@ export function makeFuseling(look, env) {
   eyes.position.set(0, 0.46, 0.33);
   const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.022, 0.22, 10), metal);
   stalk.position.set(0, 0.83, -0.04);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14), new THREE.MeshBasicMaterial({ color: col(look.color).multiplyScalar(3) }));
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 20, 14), new THREE.MeshStandardMaterial({ color: look.color, roughness: 0.3, envMap: env, emissive: col(look.color), emissiveIntensity: 0.9 }));
   tip.position.set(0, 0.95, -0.04);
   const ears = [new THREE.Mesh(mergeGeometries([-1, 1].map((s) => new THREE.CylinderGeometry(0.06, 0.07, 0.05, 20).rotateZ(s * Math.PI / 2).translate(s * 0.335, 0.45, 0))), dark)];
   const hands = [-1, 1].map((s) => {

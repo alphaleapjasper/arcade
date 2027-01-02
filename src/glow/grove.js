@@ -7,6 +7,7 @@ import {
 import { material as scan, parts, progress, uploadOnce } from '../realm/assets.js';
 import { noiseTexture } from '../circuit/ground.js';
 import { at, fbm, many, rng, smooth } from '../realm/place.js';
+import { through } from '../realm/lens.js';
 import { brass, crystal, foliage, hewn, leaves, scanned, tiles, timber, world } from '../realm/materials.js';
 import { CELL, H, HX, HZ, W, mx, mz, roadCells, roadDistance } from './plan.js';
 
@@ -107,7 +108,7 @@ function blades(L, walkers) {
 function fallen(L) {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), at_ = attribute('uv', 'vec2').sub(0.5).mul(2), k = attribute('aLuck', 'float').toVarying(), wide = at_.x.abs(), long = at_.y;
   m.maskNode = wide.lessThan(float(0.62).mul(float(1).sub(long.mul(long))).mul(long.mul(0.25).add(1)).add(sin(long.mul(26)).abs().mul(0.05))); const vein = smoothstep(0.06, 0.0, wide).add(smoothstep(0.10, 0.0, long.mul(3.2).add(wide.mul(1.6)).fract().sub(0.5).abs()).mul(0.35));
-  const a = L.gold ? vec3(0.52, 0.30, 0.035) : L.bare ? vec3(0.16, 0.050, 0.022) : vec3(0.20, 0.115, 0.045), b = L.gold ? vec3(0.34, 0.13, 0.025) : vec3(0.095, 0.055, 0.030); m.colorNode = mix(b, a, k).mul(vein.mul(0.35).add(0.75)); m.roughnessNode = float(0.62).sub(world.wet.mul(0.3)); m.metalnessNode = float(0); return m;
+  const a = L.gold ? vec3(0.52, 0.30, 0.035) : L.bare ? vec3(0.16, 0.050, 0.022) : vec3(0.20, 0.115, 0.045), b = L.gold ? vec3(0.34, 0.13, 0.025) : vec3(0.095, 0.055, 0.030); m.colorNode = mix(b, a, k).mul(vein.mul(0.35).add(0.75)); m.roughnessNode = float(0.62).sub(world.wet.mul(0.3)); m.metalnessNode = float(0); m.emissiveNode = through(a.mul(1.4), { thin: 0.55, tight: 2 }).mul(vein.mul(-0.4).add(1)); return m;
 }
 
 /** Light that has come through leaves: a sheet of holes high overhead that only the sun can see. */
@@ -218,6 +219,15 @@ export class Garden {
       const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', pos); g.setAttribute('aH', hh); g.setIndex(X); g.setAttribute('aRoot', new THREE.InstancedBufferAttribute(new Float32Array(rows), 4)); g.setAttribute('aTall', new THREE.InstancedBufferAttribute(new Float32Array(tall), 1)); g.instanceCount = tall.length; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(gx + size / 2, 0.5, gz + size / 2), size * 0.8); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.turf.push([m, tall.length]); this.group.add(m); }
     const count = Math.round((L.gold ? 9000 : L.bare ? 3000 : 5200) * dense), leaf = new THREE.PlaneGeometry(0.075, 0.11, 2, 2).rotateX(-Math.PI / 2), pp = leaf.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, (pp.getX(i) ** 2 * 6 + pp.getZ(i) ** 2 * 2.2) * 1.0); leaf.computeVertexNormals();
     const li = new THREE.InstancedMesh(leaf, fallen(L), count), luck = new Float32Array(count); for (let i = 0; i < count; i++) { const x = (r() - 0.5) * 2 * (HX + 7), z = (r() - 0.5) * 2 * (HZ + 7), s = 0.8 + r() * 1.1; li.setMatrixAt(i, at(x, floorAt(x, z) + (this.road(x, z) < 1.6 ? 0.075 : 0.02) + r() * 0.02, z, [(r() - 0.5) * 0.9, r() * TAU, (r() - 0.5) * 0.9], s)); luck[i] = r(); } leaf.setAttribute('aLuck', new THREE.InstancedBufferAttribute(luck, 1)); li.receiveShadow = true; li.computeBoundingSphere(); this.group.add(li);
+    // grit and pebbles the road has shed, thickest along its edges, and bits of broken twig
+    const bits = (g, tint, n, lo, hi, spread, flat) => {
+      const m = new THREE.MeshStandardNodeMaterial(), grain = nz(slant(), 9), shade = nz(slant(), 2.3, 'g'); m.colorNode = mix(vec3(...tint), MOSS, smoothstep(0.55, 0.8, shade).mul(normalWorld.y.max(0)).mul(this.look.mossy ?? 0.5)).mul(grain.mul(0.9).add(0.5)); m.roughnessNode = float(0.9).sub(world.wet.mul(0.35)); m.metalnessNode = float(0);
+      const o = new THREE.InstancedMesh(g, m, n); let k = 0; for (let t = 0; t < n * 30 && k < n; t++) { const x = (r() - 0.5) * 2 * (HX + 5), z = (r() - 0.5) * 2 * (HZ + 5), d = this.road(x, z); if (r() > Math.exp(-Math.abs(d - 1.5) * spread)) continue; const s = lo + (hi - lo) * r() ** 3; o.setMatrixAt(k++, at(x, floorAt(x, z) + (d < 1.3 ? 0.06 : 0.004) + s * flat, z, [(r() - 0.5) * 0.8, r() * TAU, (r() - 0.5) * 0.8], s)); }
+      o.count = k; o.receiveShadow = true; o.computeBoundingSphere();       // too small for the shadow map: the contact shadows ground them
+      this.group.add(o);
+    };
+    const pebble = new THREE.IcosahedronGeometry(1, 1), pq = pebble.attributes.position; for (let i = 0; i < pq.count; i++) { const k = 0.82 + 0.3 * Math.abs(Math.sin(pq.getX(i) * 5.3 + pq.getY(i) * 7.7 + pq.getZ(i) * 3.1)); pq.setXYZ(i, pq.getX(i) * k, pq.getY(i) * k * 0.55, pq.getZ(i) * k * 0.8); } pebble.computeVertexNormals();
+    bits(pebble, L.gold ? [0.20, 0.165, 0.12] : [0.13, 0.125, 0.115], Math.round(1900 * dense), 0.012, 0.085, 0.9, 0.2); bits(new THREE.CylinderGeometry(0.035, 0.05, 1, 5).rotateZ(Math.PI / 2), [0.085, 0.055, 0.034], Math.round(900 * dense), 0.07, 0.34, 0.35, 0.05);
   }
 
   /** The wood all round, thinning into mist; and the leaves overhead that the light falls through. */

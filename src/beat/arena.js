@@ -1,8 +1,10 @@
 // The stadium: a runway through the crowd to the main stage, its screens, truss, moving lights, and everyone who came.
 import * as THREE from 'three/webgpu';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parts, picture } from '../realm/assets.js';
 import { rng } from '../realm/place.js';
-import { FRONT, GROUND, alloy, black, cloth, glare, grille, lamp, lens, night, people, screen, shaft, show, strip, tarmac, torches, zone } from './surfaces.js';
+import { FRONT, GROUND, alloy, black, cloth, gaffer, glare, grille, lamp, lens, night, paper, people, plastic, rubber, screen, shaft, show, strip, tarmac, torches, zone } from './surfaces.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = V(1, 1, 1);
 const place = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(E.set(rx, ry, rz, 'YXZ')), V(s, s, s));
@@ -16,12 +18,12 @@ export class Arena {
   async load() {
     const [sheet, notes, ...kit] = await Promise.all([picture('show/crowd.webp'), fetch(new URL(`${document.documentElement.dataset.root || '../'}realm/show/crowd.json`, document.baseURI)).then((r) => { if (!r.ok) throw new Error(`crowd.json: ${r.status}`); return r.json(); }), ...KIT.map((n) => parts(`arena/${n}.glb`))]);
     this.kit = Object.fromEntries(KIT.map((n, i) => [n, kit[i]])); this.skin = { alloy: alloy(), case: black(), head: black(0.020, 0.42), grille: grille(), lamp: lamp(), lens: lens(), led: screen({ zoom: 2.2, power: 1.0 }) };
-    sheet.wrapS = sheet.wrapT = THREE.ClampToEdgeWrapping; sheet.anisotropy = 4; this.rig(); this.set(); this.lights(); this.crowd(sheet, phoneMap(notes)); this.stage.scene.background = null; this.stage.scene.backgroundNode = night();
+    sheet.wrapS = sheet.wrapT = THREE.ClampToEdgeWrapping; sheet.anisotropy = 4; this.rig(); this.set(); this.crew(); this.lights(); this.crowd(sheet, phoneMap(notes)); this.stage.scene.background = null; this.stage.scene.backgroundNode = night();
   }
 
   /** Many copies of one model. */
   many(model, at, skins = this.skin, shadow = false) { return Object.entries(this.kit[model]).map(([name, [p]]) => { const o = new THREE.InstancedMesh(p.geometry, skins[name], at.length); at.forEach((m, i) => o.setMatrixAt(i, m)); o.castShadow = shadow; o.receiveShadow = true; o.computeBoundingSphere(); this.group.add(o); return o; }); }
-  slab(w, h, d, x, y, z, m) { const g = new THREE.BoxGeometry(w, h, d); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.75), 3)); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.receiveShadow = true; this.group.add(o); return o; }
+  slab(w, h, d, x, y, z, m) { const edge = Math.min(w, h, d) * 0.18, g = new RoundedBoxGeometry(w, h, d, 2, Math.min(0.02, edge)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.75), 3)); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.receiveShadow = true; this.group.add(o); return o; }
   face(w, h, x, y, z, m, yaw = 0) { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = yaw; this.group.add(o); return o; }
 
   rig() {
@@ -40,6 +42,21 @@ export class Arena {
     this.face(44, 18, 0, 11.6, WALL, screen({ power: 1.1 })); this.slab(45, 19, 0.6, 0, 11.6, WALL - 0.4, deck); for (const s of [-1, 1]) { this.face(15.5, 18.5, s * 36, 11.6, WALL + 4, screen({ at: [s * 3, 0], zoom: 1.5, bars: true, power: 1.0 }), -s * 0.26); this.face(1.0, 19, s * 24.2, 11.4, WALL + 2, strip(s < 0 ? 'b' : 'a', 1.3)); }
     for (let i = 0; i < 3; i++) { this.slab(34 - i * 7, 0.9, 3, 0, 0.45 + i * 0.9, FRONT - 15.5 - i * 1.7, deck); this.slab(34 - i * 7, 0.5, 0.05, 0, 0.45 + i * 0.9, FRONT - 13.96 - i * 1.7, screen({ at: [0, -5 + i], zoom: 1.4, power: 0.8 })); }
     for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(96, 34), dark); o.position.set(s * 60, GROUND + 9.4, -24); o.lookAt(o.position.x - s * 0.60, o.position.y + 0.84, o.position.z); this.group.add(o); }
+  }
+
+  /** What a crew leaves along the edge of the deck: cable runs taped down, marks, set lists, water. All of it outside the lanes. */
+  crew() {
+    const r = rng(41), q = [0.5, 0.8, 1][this.tier], black_ = rubber(), tape = gaffer(), runs = [], strips = [], marks = [], O = new THREE.Object3D();
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const at = [], x0 = 3.46 + k * 0.085; for (let z = 9.4; z > -52; z -= 1.3) at.push(V(s * (x0 + (r() - 0.5) * 0.045), 0.012 + (k === 1 ? 0.004 : 0), z)); runs.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(at), Math.round(190 * q), 0.016 - k * 0.003, 7)); }
+    const cables = mergeGeometries(runs); cables.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cables.attributes.position.count * 3).fill(0.8), 3)); const c = new THREE.Mesh(cables, black_); c.receiveShadow = true; c.castShadow = true; this.group.add(c);
+    // tape over the cables, humped where they run under it
+    const patch = new THREE.PlaneGeometry(0.44, 0.10, 22, 1).rotateX(-Math.PI / 2), pp = patch.attributes.position; for (let i = 0; i < pp.count; i++) { const x = Math.abs(pp.getX(i)); pp.setY(i, x < 0.13 ? 0.034 - (x / 0.13) ** 2 * 0.006 : Math.max(0.002, 0.028 - (x - 0.13) * 0.5)); } patch.computeVertexNormals();
+    for (const s of [-1, 1]) for (let z = 7.4; z > -50; z -= 2.1 + r() * 1.7) { O.position.set(s * (3.545 + (r() - 0.5) * 0.03), 0, z); O.rotation.set(0, (r() - 0.5) * 0.35, 0); O.updateMatrix(); strips.push(O.matrix.clone()); }
+    const some = (g, m, list, cast = false) => { const o = new THREE.InstancedMesh(g, m, list.length); list.forEach((a, i) => o.setMatrixAt(i, a)); o.receiveShadow = true; o.castShadow = cast; o.computeBoundingSphere(); this.group.add(o); return o; }; some(patch, tape, strips);
+    const mark = new THREE.PlaneGeometry(0.17, 0.028).rotateX(-Math.PI / 2); for (const [x, z] of [[-3.26, 3.1], [3.27, 1.7], [-3.24, -3.4], [3.28, -6.2], [-3.26, -12], [3.25, -17]]) for (const a of [0.75, -0.8]) { O.position.set(x, 0.004 + (a > 0 ? 0.001 : 0), z); O.rotation.set(0, a, 0); O.updateMatrix(); marks.push(O.matrix.clone()); } some(mark, gaffer([0.42, 0.40, 0.34]), marks);
+    const sheet = new THREE.PlaneGeometry(0.21, 0.297, 6, 8).rotateX(-Math.PI / 2), sp = sheet.attributes.position; for (let i = 0; i < sp.count; i++) sp.setY(i, 0.006 + Math.max(0, sp.getX(i) * 0.9 + sp.getZ(i) * 0.5 - 0.09) ** 1.5 * 0.9); sheet.computeVertexNormals(); some(sheet, paper(), [place(-3.27, 0, 2.2, 0, 0.2, 0), place(3.25, 0, -1.9, 0, -0.35, 0), place(-3.25, 0, -8.5, 0, 1.2, 0)]);
+    const bottle = new THREE.LatheGeometry([[0, 0], [0.030, 0], [0.033, 0.006], [0.033, 0.06], [0.031, 0.066], [0.033, 0.072], [0.033, 0.135], [0.030, 0.152], [0.014, 0.182], [0.0135, 0.196]].map(([x, y]) => new THREE.Vector2(x, y)), 26), cap = new THREE.CylinderGeometry(0.0155, 0.0155, 0.016, 20).translate(0, 0.203, 0), stand = [place(3.30, 0, 2.7, 0, 0.4, 0), place(3.24, 0, 2.55, 0, 2, 0), place(-3.28, 0.034, -2.5, 0, 0.5, Math.PI / 2), place(-3.27, 0, -5.1, 0, 1, 0), place(3.26, 0, -9.7, 0, 1, 0)];
+    some(bottle, plastic(), stand, true); cap.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cap.attributes.position.count * 3).fill(0.8), 3)); some(cap, alloy(0.30, 0.45), stand);
   }
 
   /** Moving lights: on the roof looking down, along the back of the stage and beside the runway looking up. */

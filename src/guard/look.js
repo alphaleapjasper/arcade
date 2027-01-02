@@ -3,6 +3,7 @@
 // materials whose textures are generated on the GPU at load (src/shared/proc/textures.js): carved
 // stone, painted and bare metal with wear, planks, ice. Enemies are articulated: a body plus legs
 // or wings that the world animates per instance.
+import { weather } from '../shared/proc/photo.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bake } from '../shared/proc/textures.js';
@@ -22,23 +23,23 @@ export function setRenderer(r) { R = r; }
 export const PALETTES = {
   valley: {
     sky: { zenith: '#3d7bd0', horizon: '#f6e2c6', ground: '#8a8f6a', sunColor: '#ffe0b0', sunDir: [-0.55, 0.62, 0.45], clouds: 0.42, haze: 0.5 },
-    ground: ['grass', { a: '#3f6a1e', b: '#7a9a32', c: '#2a4e18', d: '#6a5638' }],
+    light: ['day', 2.0], ground: ['grass', { a: '#45592a', b: '#76834a', c: '#33451f', d: '#665640' }],
     path: ['cobble', { a: '#b8ab98', b: '#8a8072', c: '#4a4036', d: '#6a7444', p: [10, 0.012, 0, 0] }],
-    grass: ['#2f5a1c', '#b4cc66'], sun: '#ffe2b8', sunI: 3.0, env: 0.9,
-    leaf: ['#3f7a26', '#8ab83a'], trunk: ['#6a4a32', '#2e2016'], crystal: '#3dffb8', rock: ['#a89e92', '#6e665e', '#5f6e3e'],
+    grass: ['#37491f', '#98a264'], sun: '#ffe2b8', sunI: 3.0, env: 0.9,
+    leaf: ['#39522a', '#6f8540'], trunk: ['#6a4a32', '#2e2016'], crystal: '#3dffb8', rock: ['#a89e92', '#6e665e', '#5f6e3e'],
     cloud: ['#fff1de', '#c9b8d8'], edge: '#3dffb8', flow: '#3dffb8', core: '#3dffb8',
   },
   rivers: {
     sky: { zenith: '#3a86d8', horizon: '#e4eef6', ground: '#7a8a7a', sunColor: '#fff4e0', sunDir: [0.5, 0.7, 0.55], clouds: 0.5, haze: 0.35 },
-    ground: ['grass', { a: '#3a7030', b: '#76a246', c: '#24522a', d: '#5a6248' }],
+    light: ['day', 2.2], ground: ['grass', { a: '#3d5a34', b: '#6f8750', c: '#2b452c', d: '#5a5c48' }],
     path: ['pave', { a: '#c4c8cc', b: '#9aa0a6', c: '#4a4c4e', p: [4, 7, 0.006, 0] }],
-    grass: ['#245a2c', '#a6d070'], sun: '#fff0dc', sunI: 2.8, env: 1.0,
-    leaf: ['#2f6e3e', '#7ab84a'], trunk: ['#5a4232', '#2a1e16'], crystal: '#29e7ff', rock: ['#9aa2a8', '#646a70', '#4e6a4a'],
+    grass: ['#2d4a2c', '#8ea56c'], sun: '#fff0dc', sunI: 2.8, env: 1.0,
+    leaf: ['#31553a', '#668a48'], trunk: ['#5a4232', '#2a1e16'], crystal: '#29e7ff', rock: ['#9aa2a8', '#646a70', '#4e6a4a'],
     cloud: ['#f4f0ff', '#a9b8de'], edge: '#29e7ff', flow: '#29e7ff', core: '#29e7ff',
   },
   spiral: {
     sky: { zenith: '#4a86c4', horizon: '#f8dcb0', ground: '#b09a78', sunColor: '#ffd49a', sunDir: [-0.4, 0.5, -0.5], clouds: 0.25, haze: 0.7 },
-    ground: ['sand', { a: '#e0c896', b: '#c49c66' }],
+    light: ['evening', 1.0], ground: ['sand', { a: '#cdb88e', b: '#a98a60' }],
     path: ['pave', { a: '#d4bf9c', b: '#a88c68', c: '#4e3e2c', p: [4, 7, 0.006, 0] }],
     grass: ['#6a6a2c', '#d8c070'], sun: '#ffd9a0', sunI: 3.3, env: 0.85,
     leaf: ['#6a7d34', '#a8b84a'], trunk: ['#7a5a3a', '#3a2a1a'], crystal: '#ffd23d', rock: ['#d0b48c', '#9a7a56', '#8a7a4a'],
@@ -46,10 +47,10 @@ export const PALETTES = {
   },
   crossfire: {
     sky: { zenith: '#3a3a78', horizon: '#ff9e6a', ground: '#5a3a3a', sunColor: '#ff9a5a', sunDir: [0.65, 0.22, 0.4], clouds: 0.55, haze: 0.8, cloudColor: '#ffc0a0', cloudShade: '#6a4a6a' },
-    ground: ['soil', { a: '#8a5236', b: '#5e3622', c: '#b8a090' }],
+    light: ['evening', 0.9], ground: ['soil', { a: '#7a5440', b: '#543a2c', c: '#a89686' }],
     path: ['cobble', { a: '#c0a894', b: '#86705e', c: '#3a2a22', d: '#5a4a3a', p: [10, 0.012, 0, 0] }],
     grass: ['#5a3a1a', '#d08a4a'], sun: '#ffb27a', sunI: 3.0, env: 0.8,
-    leaf: ['#a8481e', '#e08a3a'], trunk: ['#4a3328', '#1e1410'], crystal: '#ff6a3d', rock: ['#a08070', '#6a5048', '#7a4a3a'],
+    leaf: ['#8a4424', '#b9753a'], trunk: ['#4a3328', '#1e1410'], crystal: '#ff6a3d', rock: ['#a08070', '#6a5048', '#7a4a3a'],
     cloud: ['#ffd0a8', '#8a5a7a'], edge: '#ff8a3d', flow: '#ff3d6e', core: '#ff8a3d',
   },
 };
@@ -93,19 +94,24 @@ export function mats() {
     armour: metal('#ffffff', '#c8ccd4', '#5a3a2a', 0.08, 0.6, 0.35, 0.45),
     cloth: std('concrete', { a: '#e8e0d0', b: '#c8bca8' }, { metalness: 0, side: THREE.DoubleSide }),
   };
+  // years outdoors: lichen and run-off on the stone, rubbed corners on the metal, rust where water sits
+  for (const k of ['stone', 'stoneDark', 'carved']) weather(M[k], { scale: 3, wear: 0.3, bare: '#cfc6b4', grime: 0.55, dirt: '#39402a', dust: 0.3, bump: 0.004, grain: 30 });
+  for (const k of ['paint', 'steel', 'iron', 'gold', 'bronze', 'copper']) weather(M[k], { scale: 5, wear: 0.6, bare: '#cfcac0', shine: 1, grime: 0.45, dirt: '#3a2416', rough: 0.2, bump: 0.002, rim: 0.25 });
+  weather(M.wood, { scale: 4, wear: 0.5, bare: '#b08a5a', grime: 0.4, dirt: '#2b2014', bump: 0.003 }); weather(M.porcelain, { scale: 4, grime: 0.25, dirt: '#6a6152', rough: 0.1, soft: 0.15 });
+  weather(M.armour, { scale: 7, wear: 0.5, bare: '#b9b2a4', shine: 0.6, grime: 0.55, dirt: '#241d16', rough: 0.2, bump: 0.003, soft: 0.22, rim: 0.4, moving: true });       // shell: horn, with a little light in it
   return M;
 }
 const accents = {};
 /** A small glowing part in a tower's colour (k scales the glow). */
 export function accent(c, k = 2) {
   const key = c + k;
-  return accents[key] || (accents[key] = new THREE.MeshStandardMaterial({ color: col(c).multiplyScalar(0.4), emissive: col(c), emissiveIntensity: k, roughness: 0.25, metalness: 0 }));
+  return accents[key] || (accents[key] = new THREE.MeshStandardMaterial({ color: col(c).multiplyScalar(0.4), emissive: col(c), emissiveIntensity: k * 0.6, roughness: 0.25, metalness: 0 }));
 }
 const glows = {};
 /** Unlit glow (for effects). */
 export function glow(c, k = 2.2) {
   const key = c + k;
-  return glows[key] || (glows[key] = new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(k) }));
+  return glows[key] || (glows[key] = new THREE.MeshBasicMaterial({ color: col(c).multiplyScalar(k * 0.75) }));
 }
 
 // ------------------------------------------------------------------ helpers

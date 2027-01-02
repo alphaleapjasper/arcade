@@ -45,7 +45,10 @@ const canvas = $('stage');
 const renderer = makeRenderer(canvas);
 const stage = new Stage(renderer);
 window.pulseStage = stage;          // tests and screenshots look at the 3D stage
-const post = makeComposer(renderer, stage.scene, stage.camera, { bloom: { intensity: 1.55, threshold: 0.62, radius: 0.78 }, vignette: 0.5, noise: 0.05 });
+const post = makeComposer(renderer, stage.scene, stage.camera, {
+  bloom: { intensity: 0.7, threshold: 0.8, radius: 0.74 }, vignette: 0.5, noise: 0.04, lens: true,
+  ao: { tier: 2, radius: 0.6, intensity: 2.2, falloff: 0.8 }, grade: { saturation: -0.08, contrast: 0.04 },
+});
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -701,7 +704,7 @@ function frame(now) {
   stage.update(dt, t, notes, spec);
   post.bloom.intensity = 1.45 + stage.beat * 0.35 + stage.fever * 0.5;
   post.setChroma(stage.fever * (1.2 + stage.beat * 2.2) + stage.shake * 2);
-  post.render(dt);
+  post.focus(8, 0.9); post.render(dt);
 }
 
 function autoplay(t) {

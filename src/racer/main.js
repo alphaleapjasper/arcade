@@ -37,7 +37,10 @@ const renderer = makeRenderer(canvas);
 const world = new World(renderer, {
   seed: SEED ?? undefined, skin: Save.data.skin, tier: quality.tier, autopilot: AUTO, on: events(),
 });
-const post = makeComposer(renderer, world.scene, world.camera, { bloom: { intensity: 1.15, threshold: 0.8, radius: 0.7 }, vignette: 0.5, noise: 0.04 });
+const post = makeComposer(renderer, world.scene, world.camera, {
+  bloom: { intensity: 0.55, threshold: 0.9, radius: 0.7 }, vignette: 0.5, noise: 0.035, sun: world.sunLight, contact: { reach: 0.5, thick: 0.5, power: 0.5 }, lens: true,
+  ao: { tier: 2, radius: 1.1, intensity: 2, falloff: 0.9 }, grade: { saturation: -0.05, contrast: 0.03 },
+});
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -524,7 +527,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   quality.sample();
-  if (screen === 'paused' || screen === 'loading') { post.render(0); return; }
+  if (screen === 'paused' || screen === 'loading') { post.focus(7, 0.9); post.render(0); return; }
   world.flat = screen === 'garage' || screen === 'title' || screen === 'settings';
   world.update(Math.min(0.1, dt) * TIMESCALE, readInput(dt));
   if (screen === 'garage' || screen === 'title' || screen === 'settings') {
@@ -550,7 +553,7 @@ function frame(now) {
   }
   if (online && screen === 'hud') onlineFrame();
   if (post.chromaAmount > 0) { const v = post.chromaAmount * Math.exp(-dt * 4); post.setChroma(v < 0.02 ? 0 : v); }
-  post.render(dt);
+  post.focus(7, 0.9); post.render(dt);
 }
 
 // ------------------------------------------------------------------ test hooks
